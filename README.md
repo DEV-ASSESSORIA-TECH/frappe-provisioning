@@ -6,7 +6,7 @@ Its purpose: apps describe the configuration they need (custom fields, property 
 
 ## Status
 
-The provisioning engine is not implemented. The app installs on a site and does nothing else.
+The provisioning engine is not implemented. The app installs on a site and does nothing else. Planned features are in [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
 
@@ -23,7 +23,8 @@ bench --site <site> install-app frappe_provisioning
 ## Documentation
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): development setup and conventions
-- [GLOSSARY.md](GLOSSARY.md): terms used in code and documentation
+- [docs/concepts.md](docs/concepts.md): terms and how they relate
+- [docs/roadmap.md](docs/roadmap.md): planned features
 - [SECURITY.md](SECURITY.md): reporting vulnerabilities
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): community standards
 

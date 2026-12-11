@@ -31,7 +31,7 @@ Follow Frappe conventions:
 - Classes: `PascalCase`.
 - Documentation files: lowercase with hyphens (`manifest-format.md`), except the standard root files (`README.md`, `CONTRIBUTING.md`, ...).
 
-Use the terms in [GLOSSARY.md](GLOSSARY.md). Add a term there before using it in code.
+Use the terms in [docs/concepts.md](docs/concepts.md). Add a term there before using it in code.
 
 ## Code style
 
@@ -65,7 +65,7 @@ Documentation describes the project as it is now.
 
 - Present tense. No dates, no history, no plans: no "today", "we added", "new", "now", "previously", "will".
 - History lives in `git log` only.
-- A feature that does not exist is not described as existing.
+- A feature that does not exist appears only in [docs/roadmap.md](docs/roadmap.md). It leaves the roadmap in the same commit that implements and documents it.
 - Documentation changes in the same commit as the behaviour it describes. What is no longer true is deleted, not marked obsolete.
 - Each fact lives in one place. Elsewhere, link to it.
 - Short: lists, tables and examples over paragraphs.
