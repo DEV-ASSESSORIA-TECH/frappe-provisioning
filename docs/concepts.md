@@ -10,8 +10,14 @@ Terms used in code, tests and documentation. Use these words and no synonyms. Ad
 | Manifest | A file that declares resources. Shipped by a consumer app. |
 | Resource | One unit of configuration declared in a manifest, such as a custom field or a document. |
 | Resource type | The kind of a resource. Each resource type has exactly one handler. |
+| Key | The string that identifies a resource among the resources of its type, built by the handler from the spec. |
+| Spec | The attributes of a resource, as declared in the manifest. |
+| Source | Where a resource is declared: app, manifest path and position (`app:path#index`). |
 | Handler | The code that reads, creates, updates and deletes the resources of one resource type. |
 | Policy | The rule that decides what a handler does with a resource that already exists on the site. |
+| Change | What a plan does with one resource: an action and the differences found. |
+| Action | `create`, `update`, `unchanged` or `violation`. |
+| Violation | A resource whose policy only allows checking, and which does not match the site. |
 | Plan | The list of changes needed to make the site match the manifests. Computing a plan changes nothing. |
 | Apply | Executing a plan on the site. |
 | Ownership | The record that a resource is managed by Frappe Provisioning, and by which consumer app. |

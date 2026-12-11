@@ -4,12 +4,8 @@ Planned features. Nothing listed here exists yet. A feature leaves this file in 
 
 ## Engine
 
-- Manifest discovery through the `provisioning_manifests` hook.
-- Manifest validation against a JSON Schema.
-- Handler registry, including handlers registered by consumer apps through the `provisioning_handlers` hook.
-- Dependency resolution: resources applied in dependency order.
-- Plan: compute changes without writing anything.
-- Apply: execute a plan idempotently.
+- A published JSON Schema for manifests, for editor validation.
+- Dependency resolution between resources, beyond the fixed order of resource types.
 - Apply ordering that accounts for schema changes, which commit implicitly on MariaDB and cannot be rolled back.
 - Bench commands: `provisioning plan` and `provisioning apply`.
 - Automatic apply after `bench migrate`.
@@ -22,9 +18,6 @@ Planned features. Nothing listed here exists yet. A feature leaves this file in 
 
 ## Policies
 
-- `default`: create the resource if it does not exist; never update it.
-- `managed`: keep the declared attributes equal to the manifest.
-- `validate`: only check that the site matches the manifest.
 - `absent`: remove an owned resource.
 - `merge`: add declared entries without replacing existing ones.
 

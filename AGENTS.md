@@ -1,15 +1,19 @@
 # Frappe Provisioning Agent Guide
 
-Frappe Provisioning is a Frappe app for declarative configuration provisioning: consumer apps declare manifests and handlers through hooks, and this app plans and applies them. The provisioning engine is not implemented; see the status in [README.md](README.md).
+Frappe Provisioning is a Frappe app for declarative configuration provisioning: consumer apps declare manifests and handlers through hooks, and this app plans and applies them. See the status in [README.md](README.md).
 
 Conventions are in [CONTRIBUTING.md](CONTRIBUTING.md). Terms are in [docs/concepts.md](docs/concepts.md). Follow both.
 
 ## Repository map
 
 - `frappe_provisioning/hooks.py`: app hooks.
+- `frappe_provisioning/engine/`: manifests, handler registry, policies, planner and executor. See `docs/architecture.md`.
 - `frappe_provisioning/provisioning/`: the app's single Frappe module.
+- `frappe_provisioning/tests/`: tests; `utils.py` has `MemoryHandler`, a handler without database access.
 - `frappe_provisioning/patches.txt`: data migrations, run on `bench migrate`.
 - `docs/concepts.md`: terms and how they relate.
+- `docs/architecture.md`: engine flow, modules, rules, handler interface.
+- `docs/manifest-format.md`: manifest structure, policies and validation.
 - `docs/roadmap.md`: planned features; the only place where unimplemented features appear.
 - `.github/workflows/ci.yml`: linters, install on a Frappe v16 site, server tests.
 
