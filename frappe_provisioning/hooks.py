@@ -4,3 +4,7 @@ app_publisher = "ASSESSORIA TECNOLOGIA E GESTÃO"
 app_description = "Declarative configuration provisioning for Frappe apps"
 app_email = "contato@assessoriatech.com"
 app_license = "apache-2.0"
+
+provisioning_handlers = {
+	"custom_field": "frappe_provisioning.handlers.custom_field.CustomFieldHandler",
+}

@@ -1,0 +1,62 @@
+from typing import Any, ClassVar
+
+import frappe
+
+from frappe_provisioning.engine.handler import Handler
+from frappe_provisioning.engine.resource import ProvisioningError
+
+# Attributes set by Frappe or by this handler. A spec cannot declare them.
+RESERVED_ATTRIBUTES = {"doctype", "name", "is_system_generated"}
+
+
+class CustomFieldHandler(Handler):
+	"""Custom Field. The spec uses Custom Field attributes; `dt` and `fieldname` identify the field."""
+
+	resource_type: ClassVar[str] = "custom_field"
+	order: ClassVar[int] = 10
+	identity_fields: ClassVar[tuple[str, ...]] = ("dt", "fieldname")
+
+	def validate(self, spec: dict[str, Any]) -> list[str]:
+		errors = super().validate(spec)
+		if errors:
+			return errors
+
+		if not frappe.db.exists("DocType", spec["dt"]):
+			errors.append(f"DocType '{spec['dt']}' does not exist")
+		if spec["fieldname"] != spec["fieldname"].lower():
+			errors.append(f"fieldname '{spec['fieldname']}' must be lowercase")
+
+		known = {df.fieldname for df in frappe.get_meta("Custom Field").fields}
+		errors.extend(
+			f"unknown attribute '{name}'"
+			for name in spec
+			if name in RESERVED_ATTRIBUTES or name not in known | set(self.identity_fields)
+		)
+		return errors
+
+	def key(self, spec: dict[str, Any]) -> str:
+		return f"{spec['dt']}-{spec['fieldname']}"
+
+	def read(self, spec: dict[str, Any]) -> dict[str, Any] | None:
+		name = frappe.db.get_value("Custom Field", {"dt": spec["dt"], "fieldname": spec["fieldname"]})
+		if not name:
+			df = frappe.get_meta(spec["dt"]).get_field(spec["fieldname"])
+			if df and not df.get("is_custom_field"):
+				raise ProvisioningError(
+					f"'{spec['fieldname']}' is a standard field of '{spec['dt']}' and cannot be a custom field"
+				)
+			return None
+
+		fields = self.compared_fields(spec)
+		if not fields:
+			return {}
+		return frappe.db.get_value("Custom Field", name, fields, as_dict=True)
+
+	def create(self, spec: dict[str, Any]) -> None:
+		frappe.get_doc({"doctype": "Custom Field", "is_system_generated": 1, **spec}).insert()
+
+	def update(self, spec: dict[str, Any], changes: dict[str, Any]) -> None:
+		name = frappe.db.get_value("Custom Field", {"dt": spec["dt"], "fieldname": spec["fieldname"]})
+		doc = frappe.get_doc("Custom Field", name)
+		doc.update(changes)
+		doc.save()

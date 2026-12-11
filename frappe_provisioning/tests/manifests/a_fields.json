@@ -1,0 +1,6 @@
+{
+	"policy": "managed",
+	"resources": [
+		{"type": "custom_field", "spec": {"dt": "ToDo", "fieldname": "provisioning_test_hook", "label": "Hook"}}
+	]
+}

@@ -24,6 +24,7 @@ hooks of installed apps
 | `engine/planner.py` | Builds the plan. Writes nothing. |
 | `engine/executor.py` | Applies the plan's creates and updates. |
 | `engine/__init__.py` | Public API: `plan()` and `apply()`. |
+| `handlers/` | Shipped handlers, registered through this app's own `provisioning_handlers` hook. |
 
 ## Python API
 

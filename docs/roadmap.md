@@ -23,7 +23,6 @@ Planned features. Nothing listed here exists yet. A feature leaves this file in 
 
 ## Handlers
 
-- Custom Field
 - Property Setter
 - Document (any DocType)
 - Permissions (Custom DocPerm)
