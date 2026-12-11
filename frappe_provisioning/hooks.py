@@ -7,4 +7,5 @@ app_license = "apache-2.0"
 
 provisioning_handlers = {
 	"custom_field": "frappe_provisioning.handlers.custom_field.CustomFieldHandler",
+	"property_setter": "frappe_provisioning.handlers.property_setter.PropertySetterHandler",
 }

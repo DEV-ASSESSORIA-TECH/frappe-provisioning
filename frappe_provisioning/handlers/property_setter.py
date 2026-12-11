@@ -1,0 +1,86 @@
+from typing import Any, ClassVar
+
+import frappe
+
+from frappe_provisioning.engine.handler import Handler
+
+ATTRIBUTES = {"doc_type", "field_name", "property", "value", "property_type"}
+
+
+def doctype_or_field(spec: dict[str, Any]) -> str:
+	return "DocField" if spec.get("field_name") else "DocType"
+
+
+class PropertySetterHandler(Handler):
+	"""Property Setter on a DocType (no `field_name`) or on one of its fields.
+
+	`property_type` defaults to the type of the property in the DocField or DocType definition.
+	"""
+
+	resource_type: ClassVar[str] = "property_setter"
+	order: ClassVar[int] = 20
+	identity_fields: ClassVar[tuple[str, ...]] = ("doc_type", "field_name", "property")
+
+	def validate(self, spec: dict[str, Any]) -> list[str]:
+		errors = [
+			f"missing required attribute '{name}'" for name in ("doc_type", "property") if not spec.get(name)
+		]
+		if "value" not in spec:
+			errors.append("missing required attribute 'value'")
+		errors.extend(f"unknown attribute '{name}'" for name in spec if name not in ATTRIBUTES)
+		if errors:
+			return errors
+
+		if not frappe.db.exists("DocType", spec["doc_type"]):
+			errors.append(f"DocType '{spec['doc_type']}' does not exist")
+		if not spec.get("property_type") and not self.property_type(spec):
+			errors.append(f"'{spec['property']}' is not a property of {doctype_or_field(spec)}")
+		return errors
+
+	def key(self, spec: dict[str, Any]) -> str:
+		return f"{spec['doc_type']}-{spec.get('field_name') or 'main'}-{spec['property']}"
+
+	def read(self, spec: dict[str, Any]) -> dict[str, Any] | None:
+		name = self.existing_name(spec)
+		if not name:
+			return None
+		return frappe.db.get_value("Property Setter", name, self.compared_fields(spec), as_dict=True)
+
+	def create(self, spec: dict[str, Any]) -> None:
+		doc = frappe.get_doc(
+			{
+				"doctype": "Property Setter",
+				"doctype_or_field": doctype_or_field(spec),
+				"doc_type": spec["doc_type"],
+				"field_name": spec.get("field_name"),
+				"property": spec["property"],
+				"value": spec["value"],
+				"property_type": spec.get("property_type") or self.property_type(spec),
+				"is_system_generated": 1,
+			}
+		)
+		doc.flags.validate_fields_for_doctype = True
+		doc.insert()
+
+	def update(self, spec: dict[str, Any], changes: dict[str, Any]) -> None:
+		doc = frappe.get_doc("Property Setter", self.existing_name(spec))
+		doc.update(changes)
+		doc.flags.validate_fields_for_doctype = True
+		doc.save()
+
+	def compared_fields(self, spec: dict[str, Any]) -> list[str]:
+		return [name for name in ("value", "property_type") if name in spec]
+
+	def existing_name(self, spec: dict[str, Any]) -> str | None:
+		filters = {
+			"doc_type": spec["doc_type"],
+			"property": spec["property"],
+			"doctype_or_field": doctype_or_field(spec),
+		}
+		if spec.get("field_name"):
+			filters["field_name"] = spec["field_name"]
+		return frappe.db.get_value("Property Setter", filters)
+
+	def property_type(self, spec: dict[str, Any]) -> str | None:
+		df = frappe.get_meta(doctype_or_field(spec)).get_field(spec["property"])
+		return df.fieldtype if df else None

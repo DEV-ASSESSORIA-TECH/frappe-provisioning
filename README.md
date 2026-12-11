@@ -6,7 +6,7 @@ Its purpose: apps describe the configuration they need (custom fields, property 
 
 ## Status
 
-The engine plans and applies manifests through a Python API. Shipped resource types: `custom_field`. Planned features are in [docs/roadmap.md](docs/roadmap.md).
+The engine plans and applies manifests through a Python API. Shipped resource types: `custom_field`, `property_setter`. Planned features are in [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
 

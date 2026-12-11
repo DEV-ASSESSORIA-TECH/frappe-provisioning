@@ -23,7 +23,7 @@ Planned features. Nothing listed here exists yet. A feature leaves this file in 
 
 ## Handlers
 
-- Property Setter
+- Property Setter on DocType links, actions and states (`row_name`)
 - Document (any DocType)
 - Permissions (Custom DocPerm)
 - Workflow

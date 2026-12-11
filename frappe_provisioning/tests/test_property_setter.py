@@ -1,0 +1,74 @@
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from frappe_provisioning.engine import policies
+from frappe_provisioning.engine.executor import execute
+from frappe_provisioning.engine.manifest import parse_manifest
+from frappe_provisioning.engine.planner import build_plan
+from frappe_provisioning.handlers.property_setter import PropertySetterHandler
+
+FIELD_SETTER = {"doc_type": "ToDo", "field_name": "description", "property": "bold", "value": 1}
+DOCTYPE_SETTER = {"doc_type": "ToDo", "property": "max_attachments", "value": 7}
+
+
+class TestPropertySetterHandler(IntegrationTestCase):
+	def setUp(self):
+		self.handlers = {"property_setter": PropertySetterHandler()}
+
+	def tearDown(self):
+		for name in ("ToDo-description-bold", "ToDo-main-max_attachments"):
+			frappe.delete_doc("Property Setter", name, force=True, ignore_missing=True)
+		frappe.clear_cache(doctype="ToDo")
+
+	def parse(self, spec, policy="managed"):
+		return parse_manifest(
+			{"resources": [{"type": "property_setter", "policy": policy, "spec": spec}]},
+			"app",
+			"manifests/test.json",
+			self.handlers,
+		)
+
+	def apply(self, spec, policy="managed"):
+		resources, errors = self.parse(spec, policy)
+		self.assertEqual(errors, [])
+		plan = build_plan(resources, self.handlers)
+		execute(plan, self.handlers)
+		return plan
+
+	def test_field_property(self):
+		plan = self.apply(FIELD_SETTER)
+		self.assertEqual(plan.changes[0].action, policies.CREATE)
+		self.assertEqual(plan.changes[0].resource.key, "ToDo-description-bold")
+		setter = frappe.get_doc("Property Setter", "ToDo-description-bold")
+		self.assertEqual((setter.doctype_or_field, setter.property_type), ("DocField", "Check"))
+		self.assertEqual(frappe.get_meta("ToDo", cached=False).get_field("description").bold, 1)
+
+		plan = self.apply(FIELD_SETTER)
+		self.assertEqual(plan.changes[0].action, policies.UNCHANGED)
+
+		plan = self.apply({**FIELD_SETTER, "value": 0})
+		self.assertEqual(plan.changes[0].differences, {"value": ("1", 0)})
+		self.assertEqual(frappe.db.get_value("Property Setter", "ToDo-description-bold", "value"), "0")
+
+	def test_doctype_property(self):
+		plan = self.apply(DOCTYPE_SETTER)
+		self.assertEqual(plan.changes[0].resource.key, "ToDo-main-max_attachments")
+		setter = frappe.get_doc("Property Setter", "ToDo-main-max_attachments")
+		self.assertEqual((setter.doctype_or_field, setter.property_type), ("DocType", "Int"))
+		self.assertEqual(frappe.get_meta("ToDo", cached=False).max_attachments, 7)
+		self.assertEqual(self.apply(DOCTYPE_SETTER).changes[0].action, policies.UNCHANGED)
+
+	def test_invalid_specs(self):
+		_, errors = self.parse({"doc_type": "ToDo", "property": "bold"})
+		self.assertEqual(errors, ["app:manifests/test.json#0: missing required attribute 'value'"])
+
+		_, errors = self.parse({**FIELD_SETTER, "property": "no_such_property"})
+		self.assertEqual(
+			errors, ["app:manifests/test.json#0: 'no_such_property' is not a property of DocField"]
+		)
+
+		_, errors = self.parse({**DOCTYPE_SETTER, "row_name": "x"})
+		self.assertEqual(errors, ["app:manifests/test.json#0: unknown attribute 'row_name'"])
+
+		_, errors = self.parse({**DOCTYPE_SETTER, "doc_type": "No Such DocType"})
+		self.assertEqual(errors, ["app:manifests/test.json#0: DocType 'No Such DocType' does not exist"])

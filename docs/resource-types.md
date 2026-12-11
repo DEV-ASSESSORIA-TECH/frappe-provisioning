@@ -32,3 +32,28 @@ A Custom Field. The spec uses the attributes of the Custom Field DocType.
 	}
 }
 ```
+
+## `property_setter`
+
+A Property Setter: overrides one property of a DocType, or of one of its fields.
+
+| Attribute | Required | Meaning |
+|---|---|---|
+| `doc_type` | yes | DocType. Identity. |
+| `field_name` | no | Field. Identity. Without it, the property belongs to the DocType. |
+| `property` | yes | Property name, as in the DocField or DocType definition. Identity. |
+| `value` | yes | Value. Compared as text. |
+| `property_type` | no | Field type of the property. Defaults to the type in the DocField or DocType definition. |
+
+- Key: `<doc_type>-<field_name or "main">-<property>`, the name of the Property Setter document.
+- Applied after custom fields (`order` 20), so a manifest can set properties of the custom fields it declares.
+- Created property setters are marked `is_system_generated`.
+- `row_name` (properties of DocType links, actions and states) is not supported.
+
+```json
+{
+	"type": "property_setter",
+	"policy": "managed",
+	"spec": {"doc_type": "ToDo", "field_name": "description", "property": "reqd", "value": 1}
+}
+```
