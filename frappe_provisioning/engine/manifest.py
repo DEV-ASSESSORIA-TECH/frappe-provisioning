@@ -20,8 +20,13 @@ def get_manifest_files() -> list[tuple[str, Path]]:
 	"""
 	files = []
 	for app in frappe.get_installed_apps():
+		app_path = Path(frappe.get_app_path(app)).resolve()
 		for entry in frappe.get_hooks("provisioning_manifests", app_name=app) or []:
-			path = Path(frappe.get_app_path(app, *entry.split("/")))
+			if not isinstance(entry, str):
+				raise ProvisioningError(f"manifest path {entry!r} declared by '{app}' must be a string")
+			path = (app_path / entry).resolve()
+			if not path.is_relative_to(app_path):
+				raise ProvisioningError(f"manifest path '{entry}' declared by '{app}' is outside the app")
 			if path.is_dir():
 				files.extend((app, file) for file in sorted(path.glob("*.json")))
 			elif path.is_file():
@@ -37,9 +42,9 @@ def load_resources(handlers: dict[str, Handler]) -> list[Resource]:
 	errors = []
 
 	for app, file in get_manifest_files():
-		relative_path = file.relative_to(frappe.get_app_path(app)).as_posix()
+		relative_path = file.relative_to(Path(frappe.get_app_path(app)).resolve()).as_posix()
 		try:
-			content = json.loads(file.read_text())
+			content = json.loads(file.read_text(encoding="utf-8"))
 		except ValueError as e:
 			errors.append(f"{app}:{relative_path}: invalid JSON: {e}")
 			continue

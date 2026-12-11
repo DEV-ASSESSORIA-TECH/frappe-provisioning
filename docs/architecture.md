@@ -42,7 +42,8 @@ plan = engine.apply()  # plans and applies; the caller commits
 - **Order.** Resources are applied by handler `order`, then by resource type, then in declaration order.
 - **Violations block.** A plan with any violation applies nothing.
 - **Transactions.** The engine never commits. The caller commits or rolls back; `bench provisioning apply` commits on success and rolls back on error. Schema changes made by a failed apply stay, because they commit on MariaDB.
-- **Idempotence.** Applying a plan, then planning again, gives a plan with no writes.
+- **Stability check.** After writing, the executor plans the written resources again. A resource that still differs is *unstable*: the site changed a declared value on save (for example, Frappe turns `translatable` off for numeric fields). Unstable resources are reported and make `bench provisioning apply` exit with status 1; their manifest must be fixed.
+- **Idempotence.** Applying a stable plan, then planning again, gives a plan with no writes.
 
 ## Handlers
 
@@ -52,12 +53,14 @@ A handler subclasses `frappe_provisioning.engine.handler.Handler`:
 |---|---|
 | `resource_type` | Name used in manifests. |
 | `order` | Position of this resource type when applying. |
-| `identity_fields` | Spec attributes that identify the resource; never compared or updated. |
+| `identity_fields` | Spec attributes that identify the resource; never compared or updated. Must be non-empty strings. |
+| `optional_identity_fields` | Identity fields a spec may leave out. |
 | `validate(spec)` | Errors in the spec. |
 | `key(spec)` | Identity of the resource. |
 | `read(spec)` | Current values of the compared attributes, or `None` if missing. |
 | `create(spec)` | Create the resource. |
 | `update(spec, changes)` | Write the differing attributes. |
+| `apply_changes(changes)` | Write all creates and updates of this type. Override to batch shared work; the base calls `create` and `update`. |
 
 Handlers are registered in `hooks.py`:
 
@@ -65,4 +68,6 @@ Handlers are registered in `hooks.py`:
 provisioning_handlers = {"my_type": "my_app.provisioning.MyTypeHandler"}
 ```
 
-A resource type registered by two apps is an error.
+A resource type registered by two apps, or a path that cannot be imported, is an error.
+
+`frappe_provisioning.engine.handler.non_scalar_errors(spec)` reports attributes that are not a string, number, boolean or null.

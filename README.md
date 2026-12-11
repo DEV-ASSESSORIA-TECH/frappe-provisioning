@@ -2,7 +2,7 @@
 
 Declarative configuration provisioning for Frappe apps.
 
-Its purpose: apps describe the configuration they need (custom fields, property setters, documents) in manifests, and Frappe Provisioning plans the changes, applies them idempotently and records which resources it manages.
+Apps describe the configuration they need in manifests; Frappe Provisioning plans the changes and applies them idempotently.
 
 ## Status
 
@@ -32,7 +32,7 @@ Then, for a site:
 
 ```bash
 bench --site <site> provisioning plan   # show changes; exit status 1 on violations
-bench --site <site> provisioning apply  # apply and commit
+bench --site <site> provisioning apply  # apply and commit; exit status 1 on unstable resources
 ```
 
 ## Documentation

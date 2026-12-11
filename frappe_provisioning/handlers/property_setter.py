@@ -2,7 +2,7 @@ from typing import Any, ClassVar
 
 import frappe
 
-from frappe_provisioning.engine.handler import Handler
+from frappe_provisioning.engine.handler import Handler, non_scalar_errors
 
 ATTRIBUTES = {"doc_type", "field_name", "property", "value", "property_type"}
 
@@ -20,11 +20,10 @@ class PropertySetterHandler(Handler):
 	resource_type: ClassVar[str] = "property_setter"
 	order: ClassVar[int] = 20
 	identity_fields: ClassVar[tuple[str, ...]] = ("doc_type", "field_name", "property")
+	optional_identity_fields: ClassVar[tuple[str, ...]] = ("field_name",)
 
 	def validate(self, spec: dict[str, Any]) -> list[str]:
-		errors = [
-			f"missing required attribute '{name}'" for name in ("doc_type", "property") if not spec.get(name)
-		]
+		errors = super().validate(spec) + non_scalar_errors(spec)
 		if "value" not in spec:
 			errors.append("missing required attribute 'value'")
 		errors.extend(f"unknown attribute '{name}'" for name in spec if name not in ATTRIBUTES)
@@ -79,7 +78,10 @@ class PropertySetterHandler(Handler):
 		}
 		if spec.get("field_name"):
 			filters["field_name"] = spec["field_name"]
-		return frappe.db.get_value("Property Setter", filters)
+		# Property setters created without `doctype_or_field` are found by their name.
+		return frappe.db.get_value("Property Setter", filters) or frappe.db.exists(
+			"Property Setter", self.key(spec)
+		)
 
 	def property_type(self, spec: dict[str, Any]) -> str | None:
 		df = frappe.get_meta(doctype_or_field(spec)).get_field(spec["property"])

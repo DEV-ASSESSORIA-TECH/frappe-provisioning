@@ -61,6 +61,10 @@ class TestManifest(UnitTestCase):
 		_, errors = parse({"resources": {}}, MemoryHandler())
 		self.assertEqual(errors, ["app:manifests/test.json: 'resources' must be a list"])
 
+	def test_identity_must_be_a_string(self):
+		_, errors = parse({"resources": [resource(1)]}, MemoryHandler())
+		self.assertEqual(errors, ["app:manifests/test.json#0: attribute 'name' must be a string"])
+
 	def test_duplicate_resources(self):
 		resources, _ = parse({"resources": [resource("a"), resource("a")]}, MemoryHandler())
 		self.assertEqual(
@@ -135,6 +139,14 @@ class TestExecute(UnitTestCase):
 			execute(build_plan(resources, {"memory": handler}), {"memory": handler})
 		self.assertEqual(handler.calls, [])
 
+	def test_unstable_resources(self):
+		handler = MemoryHandler(on_save=lambda record: {**record, "label": record["label"].upper()})
+		resources, _ = parse({"resources": [resource("a", label="a"), resource("b", label="B")]}, handler)
+		plan = build_plan(resources, {"memory": handler})
+		execute(plan, {"memory": handler})
+		self.assertEqual([str(change.resource) for change in plan.unstable], ["memory a"])
+		self.assertEqual(plan.unstable[0].differences, {"label": ("A", "a")})
+
 	def test_apply_twice_is_idempotent(self):
 		handler = MemoryHandler()
 		resources, _ = parse({"resources": [resource("a", label="A")]}, handler)
@@ -169,4 +181,18 @@ class TestReport(UnitTestCase):
 					"Plan: 1 to create, 1 to update, 1 unchanged, 1 violations.",
 				]
 			),
+		)
+
+	def test_format_unstable(self):
+		handler = MemoryHandler(on_save=lambda record: {**record, "label": "changed"})
+		resources, _ = parse({"resources": [resource("a", label="A")]}, handler)
+		plan = build_plan(resources, {"memory": handler})
+		execute(plan, {"memory": handler})
+		self.assertEqual(
+			format_plan(plan).splitlines()[1:],
+			[
+				"? unstable memory a (app:manifests/test.json#0): the site changed the value on save",
+				"    label: 'changed' -> 'A'",
+				"Plan: 1 to create, 0 to update, 0 unchanged, 0 violations, 1 unstable.",
+			],
 		)

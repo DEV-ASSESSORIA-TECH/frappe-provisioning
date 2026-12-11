@@ -1,4 +1,9 @@
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
+
+if TYPE_CHECKING:
+	from frappe_provisioning.engine.planner import Change
+
+SCALAR_TYPES = (str, int, float, bool, type(None))
 
 
 class Handler:
@@ -16,9 +21,24 @@ class Handler:
 	# Spec attributes that identify the resource. They are never compared or updated.
 	identity_fields: ClassVar[tuple[str, ...]] = ()
 
+	# Identity fields that may be left out of a spec.
+	optional_identity_fields: ClassVar[tuple[str, ...]] = ()
+
 	def validate(self, spec: dict[str, Any]) -> list[str]:
-		"""Return the errors in `spec`. An empty list means the spec is valid."""
-		return [f"missing required attribute '{name}'" for name in self.identity_fields if not spec.get(name)]
+		"""Return the errors in `spec`. An empty list means the spec is valid.
+
+		The base implementation checks that identity fields are non-empty strings.
+		"""
+		errors = []
+		for name in self.identity_fields:
+			value = spec.get(name)
+			if value is None and name in self.optional_identity_fields:
+				continue
+			if not value:
+				errors.append(f"missing required attribute '{name}'")
+			elif not isinstance(value, str):
+				errors.append(f"attribute '{name}' must be a string")
+		return errors
 
 	def key(self, spec: dict[str, Any]) -> str:
 		"""Return the string that identifies the resource among all resources of this type."""
@@ -35,6 +55,31 @@ class Handler:
 		"""Write `changes` (attribute -> declared value) to the existing resource."""
 		raise NotImplementedError
 
+	def apply_changes(self, changes: list["Change"]) -> None:
+		"""Write the creates and updates of this resource type, in order.
+
+		Override to batch work shared by several resources; call the base implementation for the writes.
+		"""
+		from frappe_provisioning.engine import policies
+
+		for change in changes:
+			if change.action == policies.CREATE:
+				self.create(change.resource.spec)
+			else:
+				self.update(
+					change.resource.spec,
+					{name: declared for name, (_, declared) in change.differences.items()},
+				)
+
 	def compared_fields(self, spec: dict[str, Any]) -> list[str]:
 		"""Return the spec attributes compared with the site."""
 		return [name for name in spec if name not in self.identity_fields]
+
+
+def non_scalar_errors(spec: dict[str, Any]) -> list[str]:
+	"""Errors for spec attributes that are not a string, number, boolean or null."""
+	return [
+		f"attribute '{name}' must be a string, number, boolean or null"
+		for name, value in spec.items()
+		if not isinstance(value, SCALAR_TYPES)
+	]

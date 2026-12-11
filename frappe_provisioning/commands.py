@@ -36,7 +36,9 @@ def plan(context):
 @provisioning.command("apply")
 @pass_context
 def apply(context):
-	"""Apply the manifests to the site and commit."""
+	"""Apply the manifests to the site and commit.
+
+	Exits with status 1 when a resource is unstable: the site changed a declared value on save."""
 	site = get_site(context)
 	frappe.init(site)
 	frappe.connect()
@@ -53,6 +55,8 @@ def apply(context):
 		frappe.destroy()
 
 	click.echo(format_plan(result))
+	if result.unstable:
+		raise SystemExit(1)
 
 
 commands = [provisioning]

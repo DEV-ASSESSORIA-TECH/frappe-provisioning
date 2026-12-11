@@ -20,6 +20,8 @@ class Change:
 @dataclass
 class Plan:
 	changes: list[Change]
+	# Filled by the executor: writes after which the site still differs from the manifest.
+	unstable: list[Change] = field(default_factory=list)
 
 	def by_action(self, action: str) -> list[Change]:
 		return [change for change in self.changes if change.action == action]

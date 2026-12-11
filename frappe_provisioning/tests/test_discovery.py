@@ -57,6 +57,12 @@ class TestRegistry(IntegrationTestCase):
 			with self.assertRaisesRegex(ProvisioningError, "is not a Handler subclass"):
 				get_handlers()
 
+	def test_handler_that_cannot_be_loaded(self):
+		declared = {"provisioning_handlers": {"custom_field": ["frappe_provisioning.no_such_module.Handler"]}}
+		with fake_hooks({APP: declared}):
+			with self.assertRaisesRegex(ProvisioningError, "cannot load"):
+				get_handlers()
+
 
 class TestManifestDiscovery(IntegrationTestCase):
 	def tearDown(self):
@@ -77,6 +83,18 @@ class TestManifestDiscovery(IntegrationTestCase):
 	def test_missing_path(self):
 		with fake_hooks({APP: {"provisioning_manifests": ["tests/no_such_dir"]}}):
 			with self.assertRaisesRegex(ProvisioningError, "does not exist"):
+				get_manifest_files()
+
+	def test_path_outside_the_app(self):
+		with fake_hooks({APP: {"provisioning_manifests": ["../frappe_provisioning/hooks.py"]}}):
+			get_manifest_files()  # still inside the app
+		with fake_hooks({APP: {"provisioning_manifests": ["../../sites"]}}):
+			with self.assertRaisesRegex(ProvisioningError, "is outside the app"):
+				get_manifest_files()
+
+	def test_path_must_be_a_string(self):
+		with fake_hooks({APP: {"provisioning_manifests": [{"path": "manifests"}]}}):
+			with self.assertRaisesRegex(ProvisioningError, "must be a string"):
 				get_manifest_files()
 
 	def test_plan_and_apply_from_hooks(self):

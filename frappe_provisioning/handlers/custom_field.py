@@ -2,7 +2,7 @@ from typing import Any, ClassVar
 
 import frappe
 
-from frappe_provisioning.engine.handler import Handler
+from frappe_provisioning.engine.handler import Handler, non_scalar_errors
 from frappe_provisioning.engine.resource import ProvisioningError
 
 # Attributes set by Frappe or by this handler. A spec cannot declare them.
@@ -17,7 +17,7 @@ class CustomFieldHandler(Handler):
 	identity_fields: ClassVar[tuple[str, ...]] = ("dt", "fieldname")
 
 	def validate(self, spec: dict[str, Any]) -> list[str]:
-		errors = super().validate(spec)
+		errors = super().validate(spec) + non_scalar_errors(spec)
 		if errors:
 			return errors
 
@@ -54,6 +54,22 @@ class CustomFieldHandler(Handler):
 
 	def create(self, spec: dict[str, Any]) -> None:
 		frappe.get_doc({"doctype": "Custom Field", "is_system_generated": 1, **spec}).insert()
+
+	def apply_changes(self, changes: list) -> None:
+		"""Write all custom fields, then alter each DocType's table once, as `create_custom_fields` does.
+
+		Without this, every field triggers its own table alteration and cache clear.
+		"""
+		previous = frappe.flags.in_create_custom_fields
+		frappe.flags.in_create_custom_fields = True
+		try:
+			super().apply_changes(changes)
+		finally:
+			frappe.flags.in_create_custom_fields = previous
+
+		for doctype in dict.fromkeys(change.resource.spec["dt"] for change in changes):
+			frappe.clear_cache(doctype=doctype)
+			frappe.db.updatedb(doctype)
 
 	def update(self, spec: dict[str, Any], changes: dict[str, Any]) -> None:
 		name = frappe.db.get_value("Custom Field", {"dt": spec["dt"], "fieldname": spec["fieldname"]})

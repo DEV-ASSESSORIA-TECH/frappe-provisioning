@@ -58,6 +58,12 @@ class TestPropertySetterHandler(IntegrationTestCase):
 		self.assertEqual(frappe.get_meta("ToDo", cached=False).max_attachments, 7)
 		self.assertEqual(self.apply(DOCTYPE_SETTER).changes[0].action, policies.UNCHANGED)
 
+	def test_existing_setter_without_doctype_or_field(self):
+		self.apply(FIELD_SETTER)
+		frappe.db.set_value("Property Setter", "ToDo-description-bold", "doctype_or_field", "")
+		plan = self.apply(FIELD_SETTER)
+		self.assertEqual(plan.changes[0].action, policies.UNCHANGED)
+
 	def test_invalid_specs(self):
 		_, errors = self.parse({"doc_type": "ToDo", "property": "bold"})
 		self.assertEqual(errors, ["app:manifests/test.json#0: missing required attribute 'value'"])

@@ -9,6 +9,7 @@ from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.handlers.custom_field import CustomFieldHandler
 
 FIELDNAME = "provisioning_test_note"
+SECOND_FIELDNAME = "provisioning_test_second"
 
 
 def field_spec(**attributes):
@@ -22,7 +23,8 @@ class TestCustomFieldHandler(IntegrationTestCase):
 
 	def tearDown(self):
 		# Creating a custom field alters the table, which commits on MariaDB: the deletion must commit too.
-		frappe.delete_doc("Custom Field", f"ToDo-{FIELDNAME}", force=True, ignore_missing=True)
+		for fieldname in (FIELDNAME, SECOND_FIELDNAME):
+			frappe.delete_doc("Custom Field", f"ToDo-{fieldname}", force=True, ignore_missing=True)
 		frappe.db.commit()
 
 	def parse(self, spec, policy="managed"):
@@ -35,7 +37,15 @@ class TestCustomFieldHandler(IntegrationTestCase):
 		return resources, errors
 
 	def apply(self, spec, policy="managed"):
-		resources, errors = self.parse(spec, policy)
+		return self.apply_all([spec], policy)
+
+	def apply_all(self, specs, policy="managed"):
+		resources, errors = parse_manifest(
+			{"resources": [{"type": "custom_field", "policy": policy, "spec": spec} for spec in specs]},
+			"app",
+			"manifests/test.json",
+			self.handlers,
+		)
 		self.assertEqual(errors, [])
 		plan = build_plan(resources, self.handlers)
 		execute(plan, self.handlers)
@@ -57,6 +67,20 @@ class TestCustomFieldHandler(IntegrationTestCase):
 
 		plan = self.apply(field_spec(label="Internal Note", hidden=1))
 		self.assertEqual(plan.changes[0].action, policies.UNCHANGED)
+
+	def test_several_fields_on_one_doctype(self):
+		plan = self.apply_all(
+			[field_spec(), field_spec(fieldname=SECOND_FIELDNAME, label="Second", insert_after=FIELDNAME)]
+		)
+		self.assertEqual(plan.unstable, [])
+		for fieldname in (FIELDNAME, SECOND_FIELDNAME):
+			self.assertTrue(frappe.db.has_column("ToDo", fieldname))
+			self.assertTrue(frappe.get_meta("ToDo").has_field(fieldname))
+
+	def test_value_changed_on_save_is_unstable(self):
+		# Frappe turns `translatable` off for field types that cannot be translated.
+		plan = self.apply(field_spec(fieldtype="Int", translatable=1))
+		self.assertEqual([change.resource.key for change in plan.unstable], [f"ToDo-{FIELDNAME}"])
 
 	def test_default_policy_keeps_site_changes(self):
 		self.apply(field_spec(), "default")
@@ -86,6 +110,11 @@ class TestCustomFieldHandler(IntegrationTestCase):
 		_, errors = self.parse(field_spec(colour="red", name="x"))
 		self.assertIn("app:manifests/test.json#0: unknown attribute 'colour'", errors)
 		self.assertIn("app:manifests/test.json#0: unknown attribute 'name'", errors)
+
+		_, errors = self.parse(field_spec(options=["a", "b"]))
+		self.assertIn(
+			"app:manifests/test.json#0: attribute 'options' must be a string, number, boolean or null", errors
+		)
 
 		_, errors = self.parse({"dt": "ToDo"})
 		self.assertEqual(errors, ["app:manifests/test.json#0: missing required attribute 'fieldname'"])

@@ -17,7 +17,8 @@ A Custom Field. The spec uses the attributes of the Custom Field DocType.
 - Created fields are marked `is_system_generated`.
 - `doctype`, `name` and `is_system_generated` cannot be declared.
 - A fieldname that is a standard field of the DocType is an error when planning.
-- Creating a field alters the DocType's table. On MariaDB this commits the transaction.
+- Attribute values are strings, numbers, booleans or null.
+- All custom fields of an apply are written first; then each DocType's table is altered once. On MariaDB the alteration commits the transaction.
 
 ```json
 {
@@ -48,6 +49,8 @@ A Property Setter: overrides one property of a DocType, or of one of its fields.
 - Key: `<doc_type>-<field_name or "main">-<property>`, the name of the Property Setter document.
 - Applied after custom fields (`order` 20), so a manifest can set properties of the custom fields it declares.
 - Created property setters are marked `is_system_generated`.
+- `value` is a string, number, boolean or null.
+- An existing property setter is found by `doc_type`, `field_name` and `property`, or by its name.
 - `row_name` (properties of DocType links, actions and states) is not supported.
 
 ```json

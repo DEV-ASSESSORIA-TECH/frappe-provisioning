@@ -18,6 +18,7 @@ Terms used in code, tests and documentation. Use these words and no synonyms. Ad
 | Change | What a plan does with one resource: an action and the differences found. |
 | Action | `create`, `update`, `unchanged` or `violation`. |
 | Violation | A resource whose policy only allows checking, and which does not match the site. |
+| Unstable | A written resource that still differs from the manifest, because the site changed a declared value on save. |
 | Plan | The list of changes needed to make the site match the manifests. Computing a plan changes nothing. |
 | Apply | Executing a plan on the site. |
 | Ownership | The record that a resource is managed by Frappe Provisioning, and by which consumer app. |

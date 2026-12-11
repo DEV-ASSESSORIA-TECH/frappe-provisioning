@@ -12,8 +12,10 @@ provisioning_manifests = ["manifests"]
 
 Each entry is a path relative to the app's package directory (the directory that contains `hooks.py`):
 
-- a directory: every `*.json` file in it, in name order;
+- a directory: every `*.json` file in it, in name order, not recursive;
 - a file: that file.
+
+Paths must be strings and stay inside the app's package directory. Files are read as UTF-8.
 
 Apps are read in installation order.
 
@@ -59,5 +61,5 @@ All manifests are validated before anything is planned. Every error is reported 
 - is not valid JSON or not a JSON object;
 - has unknown attributes;
 - uses an unknown resource type or policy;
-- has a spec the handler rejects;
+- has a spec the handler rejects (identity attributes must be non-empty strings);
 - declares a resource already declared elsewhere (same type and key).

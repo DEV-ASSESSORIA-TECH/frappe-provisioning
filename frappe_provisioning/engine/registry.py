@@ -21,7 +21,10 @@ def get_handlers() -> dict[str, Handler]:
 
 	handlers = {}
 	for resource_type, (app, path) in paths.items():
-		handler_class = frappe.get_attr(path)
+		try:
+			handler_class = frappe.get_attr(path)
+		except Exception as e:
+			raise ProvisioningError(f"cannot load '{path}' registered by '{app}': {e}") from e
 		if not (isinstance(handler_class, type) and issubclass(handler_class, Handler)):
 			raise ProvisioningError(f"'{path}' registered by '{app}' is not a Handler subclass")
 		if handler_class.resource_type != resource_type:
