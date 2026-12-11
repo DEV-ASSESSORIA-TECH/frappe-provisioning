@@ -7,7 +7,6 @@ Planned features. Nothing listed here exists yet. A feature leaves this file in 
 - A published JSON Schema for manifests, for editor validation.
 - Dependency resolution between resources, beyond the fixed order of resource types.
 - Apply ordering that accounts for schema changes, which commit implicitly on MariaDB and cannot be rolled back.
-- Bench commands: `provisioning plan` and `provisioning apply`.
 - Automatic apply after `bench migrate`.
 
 ## State

@@ -4,6 +4,7 @@ from frappe_provisioning.engine import policies
 from frappe_provisioning.engine.executor import execute
 from frappe_provisioning.engine.manifest import find_duplicates, parse_manifest
 from frappe_provisioning.engine.planner import build_plan, normalize
+from frappe_provisioning.engine.report import format_plan
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.tests.utils import MemoryHandler
 
@@ -140,3 +141,32 @@ class TestExecute(UnitTestCase):
 		execute(build_plan(resources, {"memory": handler}), {"memory": handler})
 		second = build_plan(resources, {"memory": handler})
 		self.assertEqual(second.writes, [])
+
+
+class TestReport(UnitTestCase):
+	def test_format_plan(self):
+		handler = MemoryHandler({"b": {"label": "Old"}, "c": {"label": "C"}, "d": {"label": "D"}})
+		resources, _ = parse(
+			{
+				"resources": [
+					resource("a", label="A"),
+					resource("b", label="New"),
+					resource("c", label="C"),
+					resource("e", "validate"),
+				]
+			},
+			handler,
+		)
+		self.assertEqual(
+			format_plan(build_plan(resources, {"memory": handler})),
+			"\n".join(
+				[
+					"+ create memory a (app:manifests/test.json#0)",
+					"~ update memory b (app:manifests/test.json#1)",
+					"    label: 'Old' -> 'New'",
+					"! violation memory e (app:manifests/test.json#3)",
+					"    missing on the site",
+					"Plan: 1 to create, 1 to update, 1 unchanged, 1 violations.",
+				]
+			),
+		)

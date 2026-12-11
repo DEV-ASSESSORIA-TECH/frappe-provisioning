@@ -6,7 +6,8 @@ Conventions are in [CONTRIBUTING.md](CONTRIBUTING.md). Terms are in [docs/concep
 
 ## Repository map
 
-- `frappe_provisioning/hooks.py`: app hooks.
+- `frappe_provisioning/hooks.py`: app hooks; registers the shipped handlers.
+- `frappe_provisioning/commands.py`: bench commands.
 - `frappe_provisioning/engine/`: manifests, handler registry, policies, planner and executor. See `docs/architecture.md`.
 - `frappe_provisioning/handlers/`: shipped handlers, registered in `hooks.py`. See `docs/resource-types.md`.
 - `frappe_provisioning/provisioning/`: the app's single Frappe module.

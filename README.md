@@ -6,7 +6,7 @@ Its purpose: apps describe the configuration they need (custom fields, property 
 
 ## Status
 
-The engine plans and applies manifests through a Python API. Shipped resource types: `custom_field`, `property_setter`. Planned features are in [docs/roadmap.md](docs/roadmap.md).
+The engine plans and applies manifests through bench commands and a Python API. Shipped resource types: `custom_field`, `property_setter`. Planned features are in [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
 
@@ -18,6 +18,21 @@ The engine plans and applies manifests through a Python API. Shipped resource ty
 ```bash
 bench get-app https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
 bench --site <site> install-app frappe_provisioning
+```
+
+## Usage
+
+In the consumer app's `hooks.py`:
+
+```python
+provisioning_manifests = ["manifests"]
+```
+
+Then, for a site:
+
+```bash
+bench --site <site> provisioning plan   # show changes; exit status 1 on violations
+bench --site <site> provisioning apply  # apply and commit
 ```
 
 ## Documentation

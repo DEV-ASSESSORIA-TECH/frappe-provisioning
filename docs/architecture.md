@@ -23,7 +23,9 @@ hooks of installed apps
 | `engine/policies.py` | One function per policy: (exists, differences) → action. |
 | `engine/planner.py` | Builds the plan. Writes nothing. |
 | `engine/executor.py` | Applies the plan's creates and updates. |
+| `engine/report.py` | Text report of a plan. |
 | `engine/__init__.py` | Public API: `plan()` and `apply()`. |
+| `commands.py` | `bench provisioning plan` and `bench provisioning apply`. |
 | `handlers/` | Shipped handlers, registered through this app's own `provisioning_handlers` hook. |
 
 ## Python API
@@ -39,7 +41,7 @@ plan = engine.apply()  # plans and applies; the caller commits
 
 - **Order.** Resources are applied by handler `order`, then by resource type, then in declaration order.
 - **Violations block.** A plan with any violation applies nothing.
-- **Transactions.** The engine never commits. The caller commits or rolls back.
+- **Transactions.** The engine never commits. The caller commits or rolls back; `bench provisioning apply` commits on success and rolls back on error. Schema changes made by a failed apply stay, because they commit on MariaDB.
 - **Idempotence.** Applying a plan, then planning again, gives a plan with no writes.
 
 ## Handlers
