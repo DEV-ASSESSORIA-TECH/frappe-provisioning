@@ -6,7 +6,7 @@ Apps describe the configuration they need in manifests; Frappe Provisioning plan
 
 ## Status
 
-The engine plans and applies manifests through bench commands and a Python API. Shipped resource types: `custom_field`, `property_setter`. Planned features are in [docs/roadmap.md](docs/roadmap.md).
+The engine plans and applies manifests through bench commands and a Python API. Shipped resource types: `custom_field`, `property_setter`. Features and their status are in [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
 
@@ -42,7 +42,7 @@ bench --site <site> provisioning apply  # apply and commit; exit status 1 on uns
 - [docs/architecture.md](docs/architecture.md): how the engine works and how to write a handler
 - [docs/manifest-format.md](docs/manifest-format.md): manifest structure, policies and validation
 - [docs/resource-types.md](docs/resource-types.md): shipped resource types and their specs
-- [docs/roadmap.md](docs/roadmap.md): planned features
+- [docs/roadmap.md](docs/roadmap.md): features and their status
 - [SECURITY.md](SECURITY.md): reporting vulnerabilities
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): community standards
 

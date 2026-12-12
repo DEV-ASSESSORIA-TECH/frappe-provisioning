@@ -65,7 +65,7 @@ Documentation describes the project as it is now.
 
 - Present tense. No dates, no history, no plans: no "today", "we added", "new", "now", "previously", "will".
 - History lives in `git log` only.
-- A feature that does not exist appears only in [docs/roadmap.md](docs/roadmap.md). It leaves the roadmap in the same commit that implements and documents it.
+- A feature that does not exist appears only in [docs/roadmap.md](docs/roadmap.md). The roadmap lists every feature with its status, updated in the same commit that implements or changes it. A feature becomes Done only after the maintainer confirms it.
 - Documentation changes in the same commit as the behaviour it describes. What is no longer true is deleted, not marked obsolete.
 - Each fact lives in one place. Elsewhere, link to it.
 - Short: lists, tables and examples over paragraphs.
