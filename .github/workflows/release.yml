@@ -36,12 +36,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
-      - name: Require successful CI for current main
+      - name: Require successful main CI for the pinned commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/check_ci.py "$(git rev-parse HEAD)"
@@ -61,12 +61,18 @@ jobs:
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
           permission-pull-requests: write
+      - name: Publish merged release at the verified commit
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          CI_TOKEN: ${{ github.token }}
+        run: python -m scripts.publish_release "$(git rev-parse HEAD)"
       - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
           token: ${{ steps.app.outputs.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
           target-branch: main
+          skip-github-release: true
 
   assets:
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')

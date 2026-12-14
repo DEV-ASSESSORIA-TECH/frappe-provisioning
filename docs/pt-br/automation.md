@@ -38,7 +38,7 @@ O acionamento manual exige uma execução bem-sucedida da CI para `main` cujo ar
 
 ## Releases
 
-O release-please mantém um PR de release utilizando Conventional Commits, o manifest de releases e a versão do pacote Python. O mantenedor faz o merge manual após os checks; o App cria a tag e a GitHub Release.
+O release-please mantém um PR de release utilizando Conventional Commits, o manifest de releases e a versão do pacote Python. O mantenedor faz o merge manual após os checks. Release-please gerencia somente o PR; um publicador separado verifica o commit de merge contra a CI bem-sucedida de main e cria a tag e a GitHub Release naquele SHA exato. Avançar main não altera o commit publicado. Tags existentes precisam corresponder ao SHA e nunca são movidas.
 
 O manifest começa em `0.0.1`. Antes de 1.0, funcionalidades incrementam a versão minor, incluindo a primeira release de funcionalidades `0.1.0`. O release-please atualiza `frappe_provisioning/__init__.py` e o changelog; o Flit lê a versão dinamicamente.
 

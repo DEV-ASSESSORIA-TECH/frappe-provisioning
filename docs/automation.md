@@ -38,7 +38,7 @@ Manual dispatch requires a successful main CI run whose artifact is still availa
 
 ## Releases
 
-Release-please manages a release PR using Conventional Commits, the release manifest and Python package version. The maintainer merges this PR after required checks pass; the release App creates the tag and GitHub Release.
+Release-please manages a release PR using Conventional Commits, the release manifest and Python package version. The maintainer merges this PR after required checks pass. Release-please only manages the PR; a separate publisher verifies its merge commit against successful main CI and creates the tag and GitHub Release at that exact SHA. Advancing main cannot change the published commit. Existing tags must match that SHA and are never moved.
 
 The manifest starts at `0.0.1`. Pre-1.0 features increment the minor version, including the initial `0.1.0` feature release. Release-please updates `frappe_provisioning/__init__.py` and the changelog; Flit reads the version dynamically.
 
