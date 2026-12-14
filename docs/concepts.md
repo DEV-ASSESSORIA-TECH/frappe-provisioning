@@ -10,6 +10,8 @@ Terms used in code, tests and documentation. Use these words and no synonyms. Ad
 | Manifest | A file that declares resources. Shipped by a consumer app. |
 | Resource | One unit of configuration declared in a manifest, such as a custom field or a document. |
 | Resource type | The kind of a resource. Each resource type has exactly one handler. |
+| Resource ID | An optional app-scoped identifier of a declaration, independent of its handler key. |
+| Dependency | An explicit prerequisite identified by a resource ID. |
 | Key | The string that identifies a resource among the resources of its type, built by the handler from the spec. |
 | Spec | The attributes of a resource, as declared in the manifest. |
 | Source | Where a resource is declared: app, manifest path and position (`app:path#index`). |
@@ -30,10 +32,10 @@ Terms used in code, tests and documentation. Use these words and no synonyms. Ad
 Consumer app ──hooks──▶ Manifests ──contain──▶ Resources (type + policy)
              └─hooks──▶ Handlers ──one per──▶ Resource type
 
-Manifests + site ──▶ Plan ──▶ Apply ──▶ site changes + ownership records
+Manifests + site ──▶ Plan ──▶ Apply ──▶ site changes
 Manifests + site ──▶ Drift
 ```
 
 - A consumer app never calls the engine. It only declares manifests and handlers.
 - The engine never knows a consumer app. It reads what installed apps declare.
-- Only owned resources can be updated or removed by a policy that overwrites or deletes.
+- The managed policy updates matching existing resources without ownership tracking.

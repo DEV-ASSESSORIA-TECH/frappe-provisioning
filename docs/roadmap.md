@@ -1,68 +1,85 @@
 # Roadmap
 
-Features and their status. A feature that does not exist yet appears only here.
+Every feature appears here with a priority, status, dependencies and acceptance criterion.
+P0 is foundational, P1 extends adoption, and P2 adds operational tooling.
 
 | Status | Meaning |
 |---|---|
 | Pending | Not implemented. |
-| Partial | Partly implemented or blocked; the note says what is missing. |
-| In review | Implemented and documented, awaiting confirmation. |
-| Done | Confirmed. A feature moves to this status only after confirmation. |
+| Partial | Partly implemented or awaiting the verification named in the criterion. |
+| In review | Implemented and documented; awaiting maintainer confirmation. |
+| Done | Confirmed by the maintainer only. |
 
-The status changes in the same commit that implements or changes the feature.
+Status changes accompany behaviour changes. Configured workflows are not evidence of a successful deployment.
 
 ## Engine
 
-| Feature | Status | Documentation |
-|---|---|---|
-| Manifests declared by consumer apps through hooks | In review | [manifest-format.md](manifest-format.md) |
-| Handlers registered through hooks | In review | [architecture.md](architecture.md) |
-| Plan and apply, with violations blocking every write and a stability check after apply | In review | [architecture.md](architecture.md) |
-| `bench provisioning plan` and `bench provisioning apply` | In review | [architecture.md](architecture.md) |
-| A published JSON Schema for manifests, for editor validation | Pending | |
-| Dependency resolution between resources, beyond the fixed order of resource types | Pending | |
-| Apply ordering that accounts for schema changes, which commit implicitly on MariaDB | Pending | |
-| Automatic apply after `bench migrate`, off by default and enabled per site | Pending | |
+| Feature | Priority | Status | Dependencies | Acceptance |
+|---|---|---|---|---|
+| Manifest discovery through installed-app hooks | P0 | In review | — | Declared files and directories load deterministically; invalid paths fail. |
+| Extensible handler registry | P0 | In review | — | Hook registrations load; conflicting types and invalid classes fail. |
+| Read-only plan and basic drift comparison | P0 | In review | Discovery, registry | Declared attributes produce create, update, unchanged or violation without writes. |
+| Apply and post-write stability checks | P0 | In review | Plan | Violations block all writes; differences after save are reported. |
+| Idempotence | P0 | In review | Apply | A second plan after stable apply has no writes. |
+| Partial field management | P0 | In review | Plan | Undeclared attributes survive updates. |
+| Declarative resource IDs | P0 | Pending | Manifest validation | App-scoped IDs are distinct from handler keys and document names. |
+| Explicit dependencies | P0 | Pending | Resource IDs | Stable topological order; missing targets and cycles fail before handler reads. |
+| Schema-aware planning and execution | P0 | Pending | Dependencies | Schema changes are available to dependent validation; implicit DDL commits are accounted for. |
+| Published JSON Schema | P1 | Pending | Manifest format | Editors validate structural errors against a versioned schema. |
+| Resource value references | P1 | Pending | IDs, dependencies, document identity | Generated identifiers resolve without introducing hidden ordering. |
+| Manifest selection | P1 | Pending | Discovery, dependencies | Explicit selection retains dependency validation and rejects missing prerequisites. |
+| Provisioning profiles | P1 | Pending | Manifest selection | Shared and environment-specific manifests compose deterministically. |
+| Declarative variables | P1 | Pending | Manifest validation | Explicit inputs, consumer values, environment and site sources have documented precedence and validation. |
+| Structured JSON reports | P1 | Pending | Plan, apply | Stable machine-readable results include errors and unstable resources. |
+| Optional apply after migrate | P2 | Pending | Schema-aware execution | Disabled by default; site opt-in runs with documented failure handling. |
+| Configuration export | P2 | Pending | Resource handlers | Read-only export produces valid manifests with explicit managed attributes. |
 
-## State
+## Policies and state
 
-| Feature | Status | Documentation |
-|---|---|---|
-| Ownership: a DocType recording each managed resource and its consumer app | Pending | |
-| Warnings, never automatic changes, for owned resources no longer declared in any manifest | Pending | |
-| Warnings for resources of a provisioned type created through the user interface; they are not adopted | Pending | |
-| Audit: a DocType recording each apply and the changes it made | Pending | |
-| Drift detection: compare manifests with the site and report differences | Pending | |
+| Feature | Priority | Status | Dependencies | Acceptance |
+|---|---|---|---|---|
+| `default` | P0 | In review | Plan | Missing records are created; existing records are preserved. |
+| `managed` | P0 | In review | Plan | Missing records are created; only differing declared attributes are updated. |
+| `validate` | P0 | In review | Plan | Missing or differing records cause violations without writes. |
+| Resource ownership | P1 | Pending | Persistent state | Ownership identifies a resource and its declaring app; adoption is explicit. |
+| `absent` | P2 | Pending | Ownership | Only owned resources are removed through validated native APIs. |
+| Additive collection policy | P2 | Pending | Collection semantics | Its purpose is evaluated separately from child-table merge strategies; undeclared entries survive. |
+| UI-change reconciliation | P1 | Partial | Existing policies | Default preserves and managed overwrites declared values; ownership-aware decisions remain unspecified. |
+| Warnings for removed declarations | P2 | Pending | Ownership | Missing declarations warn without deleting records. |
+| Warnings for unmanaged records | P2 | Pending | Ownership | UI-created records are reported without automatic adoption. |
+| Execution history and audit | P2 | Pending | Structured reports, persistent state | Runs and changes are recorded with sensitive values excluded. |
+| Persistent drift tracking | P2 | Pending | Ownership, execution history | Drift is tracked across runs without changing the site. |
 
-## Policies
+## Resource types
 
-| Feature | Status | Documentation |
-|---|---|---|
-| `managed`: create the resource and keep it as declared | In review | [manifest-format.md](manifest-format.md) |
-| `validate`: check the resource exists as declared, without writing | In review | [manifest-format.md](manifest-format.md) |
-| `absent`: remove an owned resource | Pending | |
-| `merge`: add declared entries without replacing existing ones | Pending | |
-| Policies that decide whether a change made through the user interface is kept or overwritten | Pending | |
+| Feature | Priority | Status | Dependencies | Acceptance |
+|---|---|---|---|---|
+| `custom_field` | P0 | In review | ORM, schema updates | Native create/update, metadata refresh and idempotence pass integration tests. |
+| `property_setter` for DocType and DocField | P0 | In review | ORM | Native validation, inferred property types and idempotence pass integration tests. |
+| `property_setter` for links, actions and states | P1 | Pending | Row identity | Explicit `row_name` targets the intended row. |
+| `document` | P0 | Pending | Document identity, dependencies, structured comparison | Allowed DocTypes use ORM insert/save, native permissions, validations and hooks. |
+| Document lookup by name or identifier fields | P0 | Pending | Document metadata | Explicit name, unique field or composite identifiers match at most one record; ambiguity fails. |
+| Structured comparison | P0 | Pending | Field metadata | Nested values compare by type and declared fields, without scalar stringification. |
+| Child-table `replace` | P0 | Pending | Document, structured comparison | Explicit opt-in replaces the complete table; omission never removes rows. |
+| Child-table `merge` | P0 | Pending | Document, row identity | Declared keys add/update rows; undeclared rows and fields survive. |
+| Child-table `append` | P0 | Pending | Document, row identity | Missing keys are added; existing rows are unchanged. |
+| `singleton` | P0 | Pending | Document, structured comparison | Singles use native document APIs and preserve undeclared fields. |
+| `role_permission` | P1 | Pending | Dependencies, native permission APIs | Custom DocPerm changes apply idempotently with native validation and cache refresh. |
+| `site_config` | P1 | Pending | Explicit non-sensitive key policy | Allowed non-sensitive settings update idempotently; secrets are rejected. |
+| `file` | P2 | Pending | Application asset validation | App-distributed static files provision idempotently through native file APIs. |
+| Workflow coverage | P1 | Pending | Document, child tables | Generic document support is evaluated before a specialized handler is introduced. |
 
-## Handlers
+## Compatibility and infrastructure
 
-| Feature | Status | Documentation |
-|---|---|---|
-| `custom_field` | In review | [resource-types.md](resource-types.md) |
-| `property_setter` on DocType and DocField properties | In review | [resource-types.md](resource-types.md) |
-| `property_setter` on DocType links, actions and states (`row_name`) | Pending | |
-| Document (any DocType) | Pending | |
-| Permissions (Custom DocPerm) | Pending | |
-| Workflow | Pending | |
-
-## Variables
-
-| Feature | Status | Documentation |
-|---|---|---|
-| Variable resolution in manifests: site configuration, environment and values supplied by consumer apps | Pending | |
-
-## Project
-
-| Feature | Status | Documentation |
-|---|---|---|
-| CI: linters, install on a Frappe v16 site and server tests | In review | [CONTRIBUTING.md](../CONTRIBUTING.md) |
+| Feature | Priority | Status | Dependencies | Acceptance |
+|---|---|---|---|---|
+| Frappe v16 integration CI | P0 | In review | Disposable site | Installation and server tests pass in the existing workflow. |
+| Frappe v15 and v16 compatibility matrix | P0 | Pending | Compatible test bases, metadata | Clean install and all tests pass on pinned patches; tested minimums are documented. |
+| Failure, rollback and CLI coverage | P0 | Pending | Disposable sites, unit tests | Exit codes, connection cleanup, DML rollback and DDL limits are verified. |
+| Package verification | P0 | Pending | Flit | Wheel and sdist build; contents, metadata and versions agree. |
+| Scheduled upstream compatibility checks | P1 | Pending | Integration matrix | Weekly branch-head checks record upstream commits and expose failures. |
+| Dependabot | P1 | Pending | Dependency manifests | Weekly Actions/Python PRs group patch/minor updates and separate majors. |
+| Release automation | P1 | Pending | CI, GitHub App | Manual release-PR merge creates a tag/release and verified packages; reruns are safe. |
+| Zensical documentation build | P1 | Pending | Documentation dependencies | Strict build rejects invalid internal links and anchors. |
+| GitHub Pages publication | P1 | Pending | Documentation build, CI, repository settings | Main publishes after checks; deployed pages and referenced assets pass HTTP checks. |
+| Repository activation | P1 | Pending | Admin settings and credentials | Pages, required checks and restricted release App are configured without committed secrets. |
