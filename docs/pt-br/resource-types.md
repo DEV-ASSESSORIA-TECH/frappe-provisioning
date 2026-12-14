@@ -44,7 +44,7 @@ Um Property Setter: substitui uma propriedade de um DocType ou de um de seus cam
 | `field_name` | não | Campo. Identidade. Sem ele, a propriedade pertence ao DocType. |
 | `property` | sim | Nome da propriedade na definição de DocField ou DocType. Identidade. |
 | `value` | sim | Valor comparado como texto. |
-| `property_type` | não | Tipo do campo da propriedade. Por padrão, utiliza o tipo presente na definição de DocField ou DocType. |
+| `property_type` | não | Tipo do campo da propriedade. Por padrão, utiliza o tipo presente na definição de DocField ou DocType.  Null e vazio significam não especificado e não limpam o tipo existente. |
 
 - Chave: `<doc_type>-<field_name or "main">-<property>`, o nome do documento Property Setter.
 - Aplicado depois dos campos personalizados pela ordem padrão (`order` 20), permitindo configurar propriedades dos campos declarados pelo manifest.

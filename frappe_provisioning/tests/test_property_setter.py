@@ -78,3 +78,20 @@ class TestPropertySetterHandler(IntegrationTestCase):
 
 		_, errors = self.parse({**DOCTYPE_SETTER, "doc_type": "No Such DocType"})
 		self.assertEqual(errors, ["app:manifests/test.json#0: DocType 'No Such DocType' does not exist"])
+
+	def test_null_and_empty_property_types_are_unspecified_and_idempotent(self):
+		for value in (None, ""):
+			with self.subTest(value=value):
+				spec = {**FIELD_SETTER, "property_type": value}
+				self.assertEqual(self.apply(spec).unstable, [])
+				self.assertEqual(self.apply(spec).writes, [])
+				setter = frappe.get_doc("Property Setter", "ToDo-description-bold")
+				self.assertEqual(setter.property_type, "Check")
+				self.assertEqual(self.apply(spec, "validate").violations, [])
+				frappe.delete_doc("Property Setter", setter.name)
+
+	def test_non_string_property_type_is_rejected(self):
+		for value in (0, 1, False, " "):
+			with self.subTest(value=value):
+				_, errors = self.parse({**FIELD_SETTER, "property_type": value})
+				self.assertTrue(errors)

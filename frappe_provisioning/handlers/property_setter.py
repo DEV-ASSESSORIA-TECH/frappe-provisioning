@@ -27,6 +27,11 @@ class PropertySetterHandler(Handler):
 		if "value" not in spec:
 			errors.append("missing required attribute 'value'")
 		errors.extend(f"unknown attribute '{name}'" for name in spec if name not in ATTRIBUTES)
+		property_type = spec.get("property_type")
+		if property_type not in (None, "") and (
+			not isinstance(property_type, str) or not property_type.strip()
+		):
+			errors.append("'property_type' must be a non-empty string, null or empty")
 		if errors:
 			return errors
 
@@ -68,7 +73,7 @@ class PropertySetterHandler(Handler):
 		doc.save()
 
 	def compared_fields(self, spec: dict[str, Any]) -> list[str]:
-		return [name for name in ("value", "property_type") if name in spec]
+		return ["value", *(["property_type"] if spec.get("property_type") else [])]
 
 	def existing_name(self, spec: dict[str, Any]) -> str | None:
 		filters = {

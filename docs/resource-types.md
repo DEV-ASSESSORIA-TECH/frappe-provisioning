@@ -44,7 +44,7 @@ A Property Setter: overrides one property of a DocType, or of one of its fields.
 | `field_name` | no | Field. Identity. Without it, the property belongs to the DocType. |
 | `property` | yes | Property name, as in the DocField or DocType definition. Identity. |
 | `value` | yes | Value. Compared as text. |
-| `property_type` | no | Field type of the property. Defaults to the type in the DocField or DocType definition. |
+| `property_type` | no | Field type of the property. Defaults to the type in the DocField or DocType definition. Null and empty mean unspecified and do not clear an existing type. |
 
 - Key: `<doc_type>-<field_name or "main">-<property>`, the name of the Property Setter document.
 - Default handler order: 20, after custom fields unless dependencies override it, so a manifest can set properties of the custom fields it declares.
