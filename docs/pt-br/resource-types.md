@@ -65,7 +65,7 @@ Um Property Setter: substitui uma propriedade de um DocType ou de um de seus cam
 
 Cria e configura parcialmente documentos comuns pelo ORM nativo com `insert()` e `save()`.
 
-Aplicações consumidoras admitem DocTypes por `provisioning_document_doctypes` em `hooks.py`. As listas das aplicações instaladas são combinadas; nenhum DocType é admitido por padrão. A admissão não concede permissões.
+Aplicações consumidoras admitem DocTypes por `provisioning_document_doctypes` em `hooks.py`. `Provisioner.from_apps()` combina admissão apenas dos apps selecionados; handlers explícitos recebem admissão por `default_handlers(admitted_doctypes=...)`. Nenhum DocType é admitido por padrão. A admissão não concede permissões.
 
 ```python
 provisioning_document_doctypes = ["Role"]

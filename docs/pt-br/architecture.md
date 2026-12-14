@@ -8,6 +8,8 @@ flowchart TD
     accDescr: Installed-app hooks register handlers and manifests. Validated resources and handlers feed the planner. The executor applies planned changes through handler create and update methods.
     hooks["Hooks of installed apps"] -->|provisioning_handlers| registry["Registry"]
     hooks -->|provisioning_manifests| manifest["Manifest"]
+    explicit["Explicit sources and registrations"] --> registry
+    explicit --> manifest
     registry --> handlers["One handler per resource type"]
     manifest --> resources["Resources<br/>validated and keyed"]
     handlers --> planner["Planner<br/>handler.read + handler.compare + policy"]
@@ -38,6 +40,8 @@ flowchart TD
 | `handlers/`                   | Handlers incluídos, registrados pelo próprio hook `provisioning_handlers` da aplicação. |
 
 ## API Python
+
+A [referência da API](api.md) descreve os dois modos e a configuração explícita.
 
 ```python
 from frappe_provisioning import engine

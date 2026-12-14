@@ -2,66 +2,62 @@
 
 ## CI
 
-`CI` executa em pull requests, pushes para `main`, acionamento manual e verificações semanais de compatibilidade.
+`CI` atende PRs, pushes na main, acionamentos manuais e verificações semanais do upstream. Um planejador leve e o agregador estável `Required checks` executam em cada evento; jobs caros são condicionais.
 
-- Linters: pre-commit e Ruff.
-- Unit: testes independentes do motor em Python 3.11 e 3.14.
-- Server: todas as categorias e relatórios JUnit em Bench e site descartáveis nas duas [baselines](compatibility.md#baselines-da-ci).
-- Package: build de wheel e sdist, validação com Twine e verificação de conteúdo e versão.
-- Documentation: cobertura das traduções manuais e builds estritos do Zensical, incluindo links internos e âncoras nos dois idiomas.
-- Required checks: falha quando qualquer verificação anterior falha, é cancelada ou ignorada.
+| Grupo         | Verificações                                                                                                           |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Linters       | Pre-commit e Ruff                                                                                                      |
+| Unit          | Motor puro em Python 3.11 e 3.14                                                                                       |
+| Server        | Consumidor incorporado pelo wheel, suíte do app instalado e CLI nos dois [baselines](compatibility.md#baselines-da-ci) |
+| Automation    | Testes independentes de scripts e da API pública                                                                       |
+| Package       | Build wheel/sdist, metadados, conteúdo e versões                                                                       |
+| Documentation | Formatação Markdown, cobertura de traduções e builds estritos inglês/pt-BR com links e âncoras                         |
 
-Os bancos da CI utilizam containers em uma rede isolada de teste sem TLS; o cliente MariaDB do runner é configurado para esses bancos descartáveis. Relatórios JUnit utilizam caminhos absolutos no diretório de logs do Bench, pois o Frappe altera o diretório de trabalho. Logs de falhas são preservados por sete dias. Execuções semanais acompanham as branches do Frappe; as demais utilizam tags fixadas. Actions são fixadas por SHA de commit.
+### Seleção e identidade
 
-O Dependabot abre PRs semanais para dependências Python e Actions. Atualizações patch/minor são agrupadas; majors permanecem separadas. Ele não atualiza as tags do Frappe instaladas pelo Bench.
+O planejador registra a tree Git realmente obtida e fingerprints dos caminhos, modos e blobs de cada grupo, incluindo ferramentas e configuração compartilhada dos workflows. PRs usam o diff completo contra o merge-base; pushes usam o intervalo anterior/atual. A validação considera o resultado do merge de teste, sem presumir que o head da PR equivale ao merge final.
+
+Alterações somente de documentação reutilizam checks equivalentes de código. Alterações somente de código reutilizam checks equivalentes de documentação e não publicam site inalterado. Caminhos desconhecidos e políticas compartilhadas de CI invalidam todos os grupos. Mudanças de versão invalidam grupos de código/pacote; README pertence à documentação na validação normal. Pacotes de release sempre reconstroem com o README atual.
+
+### Reutilização verificada
+
+Artefatos do Actions guardam plano e evidências: repositório, commit/tree testados, fingerprints, tentativas originais e jobs de origem. A API do GitHub verifica entradas Git imutáveis, identidade do workflow e todos os jobs aprovados das matrizes. A reutilização funciona entre commits, PRs, merges squash/rebase e forks quando as entradas correspondem.
+
+Resultados expiram sete dias após o job original. Reutilização não renova prazos nem considera jobs ignorados como executados. Evidência ausente, expirada ou não verificável exige checks novos; a primeira execução estabelece a base. Jobs falhos não autorizam reutilização. Um job aprovado de documentação permanece utilizável quando outro grupo falha.
+
+`Required checks` aceita execuções aprovadas ou origens verificadas e rejeita skips sem comprovação. O resumo explica decisões e fornece links de origem. Uma execução pequena de planejamento/aprovação permanece necessária mesmo sem repetir testes.
+
+Execuções semanais seguem branches upstream, ignoram reutilização e não comprovam os baselines fixados. `force_full` manual executa todos os grupos sem reutilização. Dependabot acompanha dependências declaradas de Actions e Python; não altera baselines fixados do Frappe.
 
 ## Documentação
 
-A navegação agrupa páginas em Guia de uso e Desenvolvimento sem alterar as URLs. O cabeçalho oferece os temas do sistema, claro e escuro. As duas configurações utilizam recursos nativos do Zensical para navegação, paleta e SVG por Mermaid.
-
-`docs/` contém a fonte principal em inglês. `docs/pt-br/` contém a tradução manual. O seletor no cabeçalho aponta para o inglês na URL principal e para o português em `/pt-br/`. Dependências de documentação ficam em `requirements/docs.txt`.
+Páginas em inglês ficam em `docs/`; traduções manuais espelham a estrutura em `docs/pt-br/`. As duas navegações preservam URLs existentes. O build inglês precede o português para montar `site/` e `site/pt-br/`.
 
 ```bash
 python -m pip install -r requirements/docs.txt
-zensical serve
+python -m mdformat --check docs *.md
 zensical build --clean --strict
 zensical build --config-file zensical.pt-br.toml --clean --strict
 ```
 
-A configuração em inglês exclui `docs/pt-br/`. A configuração em português utiliza esse diretório como fonte e grava em `site/pt-br/`. Executar o build em inglês antes do português para produzir o artefato completo em `site/`. Para visualizar somente o português, utilizar `zensical serve --config-file zensical.pt-br.toml`.
+Pages exige checks de documentação verificados para o commit exato da main, independentemente dos testes de servidor. Compara o fingerprint do site com a última publicação aprovada e publica apenas mudanças. Artefatos construídos na main podem ser reutilizados; validação somente de PR exige build confiável na main sem repetir lint. Artefatos expirados também exigem reconstrução.
 
-O workflow do Pages baixa o artefato produzido pela CI bem-sucedida do commit exato de `main`. Publica no [GitHub Pages](https://dev-assessoria-tech.github.io/frappe-provisioning/) e verifica por HTTP o HTML, as páginas vinculadas, os estilos, os scripts e os demais assets da mesma origem.
-
-Preparação do artefato e publicação executam em jobs separados; somente a publicação tem permissões de escrita no Pages e OIDC. Esse fluxo segue o padrão de múltiplos jobs e evita a consulta imediata afetada pela [issue 451 do deploy-pages](https://github.com/actions/deploy-pages/issues/451).
-
-O acionamento manual exige uma execução bem-sucedida da CI para `main` cujo artefato ainda esteja disponível. Um artefato expirado exige uma nova execução da CI.
+Preparação e deployment usam jobs separados; apenas deployment recebe escrita Pages e OIDC. Uma verificação final rejeita documentação superada na main. A publicação verifica HTML, páginas vinculadas, estilos, scripts e assets da mesma origem por HTTP.
 
 ## Releases
 
-O release-please mantém um PR de release utilizando Conventional Commits, o manifest de releases e a versão do pacote Python. O mantenedor faz o merge manual após os checks. Release-please gerencia somente o PR; um publicador separado verifica o commit de merge contra a CI bem-sucedida de main e cria a tag e a GitHub Release naquele SHA exato. Avançar main não altera o commit publicado. Tags existentes precisam corresponder ao SHA e nunca são movidas.
+Release-please mantém um PR de release com Conventional Commits, manifest e versão Python. O mantenedor faz merge após os checks obrigatórios. O publicador verifica o commit exato da main e cria tag e GitHub Release; tags que apontam para outro commit nunca são movidas.
 
-O manifest começa em `0.0.1`. Antes de 1.0, funcionalidades incrementam a versão minor, incluindo a primeira release de funcionalidades `0.1.0`. O release-please atualiza `frappe_provisioning/__init__.py` e o changelog; o Flit lê a versão dinamicamente.
+A aprovação no commit exato pode incorporar jobs de PR com conteúdo equivalente. Assets são reconstruídos no tag e verificados por versão e conteúdo. A publicação não envia ao PyPI. Um `tag` manual existente reconstrói assets; tag vazio atualiza o PR de release. Reexecuções substituem assets de mesmo nome.
 
-Uma release publicada aciona o build a partir da tag. A publicação exige CI bem-sucedida para o commit exato de `main`, correspondência entre tag e versão e validação do conteúdo de wheel e sdist. Reexecuções substituem os assets de mesmo nome sem criar outra release.
-
-Utilizar o parâmetro manual `tag` do workflow Release para reconstruir assets de uma release existente. Deixar vazio para atualizar o PR de release. O fluxo não publica no PyPI.
+Flit lê a versão de `frappe_provisioning/__init__.py`. Antes da 1.0, funcionalidades incrementam a versão minor. Release-please atualiza versão, manifest e changelog.
 
 ## Configuração do repositório
 
-A ativação exige:
+1. Fonte Pages: **GitHub Actions**.
+1. GitHub App de release restrito ao repositório, com Contents e Pull requests read/write.
+1. Variável `RELEASE_APP_ID` e segredo `RELEASE_APP_PRIVATE_KEY`.
+1. Proteção da main exigindo **Required checks** com validação atualizada.
+1. Actions habilitado. Actions dos workflows permanecem fixadas por SHA.
 
-1. Fonte do Pages: **GitHub Actions**.
-1. GitHub App restrito a este repositório, com **Contents: read/write** e **Pull requests: read/write**. Não exige escrita em Actions.
-1. Variável `RELEASE_APP_ID` e secret `RELEASE_APP_PRIVATE_KEY`.
-1. Regra em `main` exigindo **Required checks** e validação atualizada. Administradores mantêm bypass para o fluxo de commits diretos do mantenedor; PRs de release têm merge manual.
-1. Actions habilitadas, incluindo as referenciadas pelos workflows.
-
-O App permite que eventos de seus PRs e releases acionem workflows. Configuração ausente causa uma falha explícita. A CI não recebe as credenciais do App.
-
-Os estados de publicação e ativação ficam no [roadmap](roadmap.md#compatibilidade-e-infraestrutura). Segredos não pertencem a manifests, logs ou ao controle de versão.
-
-A classificação de conteúdo seleciona jobs de código e documentação separadamente. O check obrigatório verifica todos os jobs selecionados. Execuções agendadas e `force_full` manual executam todos os grupos. Formatação Markdown, cobertura de traduções e builds estritos validam a documentação.
-
-Evidências ficam em artefatos do Actions. A reutilização verifica conteúdo Git imutável, workflow, tentativa original e jobs aprovados pela API do GitHub. Resultados expiram sete dias após o job original; reutilização não renova o prazo. Evidência ausente ou não verificável exige novas verificações. Execuções agendadas ignoram a reutilização e não comprovam as versões fixadas.
-
-Pages exige jobs de documentação verificados para o commit exato da main, mesmo quando outros grupos falham. O deployment compara o fingerprint com a última publicação aprovada e rejeita documentação superada na main. Apenas artefatos construídos na main são reutilizados; validação somente de PR exige build na main sem repetir lint. Releases preservam aprovação de CI no commit exato da main e reconstroem pacotes no tag.
+CI usa Contents/Actions somente para leitura; código e artefatos de PR não executam em jobs privilegiados de publicação. Validação local não confirma comportamento PR → merge sem execuções remotas; o estado de verificação pertence ao [roadmap](roadmap.md#compatibilidade-e-infraestrutura).

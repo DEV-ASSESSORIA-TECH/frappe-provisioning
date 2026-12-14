@@ -6,14 +6,14 @@ Terms used in code, tests and documentation. Use these words and no synonyms. Ad
 
 | Term              | Meaning                                                                                                     |
 | ----------------- | ----------------------------------------------------------------------------------------------------------- |
-| Consumer app      | A Frappe app that declares manifests or handlers through its hooks.                                         |
+| Consumer app      | A Frappe app that supplies manifests and handlers through hooks or explicit configuration.                  |
 | Manifest          | A file that declares resources. Shipped by a consumer app.                                                  |
 | Resource          | One unit of configuration declared in a manifest, such as a custom field or a document.                     |
 | Resource type     | The kind of a resource. Each resource type has exactly one handler.                                         |
 | Resource ID       | An optional app-scoped identifier of a declaration, independent of its handler key.                         |
 | Dependency        | An explicit prerequisite identified by a resource ID.                                                       |
 | Document identity | A name or field combination used to locate a document, independent of the declaration ID.                   |
-| Admission         | Explicit hook configuration permitting a DocType for the document handler; grants no native permissions.    |
+| Admission         | Explicit configuration permitting a DocType for the document handler; grants no native permissions.         |
 | Single            | A DocType with one logical document identified by its DocType name, including before values are persisted.  |
 | Child table       | A parent field containing child documents saved through the parent ORM lifecycle.                           |
 | Row key           | One or several ordinary child fields that identify a row within its table and parent.                       |
@@ -39,9 +39,9 @@ Terms used in code, tests and documentation. Use these words and no synonyms. Ad
 ```mermaid
 flowchart TD
     accTitle: Resource declarations
-    accDescr: Consumer apps declare manifests and handlers through hooks. Manifests contain resources and each resource type has one handler.
-    app["Consumer app"] -->|hooks| manifests["Manifests"]
-    app -->|hooks| handlers["Handlers"]
+    accDescr: Consumer apps declare manifests and handlers through hooks or explicit configuration. Manifests contain resources and each resource type has one handler.
+    app["Consumer app"] -->|configuration| manifests["Manifests"]
+    app -->|configuration| handlers["Handlers"]
     manifests -->|contain| resources["Resources<br/>type + policy + optional ID/dependencies"]
     handlers -->|one per| types["Resource type"]
 ```

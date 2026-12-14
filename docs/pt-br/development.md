@@ -16,7 +16,7 @@ pre-commit install
 - A aplicação depende somente do Frappe. Não importa, referencia nem pressupõe outra aplicação.
 - Código, testes, documentação e exemplos não contêm regras específicas de domínio de negócio, produto ou país.
 - Os exemplos e testes utilizam DocTypes do núcleo do Frappe, como `ToDo`, `Note` e `User`.
-- Particularidades de aplicações consumidoras permanecem nessas aplicações, registradas por hooks.
+- Particularidades de aplicações consumidoras permanecem nessas aplicações, registradas por hooks ou entradas explícitas da API.
 
 ## Idioma
 
@@ -79,6 +79,7 @@ A documentação descreve o estado atual do projeto.
 ## Verificações independentes
 
 ```bash
+python -m unittest discover -s tests
 python -m unittest frappe_provisioning.tests.test_engine frappe_provisioning.tests.test_dependencies frappe_provisioning.tests.test_comparison frappe_provisioning.tests.test_child_tables
 python -m pip install -r requirements/ci.txt
 pre-commit run --all-files

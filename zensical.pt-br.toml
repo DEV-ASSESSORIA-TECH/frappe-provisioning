@@ -11,6 +11,7 @@ nav = [
   { "Início" = "index.md" },
   { "Guia de uso" = [
     { "Conceitos" = "concepts.md" },
+    { "API Python" = "api.md" },
     { "Manifests" = "manifest-format.md" },
     { "Tipos de recurso" = "resource-types.md" },
   ] },

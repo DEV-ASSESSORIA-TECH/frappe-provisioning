@@ -65,7 +65,7 @@ A Property Setter: overrides one property of a DocType, or of one of its fields.
 
 Creates and partially configures ordinary documents through native ORM `insert()` and `save()`.
 
-Consumer apps admit DocTypes through `provisioning_document_doctypes` in `hooks.py`. Lists from installed apps are combined; no DocType is admitted by default. Admission does not grant permissions.
+Consumer apps admit DocTypes through `provisioning_document_doctypes` in `hooks.py`. `Provisioner.from_apps()` combines admission from selected apps only; explicit handlers receive admission through `default_handlers(admitted_doctypes=...)`. No DocType is admitted by default. Admission does not grant permissions.
 
 ```python
 provisioning_document_doctypes = ["Role"]

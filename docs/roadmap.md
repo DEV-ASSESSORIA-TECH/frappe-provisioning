@@ -104,3 +104,5 @@ The 0.2.0 adoption work keeps one package and the 0.1.0 contracts. Persistent st
 | Content-based check reuse    | P1       | In review | Verified successful jobs with identical inputs are reusable for seven days, including PR-to-merge transitions.          |
 | Selective publication gates  | P1       | In review | Releases retain exact-commit approval; Pages publishes changed documentation independently of server tests.             |
 | Embedded installation matrix | P1       | In review | Wheel-only installation passes on Frappe v15/v16 without registering the provisioning app.                              |
+
+Local acceptance covers deterministic classification, API verification failure cases, both Frappe baselines and both adoption modes. GitHub PR-to-merge reuse and deployment behavior await remote verification; these items remain In review.

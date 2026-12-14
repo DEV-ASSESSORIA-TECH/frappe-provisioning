@@ -10,6 +10,7 @@ nav = [
   { "Home" = "index.md" },
   { "User guide" = [
     { "Concepts" = "concepts.md" },
+    { "Python API" = "api.md" },
     { "Manifests" = "manifest-format.md" },
     { "Resource types" = "resource-types.md" },
   ] },

@@ -8,6 +8,8 @@ flowchart TD
     accDescr: Installed-app hooks register handlers and manifests. Validated resources and handlers feed the planner. The executor applies planned changes through handler create and update methods.
     hooks["Hooks of installed apps"] -->|provisioning_handlers| registry["Registry"]
     hooks -->|provisioning_manifests| manifest["Manifest"]
+    explicit["Explicit sources and registrations"] --> registry
+    explicit --> manifest
     registry --> handlers["One handler per resource type"]
     manifest --> resources["Resources<br/>validated and keyed"]
     handlers --> planner["Planner<br/>handler.read + handler.compare + policy"]
@@ -21,6 +23,8 @@ flowchart TD
 
 | Module                        | Responsibility                                                                    |
 | ----------------------------- | --------------------------------------------------------------------------------- |
+| `api.py`                      | Public `Provisioner`, `ManifestSource` and `default_handlers`.                    |
+| `engine/discovery.py`         | Selected installed-app hooks adapted to explicit inputs.                          |
 | `engine/resource.py`          | `Resource`, `Source`, `ProvisioningError`.                                        |
 | `engine/comparison.py`        | Scalar compatibility and opt-in structured JSON comparison.                       |
 | `engine/handler.py`           | `Handler` base class.                                                             |
@@ -31,7 +35,7 @@ flowchart TD
 | `engine/planner.py`           | Builds the plan. Writes nothing.                                                  |
 | `engine/executor.py`          | Applies the plan's creates and updates.                                           |
 | `engine/report.py`            | Text report of a plan.                                                            |
-| `engine/__init__.py`          | Public API: `plan()` and `apply()`.                                               |
+| `engine/__init__.py`          | Compatible all-consumer facades: `plan()` and `apply()`.                          |
 | `commands.py`                 | `bench provisioning plan` and `bench provisioning apply`.                         |
 | `handlers/document_fields.py` | Shared scalar field validation, normalization and serialization.                  |
 | `handlers/child_tables.py`    | Pure row identity validation and table reconciliation.                            |

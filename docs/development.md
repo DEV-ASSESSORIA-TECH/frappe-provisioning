@@ -16,7 +16,7 @@ pre-commit install
 - The app depends on Frappe only. It never imports, references or assumes any other app.
 - Code, tests, documentation and examples contain no business domain, product or country specific rules.
 - Examples and tests use Frappe core DocTypes (`ToDo`, `Note`, `User`, ...).
-- Anything specific to a consumer app lives in that app, registered through hooks.
+- Anything specific to a consumer app lives in that app, registered through hooks or explicit API inputs.
 
 ## Language
 
@@ -79,6 +79,7 @@ Documentation describes the project as it is now.
 ## Standalone checks
 
 ```bash
+python -m unittest discover -s tests
 python -m unittest frappe_provisioning.tests.test_engine frappe_provisioning.tests.test_dependencies frappe_provisioning.tests.test_comparison frappe_provisioning.tests.test_child_tables
 python -m pip install -r requirements/ci.txt
 pre-commit run --all-files
