@@ -1,0 +1,58 @@
+from pathlib import Path
+from unittest import TestCase
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def workflow(name):
+	return yaml.load((ROOT / ".github/workflows" / name).read_text(), Loader=yaml.BaseLoader)
+
+
+def ancestors(jobs, name):
+	dependencies = jobs[name].get("needs", [])
+	if isinstance(dependencies, str):
+		dependencies = [dependencies]
+	return set(dependencies).union(*(ancestors(jobs, dependency) for dependency in dependencies))
+
+
+class TestPublicationGraph(TestCase):
+	def test_documentation_dispatch_does_not_wait_for_code_jobs(self):
+		jobs = workflow("ci.yml")["jobs"]
+		upstream = ancestors(jobs, "publish_docs")
+		self.assertIn("docs", upstream)
+		self.assertIn("proof", upstream)
+		self.assertTrue(
+			upstream.isdisjoint({"server", "unit", "package", "automation", "linters", "required"})
+		)
+		self.assertIn("docs_approval", jobs["required"]["needs"])
+		self.assertNotIn("publish_docs", jobs["required"]["needs"])
+
+	def test_dispatch_write_permission_is_restricted_to_main_without_repo_execution(self):
+		jobs = workflow("ci.yml")["jobs"]
+		for name, job in jobs.items():
+			if job.get("permissions", {}).get("actions") == "write":
+				self.assertEqual(name, "publish_docs")
+				self.assertIn("github.ref == 'refs/heads/main'", job["if"])
+				self.assertIn("github.event_name == 'push'", job["if"])
+				self.assertFalse(any("uses" in step for step in job["steps"]))
+		dispatch = jobs["publish_docs"]["steps"][0]
+		self.assertEqual(dispatch["continue-on-error"], "true")
+		self.assertIn("gh workflow run pages.yml --ref main", dispatch["run"])
+
+	def test_pages_validates_on_trusted_main_before_optional_source_checkout(self):
+		pages = workflow("pages.yml")
+		self.assertNotIn("workflow_run", pages["on"])
+		prepare = pages["jobs"]["prepare"]
+		self.assertEqual(prepare["permissions"]["deployments"], "read")
+		self.assertEqual(prepare["steps"][0]["with"]["ref"], "main")
+		steps = prepare["steps"]
+		gate = next(i for i, step in enumerate(steps) if step.get("id") == "ci")
+		optional = next(
+			i
+			for i, step in enumerate(steps)
+			if step.get("with", {}).get("ref") == "${{ steps.ci.outputs.source_sha }}"
+		)
+		self.assertLess(gate, optional)
+		self.assertEqual(pages["jobs"]["deploy"]["steps"][0]["with"]["ref"], "main")

@@ -187,15 +187,24 @@ def job_references(jobs, names):
 	return {name: {"id": jobs[name]["id"], "attempt": jobs[name]["attempt"]} for name in names}
 
 
-def verify_origin(api, origin, group, expected, *, now=None):
+def verify_origin(api, origin, group, expected, *, now=None, running_run=None):
 	now = now or datetime.now(UTC)
 	run_id, attempt, sha = origin["run_id"], origin["attempt"], origin["sha"]
 	if not isinstance(run_id, int) or not isinstance(attempt, int):
 		raise ValueError("invalid run identity")
 	run = api.get(f"/actions/runs/{run_id}")
+	running_main_docs = (
+		group == "docs"
+		and run_id == running_run
+		and run["status"] == "in_progress"
+		and run.get("head_branch") == "main"
+		and run["event"] in {"push", "workflow_dispatch"}
+	)
 	if (
-		run["status"] != "completed"
-		or run["conclusion"] not in {"success", "failure"}
+		not (
+			running_main_docs
+			or (run["status"] == "completed" and run["conclusion"] in {"success", "failure"})
+		)
 		or run["run_attempt"] < attempt
 		or run["path"] != ".github/workflows/ci.yml"
 		or run["repository"]["full_name"] != api.repository
@@ -270,15 +279,16 @@ def reuse(plan, api, *, force=False):
 		plan["lookup"] = {"requests": api.lookup_requests, "max_requests": 40, "max_seconds": 30}
 
 
-def collect(plan, results, api, run_id, attempt):
+def collect(plan, results, api, run_id, attempt, *, groups=GROUPS):
 	current = identity()
 	if any(plan[key] != current[key] for key in ("sha", "tree", "fingerprints")):
 		raise ValueError("plan does not describe checked-out content")
-	names = {name for group in GROUPS for name in JOBS[group]} | {PROOF_JOB}
+	names = {name for group in groups for name in JOBS[group]} | {PROOF_JOB}
 	jobs = effective_jobs(api, run_id, attempt, names)
 	proof = jobs.get(PROOF_JOB)
 	origins, failed = {}, []
-	for group, decision in plan["groups"].items():
+	for group in groups:
+		decision = plan["groups"][group]
 		if decision["run"]:
 			matches = [jobs[name] for name in JOBS[group] if name in jobs]
 			if (
@@ -307,6 +317,8 @@ def collect(plan, results, api, run_id, attempt):
 		else:
 			failed.append(group)
 
+	if "docs_approval" in results and results["docs_approval"]["result"] != "success":
+		failed.append("docs_approval")
 	if "proof" in results and results["proof"]["result"] != "success":
 		failed.append("proof")
 	if results["changes"]["result"] != "success":
@@ -325,7 +337,8 @@ def collect(plan, results, api, run_id, attempt):
 
 if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description=__doc__)
-	parser.parse_args()
+	parser.add_argument("--group", choices=GROUPS)
+	args = parser.parse_args()
 	api = GitHub(os.environ["GITHUB_REPOSITORY"], os.environ["GH_TOKEN"])
 	plan = json.loads(Path(".cache/ci-plan.json").read_text())
 	record, failed = collect(
@@ -334,6 +347,7 @@ if __name__ == "__main__":
 		api,
 		int(os.environ["GITHUB_RUN_ID"]),
 		int(os.environ["GITHUB_RUN_ATTEMPT"]),
+		groups=(args.group,) if args.group else GROUPS,
 	)
 	Path(".cache/validation.json").write_text(json.dumps(record, indent=2) + "\n")
 	for group in record["origins"]:

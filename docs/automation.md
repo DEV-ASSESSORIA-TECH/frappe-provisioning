@@ -42,7 +42,7 @@ zensical build --clean --strict
 zensical build --config-file zensical.pt-br.toml --clean --strict
 ```
 
-Pages requires verified documentation checks for the exact main commit, independently of server-test success. It compares the site fingerprint with the last successful deployment and publishes only changes. Artifacts built on main may be reused; PR-only validation causes a trusted main build without repeating lint. Expired artifacts also require rebuilding.
+Pages starts from a main-only dispatch after documentation approval, without waiting for server jobs or the complete CI workflow. It requires verified checks for the approved main source commit. It compares the site fingerprint with the last successful deployment and publishes only changes. Artifacts built on main may be reused; PR-only validation causes a trusted main build without repeating lint. Expired artifacts also require rebuilding.
 
 Preparation and deployment use separate jobs; only deployment receives Pages write and OIDC permissions. A final guard rejects documentation superseded on main. Publication checks HTML, linked pages, stylesheets, scripts and same-site assets over HTTP.
 
@@ -64,7 +64,7 @@ Flit reads the version from `frappe_provisioning/__init__.py`. Before 1.0, featu
 1. Main branch protection requiring **Required checks** with up-to-date validation.
 1. Actions enabled. Workflow actions remain pinned by commit SHA.
 
-CI uses read-only Contents/Actions access; PR code and artifacts are never executed in privileged publication jobs. Local validation cannot confirm GitHub PR-to-merge behavior without remote runs; verification status belongs in the [roadmap](roadmap.md#compatibility-and-infrastructure).
+Validation jobs use read-only Contents/Actions access. A main-only job with Actions write permission dispatches Pages; it executes no repository code. PR code and artifacts are never executed in privileged publication jobs. Local validation cannot confirm GitHub PR-to-merge behavior without remote runs; verification status belongs in the [roadmap](roadmap.md#compatibility-and-infrastructure).
 
 Artifact and log redirects strip credentials when changing origin. HTTPS downloads cannot downgrade to HTTP.
 
@@ -75,3 +75,7 @@ Evidence records each matrix job ID and its executed attempt. Partial reruns ret
 Evidence lookup uses artifact names containing the group fingerprint, with at most three candidates per group. A lookup has a 30-second, 40-request budget; unavailable evidence runs fresh checks and reports the fallback reason.
 
 Only the latest deployment status establishes success; failed or inactive deployments require a new publication even when their history contains success. The preparation job requests Deployments read permission, including for private repositories.
+
+A code-only advance of main does not discard an approved documentation publication when its fingerprint still matches. Dispatch failures report a warning and can be retried manually; publication failures remain visible in the separate Pages workflow and do not change code-validation results.
+
+Manual publication accepts `source_sha` and `validation_run_id` to retry an approved source. An empty source selects current main.

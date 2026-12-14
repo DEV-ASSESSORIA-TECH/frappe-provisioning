@@ -42,7 +42,7 @@ zensical build --clean --strict
 zensical build --config-file zensical.pt-br.toml --clean --strict
 ```
 
-Pages exige checks de documentação verificados para o commit exato da main, independentemente dos testes de servidor. Compara o fingerprint do site com a última publicação aprovada e publica apenas mudanças. Artefatos construídos na main podem ser reutilizados; validação somente de PR exige build confiável na main sem repetir lint. Artefatos expirados também exigem reconstrução.
+Pages é acionado apenas na main após a aprovação da documentação, sem aguardar jobs de servidor ou o workflow CI completo. Exige checks verificados para o commit de origem aprovado da main. Compara o fingerprint do site com a última publicação aprovada e publica apenas mudanças. Artefatos construídos na main podem ser reutilizados; validação somente de PR exige build confiável na main sem repetir lint. Artefatos expirados também exigem reconstrução.
 
 Preparação e deployment usam jobs separados; apenas deployment recebe escrita Pages e OIDC. Uma verificação final rejeita documentação superada na main. A publicação verifica HTML, páginas vinculadas, estilos, scripts e assets da mesma origem por HTTP.
 
@@ -64,7 +64,7 @@ Flit lê a versão de `frappe_provisioning/__init__.py`. Antes da 1.0, funcional
 1. Proteção da main exigindo **Required checks** com validação atualizada.
 1. Actions habilitado. Actions dos workflows permanecem fixadas por SHA.
 
-CI usa Contents/Actions somente para leitura; código e artefatos de PR não executam em jobs privilegiados de publicação. Validação local não confirma comportamento PR → merge sem execuções remotas; o estado de verificação pertence ao [roadmap](roadmap.md#compatibilidade-e-infraestrutura).
+Jobs de validação usam Contents/Actions somente para leitura. Um job exclusivo da main recebe Actions write para acionar Pages e não executa código do repositório. Código e artefatos de PR não executam em jobs privilegiados de publicação. Validação local não confirma comportamento PR → merge sem execuções remotas; o estado de verificação pertence ao [roadmap](roadmap.md#compatibilidade-e-infraestrutura).
 
 Redirecionamentos de artefatos e logs removem credenciais ao mudar de origem. Downloads HTTPS não podem mudar para HTTP.
 
@@ -75,3 +75,7 @@ Evidências registram o ID e a tentativa executada de cada job da matriz. Reexec
 A busca usa nomes de artefatos com o fingerprint do grupo e no máximo três candidatos por grupo. O limite é 30 segundos e 40 requisições; evidência indisponível exige checks novos e informa o motivo do fallback.
 
 Apenas o estado mais recente do deployment comprova sucesso; falhas e deployments inativos exigem publicação nova mesmo quando o histórico contém sucesso. A preparação solicita leitura de Deployments, inclusive em repositórios privados.
+
+Avanços da main apenas em código não descartam publicação aprovada quando o fingerprint continua igual. Falhas no acionamento emitem aviso e permitem tentativa manual; falhas de publicação ficam no workflow Pages separado e não alteram resultados de validação de código.
+
+A publicação manual aceita `source_sha` e `validation_run_id` para repetir uma origem aprovada. Origem vazia seleciona a main atual.

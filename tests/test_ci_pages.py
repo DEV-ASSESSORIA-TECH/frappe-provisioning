@@ -54,6 +54,12 @@ class TestPagesContentGate(TestCase):
 			with self.subTest(state=state):
 				self.assertTrue(publication_needed(self.api, "main", "new"))
 
+	def test_code_only_main_advance_keeps_approved_documentation_publishable(self):
+		self.api.hashes["old"] = "new"
+		self.assertTrue(publication_needed(self.api, "old", "new"))
+		self.api.hashes["main"] = "changed docs"
+		self.assertFalse(publication_needed(self.api, "old", "new"))
+
 	def test_guard_accepts_code_only_advance_and_rejects_new_docs(self):
 		self.api.hashes["old"] = "new"
 		guard(self.api, "old")
@@ -71,11 +77,21 @@ class TestPagesContentGate(TestCase):
 			self.assertEqual(prepare(self.api, "main")["artifact_run"], "")
 
 	def test_docs_gate_accepts_successful_docs_when_other_groups_fail(self):
-		run = {"id": 42, "event": "push", "head_branch": "main", "conclusion": "failure"}
+		run = {"id": 42, "event": "push", "head_branch": "main", "head_sha": "main", "conclusion": "failure"}
 		self.api.pages = lambda path, key: iter([run])
-		self.api.evidence = lambda run: {"sha": "main", "origins": {"docs": {"run_id": 42}}}
+		self.api.evidence = lambda run, **kwargs: {"sha": "main", "origins": {"docs": {"run_id": 42}}}
 		with (
 			patch("scripts.check_ci.GitHub", return_value=self.api),
 			patch("scripts.check_ci.verify_origin", return_value={"run_id": 42}),
 		):
 			self.assertEqual(documentation_run("owner/repo", "main", "token")["id"], 42)
+
+	def test_requested_ci_run_is_checked_before_whole_workflow_completes(self):
+		run = {"id": 42, "event": "push", "head_branch": "main", "head_sha": "main", "status": "in_progress"}
+		self.api.get = lambda path: run
+		self.api.evidence = lambda run, **kwargs: {"sha": "main", "origins": {"docs": {"run_id": 42}}}
+		with patch("scripts.check_ci.verify_origin", return_value={"run_id": 42}) as verify:
+			self.assertEqual(
+				documentation_run("owner/repo", "main", "token", run_id=42, api=self.api)["id"], 42
+			)
+			self.assertEqual(verify.call_args.kwargs["running_run"], 42)

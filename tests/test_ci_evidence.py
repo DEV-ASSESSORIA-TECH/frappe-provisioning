@@ -241,6 +241,33 @@ class TestVerifiedOrigins(TestCase):
 		verify_origin(self.api, self.api.record["origins"]["unit"], "unit", "fingerprint", now=NOW)
 		verify_origin(self.api, record["origins"]["docs"], "docs", "fingerprint", now=NOW)
 
+	def test_early_docs_approval_does_not_wait_for_server_results(self):
+		current = {"sha": "commit", "tree": "tree", "fingerprints": self.api.hashes}
+		plan = {**current, "event": "push", "groups": {g: {"run": True} for g in GROUPS}}
+		results = {name: {"result": "success"} for name in ("proof", "changes", "docs")}
+		with patch("scripts.ci_evidence.identity", return_value=current):
+			record, failed = collect(plan, results, self.api, 42, 1, groups=("docs",))
+		self.assertFalse(failed)
+		self.assertEqual(set(record["origins"]), {"docs"})
+
+	def test_running_workflow_is_allowed_only_for_exact_main_documentation_source(self):
+		self.api.run.update(status="in_progress", conclusion=None, head_branch="main")
+		origin = self.api.record["origins"]["docs"]
+		verify_origin(self.api, origin, "docs", "fingerprint", now=NOW, running_run=42)
+		for changes, running in (
+			({}, None),
+			({}, 43),
+			({"head_branch": "feature"}, 42),
+			({"event": "pull_request"}, 42),
+		):
+			original = self.api.run.copy()
+			self.api.run.update(changes)
+			with self.subTest(changes=changes, running=running), self.assertRaises(ValueError):
+				verify_origin(self.api, origin, "docs", "fingerprint", now=NOW, running_run=running)
+			self.api.run = original
+		with self.assertRaises(ValueError):
+			verify_origin(self.api, self.api.origin, "unit", "fingerprint", now=NOW, running_run=42)
+
 
 class TestEvidenceTransport(TestCase):
 	def archive(self, files):

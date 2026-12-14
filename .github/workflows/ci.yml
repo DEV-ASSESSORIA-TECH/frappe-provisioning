@@ -258,10 +258,66 @@ jobs:
           path: site/
           retention-days: 7
 
+  docs_approval:
+    name: Documentation approval
+    needs: [proof, changes, docs]
+    if: >-
+      always() && needs.proof.result == 'success' && needs.changes.result == 'success' &&
+      (needs.docs.result == 'success' || needs.docs.result == 'skipped')
+    runs-on: ubuntu-latest
+    env:
+      RESULTS: ${{ toJSON(needs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ci-plan
+          path: .cache
+      - name: Approve completed documentation checks
+        id: evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.ci_evidence --group docs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.evidence.outputs.docs_fingerprint != ''
+        with:
+          name: ci-docs-${{ steps.evidence.outputs.docs_fingerprint }}
+          overwrite: true
+          path: .cache/evidence/docs/validation.json
+          retention-days: 14
+
+  publish_docs:
+    name: Dispatch documentation publication
+    needs: docs_approval
+    if: >-
+      needs.docs_approval.result == 'success' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Start independent Pages workflow
+        id: dispatch
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+          VALIDATION_RUN_ID: ${{ github.run_id }}
+        run: >-
+          gh workflow run pages.yml --ref main
+          --field source_sha="$SOURCE_SHA" --field validation_run_id="$VALIDATION_RUN_ID"
+      - name: Report dispatch failure
+        if: steps.dispatch.outcome == 'failure'
+        run: echo "::warning::Documentation dispatch failed. Run Publish documentation manually."
+
   required:
     name: Required checks
     if: always()
-    needs: [proof, changes, linters, unit, server, package, automation, docs]
+    needs: [proof, changes, linters, unit, server, package, automation, docs, docs_approval]
     runs-on: ubuntu-latest
     env:
       RESULTS: ${{ toJSON(needs) }}
@@ -318,11 +374,4 @@ jobs:
           name: ci-automation-${{ steps.evidence.outputs.automation_fingerprint }}
           overwrite: true
           path: .cache/evidence/automation/validation.json
-          retention-days: 14
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always() && steps.evidence.outputs.docs_fingerprint != ''
-        with:
-          name: ci-docs-${{ steps.evidence.outputs.docs_fingerprint }}
-          overwrite: true
-          path: .cache/evidence/docs/validation.json
           retention-days: 14

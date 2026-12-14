@@ -35,17 +35,26 @@ def successful_run(repository, sha, token):
 	raise ValueError(f"No successful main CI run for {sha}")
 
 
-def documentation_run(repository, sha, token):
-	api = GitHub(repository, token)
+def documentation_run(repository, sha, token, *, run_id=None, api=None):
+	api = api or GitHub(repository, token)
 	_, hashes = api.content(sha)
-	for run in api.pages(f"/actions/workflows/ci.yml/runs?head_sha={sha}&status=completed", "workflow_runs"):
-		if run["head_branch"] != "main" or run["event"] not in {"push", "workflow_dispatch"}:
+	runs = (
+		[api.get(f"/actions/runs/{run_id}")]
+		if run_id
+		else api.pages(f"/actions/workflows/ci.yml/runs?head_sha={sha}&status=completed", "workflow_runs")
+	)
+	for run in runs:
+		if (
+			run["head_sha"] != sha
+			or run["head_branch"] != "main"
+			or run["event"] not in {"push", "workflow_dispatch"}
+		):
 			continue
 		try:
-			record = api.evidence(run)
+			record = api.evidence(run, group="docs")
 			if record["sha"] != sha:
 				continue
-			origin = verify_origin(api, record["origins"]["docs"], "docs", hashes["docs"])
+			origin = verify_origin(api, record["origins"]["docs"], "docs", hashes["docs"], running_run=run_id)
 			return {**run, "docs_fingerprint": hashes["docs"], "docs_origin": origin}
 		except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, RuntimeError, zlib.error):
 			continue

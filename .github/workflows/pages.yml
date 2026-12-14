@@ -1,11 +1,16 @@
 name: Publish documentation
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Approved main commit; empty selects current main
+        type: string
+        required: false
+      validation_run_id:
+        description: CI run with completed documentation approval
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -16,11 +21,7 @@ concurrency:
 
 jobs:
   prepare:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion != 'cancelled' &&
-       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -32,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: main
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -41,7 +42,13 @@ jobs:
         id: ci
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python -m scripts.ci_pages "$(git rev-parse HEAD)"
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
+        run: |
+          source_commit="${SOURCE_SHA:-$(git rev-parse HEAD)}"
+          args=()
+          if [ -n "$VALIDATION_RUN_ID" ]; then args+=(--run-id "$VALIDATION_RUN_ID"); fi
+          python -m scripts.ci_pages "$source_commit" "${args[@]}"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: steps.ci.outputs.publish == 'true' && steps.ci.outputs.artifact_run != ''
         with:
@@ -49,6 +56,11 @@ jobs:
           path: site
           run-id: ${{ steps.ci.outputs.artifact_run }}
           github-token: ${{ github.token }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.ci.outputs.publish == 'true' && steps.ci.outputs.artifact_run == ''
+        with:
+          ref: ${{ steps.ci.outputs.source_sha }}
+          persist-credentials: false
       - name: Build trusted publication artifact
         if: steps.ci.outputs.publish == 'true' && steps.ci.outputs.artifact_run == ''
         run: |
@@ -75,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.prepare.outputs.source_sha }}
+          ref: main
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -83,7 +95,8 @@ jobs:
       - name: Reject superseded documentation
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python -m scripts.ci_pages --guard "$(git rev-parse HEAD)"
+          SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
+        run: python -m scripts.ci_pages --guard "$SOURCE_SHA"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deploy
