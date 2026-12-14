@@ -47,6 +47,8 @@ def build_plan(resources: list[Resource], handlers: dict[str, Handler]) -> Plan:
 def plan_resource(resource: Resource, handler: Handler) -> Change:
 	current = handler.read(resource.spec)
 	exists = current is not None
-	differences = handler.compare(resource.spec, current) if exists else {}
+	differences = (
+		handler.compare(resource.spec, current) if exists else handler.compare_missing(resource.spec)
+	)
 	action = policies.POLICIES[resource.policy](exists, differences)
 	return Change(resource, action, exists, differences)

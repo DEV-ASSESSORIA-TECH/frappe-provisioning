@@ -67,6 +67,7 @@ A handler subclasses `frappe_provisioning.engine.handler.Handler`:
 | `key(spec)` | Identity of the resource. |
 | `read(spec)` | Current values of the compared attributes, or `None` if missing. |
 | `compare(spec, current)` | Field → (current, desired) differences; called for existing resources during planning and stability checks. |
+| `compare_missing(spec)` | Optional creation differences; the base returns an empty mapping. |
 | `create(spec)` | Create the resource. |
 | `update(spec, changes)` | Write the differing attributes. |
 | `apply_changes(changes)` | Write a contiguous batch of this type. Dependencies can split a type into multiple calls. The base calls `create` and `update`. |

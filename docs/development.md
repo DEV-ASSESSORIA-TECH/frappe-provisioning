@@ -79,7 +79,7 @@ Documentation describes the project as it is now.
 ## Standalone checks
 
 ```bash
-python -m unittest frappe_provisioning.tests.test_engine frappe_provisioning.tests.test_dependencies frappe_provisioning.tests.test_comparison
+python -m unittest frappe_provisioning.tests.test_engine frappe_provisioning.tests.test_dependencies frappe_provisioning.tests.test_comparison frappe_provisioning.tests.test_child_tables
 python -m pip install -r requirements/ci.txt
 pre-commit run --all-files
 python -m build

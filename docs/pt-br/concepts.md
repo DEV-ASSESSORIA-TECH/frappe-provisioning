@@ -14,6 +14,9 @@ Termos usados no código, nos testes e na documentação. No código, utilizar o
 | Dependency — dependência | Pré-requisito explícito identificado pelo ID de um recurso. |
 | Document identity — identidade do documento | Nome ou combinação de campos que localiza um documento, independente do ID da declaração. |
 | Admission — admissão | Configuração explícita por hook que permite um DocType no handler document; não concede permissões nativas. |
+| Child table — tabela filha | Campo do pai com documentos filhos gravados pelo ciclo de vida do ORM do pai. |
+| Row key — chave da linha | Um ou vários campos comuns do filho que identificam a linha dentro da tabela e do pai. |
+| Table strategy — estratégia da tabela | Semântica explícita replace, merge ou append, independente da política do recurso. |
 | Key — chave | Texto que identifica um recurso entre os recursos do mesmo tipo, construído pelo handler a partir da spec. |
 | Spec | Atributos do recurso declarados no manifest. |
 | Source — origem | Local da declaração: aplicação, caminho do manifest e posição (`app:path#index`). |

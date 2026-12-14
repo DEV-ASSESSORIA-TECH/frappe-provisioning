@@ -106,6 +106,7 @@ class TestDocumentContract(TestCase):
 
 	def test_field_read_permission_is_checked_before_lookup(self):
 		meta = SimpleNamespace(
+			name=DOCTYPE,
 			issingle=False,
 			istable=False,
 			is_virtual=False,

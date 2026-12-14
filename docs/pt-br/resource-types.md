@@ -89,6 +89,7 @@ provisioning_document_doctypes = ["Role"]
 | `doctype` | sim | DocType pai admitido e persistido. Singles, DocTypes filhos e virtuais são rejeitados. |
 | `identity` | sim | Exatamente uma das opções `{"name": "..."}` ou `{"fields": {...}}` não vazia. |
 | `fields` | sim | Objeto com campos comuns a gerenciar; um objeto vazio é permitido. |
+| `tables` | não | Estratégias explícitas de tabelas filhas; consultar [tabelas filhas](#tabelas-filhas). |
 
 ### Identidade e execução
 
@@ -99,12 +100,12 @@ provisioning_document_doctypes = ["Role"]
 - Na criação, identificadores são combinados com `fields`. Valores duplicados conflitantes são inválidos. Identificadores existentes são excluídos das atualizações.
 - A busca verifica a permissão de leitura do DocType, localiza até dois resultados globais e verifica a leitura de cada documento. Um resultado inacessível causa erro em vez de parecer ausente.
 - Permissões de leitura dos campos são verificadas antes de incluir valores nos relatórios. Permissões nativas de criação/escrita e validações de ciclo de vida permanecem ativas. Nenhuma flag de ignorar permissões, links ou campos obrigatórios é definida.
-- Somente campos declarados fora da identidade e com diferenças são atualizados. Campos omitidos e linhas filhas existentes são preservados. Regras de políticas e estabilidade são mantidas.
+- Somente campos declarados fora da identidade e com diferenças são atualizados. Campos e tabelas omitidos são preservados. Regras de políticas e estabilidade são mantidas.
 - Um documento que aparece antes da criação ou desaparece antes da atualização causa erro. A busca por identidade não cria restrições de unicidade nem serializa execuções simultâneas.
 
 ### Campos e comparação
 
-Somente campos de dados existentes, editáveis e não virtuais são aceitos. Campos desconhecidos, metadados de controle (`name`, `docstatus`, `owner`, timestamps, vínculos de parentesco e atributos privados), campos somente leitura, Password, elementos de layout e tabelas são rejeitados.
+Somente campos de dados existentes, editáveis e não virtuais são aceitos. Campos desconhecidos, metadados de controle (`name`, `docstatus`, `owner`, timestamps, vínculos de parentesco e atributos privados), campos somente leitura, Password e elementos de layout são rejeitados. Tabelas utilizam o atributo separado `tables`.
 
 | Tipos de campo | Valores declarados e comparação |
 |---|---|
@@ -121,4 +122,41 @@ Nulls numéricos são normalizados para zero na comparação. Arredondamentos, s
 
 A validação estrutural ocorre no carregamento dos manifests. Admissão, metadados, tipos de valores e permissões de leitura são verificados no planejamento, após validar o grafo e antes das escritas; são verificados novamente na aplicação. Validações nativas de obrigatoriedade, links, seleção e controllers ocorrem em insert/save. O plano sem escritas não simula esses hooks.
 
-O campo precisa existir no schema do site durante o planejamento. Dependências não tornam campos declarados na mesma execução disponíveis para essa verificação inicial. Consultar [planejamento considerando schema](roadmap.md#motor) e [estratégias de tabelas filhas](roadmap.md#tipos-de-recurso) para capacidades pendentes.
+O campo precisa existir no schema do site durante o planejamento. Dependências não tornam campos declarados na mesma execução disponíveis para essa verificação inicial. Consultar [planejamento considerando schema](roadmap.md#motor) para essa capacidade pendente.
+
+### Tabelas filhas
+
+Declarar tabelas em `spec.tables` opcional, separado de `fields`. Este fragmento gerencia a tabela editável `User.block_modules`:
+
+```json
+{
+  "tables": {
+    "block_modules": {
+      "strategy": "merge",
+      "key": ["module"],
+      "rows": [{"module": "Core"}]
+    }
+  }
+}
+```
+
+Cada tabela exige `strategy`, uma lista `key` não vazia e uma lista `rows`. Chaves identificam linhas dentro da tabela e do pai; vários campos formam uma identidade composta. Toda linha declarada ou existente precisa de chaves escalares não vazias e não null. Chaves normalizadas duplicadas em qualquer lado causam erro antes das escritas.
+
+| Estratégia | Linhas existentes | Linhas ausentes | Ordem |
+|---|---|---|---|
+| `replace` | Remove linhas ausentes do manifest; atualiza campos declarados das linhas reconhecidas | Adiciona | Ordem do manifest |
+| `merge` | Atualiza campos declarados das linhas reconhecidas; preserva linhas não declaradas | Adiciona | Ordem existente; novas ao final na ordem do manifest |
+| `append` | Preserva linhas reconhecidas, inclusive valores declarados diferentes | Adiciona | Ordem existente; novas ao final na ordem do manifest |
+
+- Nenhuma estratégia é inferida. Tabela omitida permanece intacta. `rows` vazio limpa somente com `replace` explícito; não altera linhas em `merge` ou `append`.
+- Linhas reconhecidas preservam nomes nativos e atributos não declarados, inclusive em `replace`. Chaves não são atualizadas; uma chave diferente representa outra linha.
+- `Table` e `Table MultiSelect` utilizam o DocType filho definido nos metadados. DocTypes filhos não exigem admissão separada nem podem ser provisionados diretamente.
+- Tabelas e campos filhos declarados precisam ser editáveis, persistidos e legíveis. Níveis de permissão do campo pai e permissões dos campos filhos herdadas do pai são verificados. Tabelas aninhadas, atributos privados/de controle e tipos não suportados são rejeitados.
+- `name`, `idx`, `parent`, `parenttype` e `parentfield` são gerenciados pelo framework. Seletores utilizam campos comuns, não nomes gerados das linhas.
+- Um campo não pode aparecer em `fields` e `tables` simultaneamente. Listas JSON escalares continuam sendo valores JSON completos e não acionam estratégias de tabelas.
+- `default` preserva o pai existente e suas tabelas. `managed` aplica a estratégia; `validate` verifica o resultado exigido. Em `append`, valores diferentes em linhas existentes não geram atualizações nem violações.
+- Relatórios mostram inclusões, alterações de campos declarados, remoções e ordem de substituição por chaves das linhas. Atributos não gerenciados são excluídos.
+- Criação, atualização e verificação de estabilidade utilizam o mesmo reconciliador. O handler relê o pai na aplicação, edita os objetos filhos e executa um insert/save do pai. Validações nativas de obrigatoriedade, links, seleção e controllers são aplicadas aos filhos.
+- O ORM controla a concorrência a partir da leitura durante a aplicação. Um plano não reserva linhas nem fornece isolamento por snapshot; `replace` explícito permanece autoritativo sobre a tabela lida na aplicação.
+
+O schema precisa existir durante o planejamento. Alterações nativas de controllers em valores gerenciados ou na ordem de substituição são reportadas como instabilidade.

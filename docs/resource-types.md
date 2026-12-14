@@ -89,6 +89,7 @@ provisioning_document_doctypes = ["Role"]
 | `doctype` | yes | An admitted, stored parent DocType. Singles, child DocTypes and virtual DocTypes are rejected. |
 | `identity` | yes | Exactly one of `{"name": "..."}` or a nonempty `{"fields": {...}}`. |
 | `fields` | yes | Object of ordinary fields to manage; an empty object is allowed. |
+| `tables` | no | Explicit child-table strategies; see [child tables](#child-tables). |
 
 ### Identity and execution
 
@@ -99,12 +100,12 @@ provisioning_document_doctypes = ["Role"]
 - On creation, identifier fields join `fields`. A conflicting duplicate value is invalid. Existing identifiers are excluded from updates.
 - Lookup checks DocType read permission, then finds up to two global matches and checks each document's read permission. An inaccessible match fails instead of appearing missing.
 - Field read permissions are checked before values enter reports. Native create/write permissions and lifecycle validation remain active. No ignore-permission, ignore-link or ignore-mandatory flags are set.
-- Only differing declared non-identity fields are updated. Omitted fields and existing child rows remain intact. Policy and stability rules are unchanged.
+- Only differing declared non-identity fields are updated. Omitted fields and omitted tables remain intact. Policy and stability rules are unchanged.
 - A document appearing before creation or disappearing before update causes an error. Identity lookup does not add uniqueness constraints or serialize simultaneous provisioning runs.
 
 ### Fields and comparison
 
-Only existing, writable, nonvirtual data fields are accepted. Unknown fields, control metadata (`name`, `docstatus`, `owner`, timestamps, parent pointers and private attributes), read-only fields, Password fields, layout fields and tables are rejected.
+Only existing, writable, nonvirtual data fields are accepted. Unknown fields, control metadata (`name`, `docstatus`, `owner`, timestamps, parent pointers and private attributes), read-only fields, Password fields and layout fields are rejected. Tables use the separate `tables` attribute.
 
 | Field types | Declared values and comparison |
 |---|---|
@@ -121,4 +122,41 @@ Numeric nulls normalize to zero for comparison. Save-time rounding, sanitization
 
 Structural validation runs while loading manifests. Admission, field metadata, value types and read permissions are checked during planning, after dependency-graph validation and before writes; they are checked again when applying. Native mandatory, link, select and controller validations execute on insert/save. A read-only plan does not simulate those hooks.
 
-A field must exist in the site's schema when planning. Dependencies do not make fields declared by the same run available to this initial schema check. See [schema-aware planning](roadmap.md#engine) and [child-table strategies](roadmap.md#resource-types) for pending capabilities.
+A field must exist in the site's schema when planning. Dependencies do not make fields declared by the same run available to this initial schema check. See [schema-aware planning](roadmap.md#engine) for this pending capability.
+
+### Child tables
+
+Declare tables in optional `spec.tables`, separately from `fields`. This fragment manages the writable `User.block_modules` table:
+
+```json
+{
+  "tables": {
+    "block_modules": {
+      "strategy": "merge",
+      "key": ["module"],
+      "rows": [{"module": "Core"}]
+    }
+  }
+}
+```
+
+Each table requires `strategy`, a nonempty `key` list and a `rows` list. Keys identify rows within that table and parent; several key fields form a composite identity. Every declared and existing row must have non-null, nonempty scalar key values. Duplicate normalized keys on either side are errors before writes.
+
+| Strategy | Existing rows | Missing rows | Order |
+|---|---|---|---|
+| `replace` | Removes rows absent from the manifest; updates declared fields of matched rows | Adds | Manifest order |
+| `merge` | Updates declared fields of matched rows; preserves undeclared rows | Adds | Existing order; new rows appended in manifest order |
+| `append` | Preserves matched rows, including differing declared values | Adds | Existing order; new rows appended in manifest order |
+
+- No strategy is inferred. An omitted table is untouched. Empty `rows` clears only with explicit `replace`; it does nothing with `merge` or `append`.
+- Matched rows retain their native names and undeclared attributes, including under `replace`. Keys are not updated; a changed key denotes another row.
+- Both `Table` and `Table MultiSelect` use the child DocType from field metadata. Child DocTypes need no separate admission entry and cannot be provisioned directly.
+- Tables and declared child fields must be writable, stored and readable. Parent field permission levels and child field permissions inherited from the parent are checked. Nested tables, private/control fields and unsupported types are rejected.
+- `name`, `idx`, `parent`, `parenttype` and `parentfield` are framework-managed. Selectors use ordinary fields, not generated row names.
+- A field cannot appear in both `fields` and `tables`. Scalar JSON lists remain complete JSON values and do not invoke table strategies.
+- `default` preserves an existing parent and its tables. `managed` applies the strategy; `validate` checks its required result. For `append`, existing-row value differences are neither updates nor violations.
+- Reports show additions, declared-field changes, removals and replacement order using row keys. Unmanaged attributes are excluded.
+- Creation, update and stability checks use the same reconciler. The handler rereads the parent when applying, edits its child objects and performs one parent insert/save. Native mandatory, link, select and controller validations apply to children.
+- The ORM controls concurrency from the apply-time read. A plan does not reserve rows or provide snapshot isolation; an explicit `replace` remains authoritative over the table read during application.
+
+Schema must already exist during planning. Native controller changes to managed values or replacement order are reported as instability.

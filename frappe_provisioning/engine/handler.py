@@ -54,6 +54,10 @@ class Handler:
 		"""Return field -> (current, desired) differences; defaults to scalar compatibility."""
 		return diff(spec, current, self.compared_fields(spec))
 
+	def compare_missing(self, spec: dict[str, Any]) -> dict[str, tuple[Any, Any]]:
+		"""Return optional creation details; defaults to no differences for missing resources."""
+		return {}
+
 	def create(self, spec: dict[str, Any]) -> None:
 		raise NotImplementedError
 

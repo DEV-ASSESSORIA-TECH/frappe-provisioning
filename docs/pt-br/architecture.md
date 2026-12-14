@@ -67,6 +67,7 @@ Um handler herda de `frappe_provisioning.engine.handler.Handler`:
 | `key(spec)` | Identidade do recurso. |
 | `read(spec)` | Valores atuais dos atributos comparados ou `None` se o recurso não existir. |
 | `compare(spec, current)` | Diferenças no formato campo → (atual, desejado); chamado para recursos existentes no planejamento e na verificação de estabilidade. |
+| `compare_missing(spec)` | Diferenças opcionais de criação; a base retorna um objeto vazio. |
 | `create(spec)` | Cria o recurso. |
 | `update(spec, changes)` | Grava os atributos diferentes. |
 | `apply_changes(changes)` | Grava um lote contíguo do tipo. Dependências podem dividir o tipo em várias chamadas. A implementação base chama `create` e `update`. |

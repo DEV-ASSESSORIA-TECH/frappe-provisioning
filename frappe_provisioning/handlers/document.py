@@ -8,30 +8,40 @@ from frappe.model import get_permitted_fields
 from frappe_provisioning.engine.comparison import MISSING, structured_diff
 from frappe_provisioning.engine.handler import Handler
 from frappe_provisioning.engine.resource import ProvisioningError
+from frappe_provisioning.handlers.child_tables import reconcile, table_errors
 from frappe_provisioning.handlers.document_fields import FIELD_TYPES, field_errors, write_values
 from frappe_provisioning.handlers.document_fields import normalize as normalize
 
-ATTRIBUTES = {"doctype", "identity", "fields"}
+ATTRIBUTES = {"doctype", "identity", "fields", "tables"}
 
 
 class DocumentHandler(Handler):
 	resource_type = "document"
 	order = 100
+	single: ClassVar[bool] = False
 	identity_fields: ClassVar[tuple[str, ...]] = ("doctype", "identity")
 
 	def validate(self, spec: dict[str, Any]) -> list[str]:
-		errors = [f"unknown attribute '{name}'" for name in spec if name not in ATTRIBUTES]
+		attributes = ATTRIBUTES if not self.single else ATTRIBUTES - {"identity"}
+		errors = [f"unknown attribute '{name}'" for name in spec if name not in attributes]
 		if not isinstance(spec.get("doctype"), str) or not spec["doctype"].strip():
 			errors.append("'doctype' must be a non-empty string")
-		identity = spec.get("identity")
-		if not isinstance(identity, dict) or set(identity) not in ({"name"}, {"fields"}):
-			errors.append("'identity' must contain exactly 'name' or 'fields'")
-		elif "name" in identity:
-			if not isinstance(identity["name"], str) or not identity["name"].strip():
-				errors.append("'identity.name' must be a non-empty string")
-		else:
-			errors.extend(field_errors(identity["fields"], "identity.fields", identifiers=True))
+		identity = spec.get("identity", {})
+		if not self.single:
+			if not isinstance(identity, dict) or set(identity) not in ({"name"}, {"fields"}):
+				errors.append("'identity' must contain exactly 'name' or 'fields'")
+			elif "name" in identity:
+				if not isinstance(identity["name"], str) or not identity["name"].strip():
+					errors.append("'identity.name' must be a non-empty string")
+			else:
+				errors.extend(field_errors(identity["fields"], "identity.fields", identifiers=True))
 		errors.extend(field_errors(spec.get("fields"), "fields"))
+		errors.extend(table_errors(spec.get("tables", {})))
+		if isinstance(spec.get("fields"), dict) and isinstance(spec.get("tables", {}), dict):
+			errors.extend(
+				f"field '{name}' cannot appear in both fields and tables"
+				for name in spec["fields"].keys() & spec.get("tables", {}).keys()
+			)
 		if not errors:
 			for name, value in identity.get("fields", {}).items():
 				if name in spec["fields"] and structured_diff({name: value}, spec["fields"], [name]):
@@ -54,26 +64,37 @@ class DocumentHandler(Handler):
 		if doctype not in allowed:
 			raise ProvisioningError(f"DocType '{doctype}' is not admitted by provisioning_document_doctypes")
 		meta = frappe.get_meta(doctype)
-		if meta.issingle or meta.istable or meta.is_virtual:
-			raise ProvisioningError(f"DocType '{doctype}' must be a stored, non-Single parent DocType")
+		if bool(meta.issingle) != self.single or meta.istable or meta.is_virtual:
+			raise ProvisioningError(
+				f"DocType '{doctype}' must be a stored {'Single' if self.single else 'non-Single parent'} DocType"
+			)
 		frappe.has_permission(doctype, "read", throw=True)
 		permitted = get_permitted_fields(doctype, permission_type="read")
-		identifiers = spec["identity"].get("fields", {})
+		identifiers = spec.get("identity", {}).get("fields", {})
 		for name, value in {**identifiers, **spec["fields"]}.items():
+			check_field(meta, name, permitted, identifiers=name in identifiers)
+			normalize(meta.get_field(name).fieldtype, value)
+		for name, table in spec.get("tables", {}).items():
 			df = meta.get_field(name)
-			if (
-				not df
-				or name.startswith("_")
-				or df.fieldtype not in FIELD_TYPES
-				or df.read_only
-				or df.is_virtual
-			):
-				raise ProvisioningError(f"field '{doctype}.{name}' is not a supported writable field")
-			if name not in permitted:
-				raise frappe.PermissionError(f"no read permission for field '{doctype}.{name}'")
-			if name in identifiers and df.fieldtype in {"JSON", "Text Editor", "Code"}:
-				raise ProvisioningError(f"field '{doctype}.{name}' cannot identify a document")
-			normalize(df.fieldtype, value)
+			readable_table = df and (
+				frappe.session.user == "Administrator"
+				or df.permlevel in meta.get_permlevel_access(permission_type="read")
+			)
+			df = check_field(
+				meta, name, [name] if readable_table else [], types={"Table", "Table MultiSelect"}
+			)
+			child = frappe.get_meta(df.options)
+			if not child.istable or child.issingle or child.is_virtual:
+				raise ProvisioningError(f"table '{doctype}.{name}' must reference a stored child DocType")
+			readable = get_permitted_fields(child.name, parenttype=doctype, permission_type="read")
+			for key in table["key"]:
+				check_field(child, key, readable, identifiers=True)
+			for row in table["rows"]:
+				for field, value in row.items():
+					check_field(child, field, readable)
+					normalize(child.get_field(field).fieldtype, value)
+			self.table_changes(meta, name, table, [])
+
 		return meta
 
 	def existing(self, spec):
@@ -102,33 +123,84 @@ class DocumentHandler(Handler):
 		return docs[0] if docs else None
 
 	def read(self, spec):
-		self.schema(spec)
+		meta = self.schema(spec)
 		doc = self.existing(spec)
 		if doc is None:
 			return None
-		return {name: doc.get(name) for name in self.compared_fields(spec)}
+		current = {name: doc.get(name) for name in self.scalar_fields(spec)}
+		for name, table in spec.get("tables", {}).items():
+			current[name] = table_values(doc, name, table)
+			self.table_changes(meta, name, table, current[name])
+		return current
+
+	def scalar_fields(self, spec):
+		return [name for name in spec["fields"] if name not in spec.get("identity", {}).get("fields", {})]
 
 	def compared_fields(self, spec):
-		return [name for name in spec["fields"] if name not in spec["identity"].get("fields", {})]
+		return [*self.scalar_fields(spec), *spec.get("tables", {})]
+
+	def table_changes(self, meta, name, table, current):
+		child = frappe.get_meta(meta.get_field(name).options)
+		names = set(table["key"]) | {name for row in table["rows"] for name in row}
+		types = {field: child.get_field(field).fieldtype for field in names}
+		try:
+			return reconcile(table, current, types)
+		except ProvisioningError as error:
+			raise ProvisioningError(f"table '{meta.name}.{name}': {error}") from error
 
 	def compare(self, spec, current):
 		meta = frappe.get_meta(spec["doctype"])
-		names = self.compared_fields(spec)
+		names = self.scalar_fields(spec)
 		desired = {name: normalize(meta.get_field(name).fieldtype, spec["fields"][name]) for name in names}
 		actual = {
 			name: normalize(meta.get_field(name).fieldtype, current[name], stored=True)
 			for name in names
 			if name in current
 		}
-		differences = structured_diff(desired, actual, names)
-		return {name: (current.get(name, MISSING), spec["fields"][name]) for name in differences}
+		differences = {
+			name: (current.get(name, MISSING), spec["fields"][name])
+			for name in structured_diff(desired, actual, names)
+		}
+		for name, table in spec.get("tables", {}).items():
+			change = self.table_changes(meta, name, table, current.get(name, []))
+			if change.changed:
+				differences[name] = ({"keys": change.before_keys}, change)
+		return differences
+
+	def compare_missing(self, spec):
+		meta = frappe.get_meta(spec["doctype"])
+		differences = {}
+		for name, table in spec.get("tables", {}).items():
+			change = self.table_changes(meta, name, table, [])
+			if change.changed:
+				differences[name] = (MISSING, change)
+		return differences
+
+	def apply_tables(self, doc, meta, spec, names):
+		for name in names:
+			table = spec["tables"][name]
+			change = self.table_changes(meta, name, table, table_values(doc, name, table))
+			existing = list(doc.get(name) or [])
+			child = frappe.get_meta(meta.get_field(name).options)
+			rows = []
+			for position, values in change.rows:
+				if position is None:
+					row = doc.append(name, write_values(child, values))
+				else:
+					row = existing[position]
+					row.update(write_values(child, values))
+				rows.append(row)
+			doc.set(name, rows)
+			for index, row in enumerate(rows, 1):
+				row.idx = index
 
 	def create(self, spec):
 		meta = self.schema(spec)
 		if self.existing(spec) is not None:
 			raise ProvisioningError(f"document appeared after planning: {self.key(spec)}")
-		values = {**deepcopy(spec["fields"]), **spec["identity"].get("fields", {})}
+		values = {**deepcopy(spec["fields"]), **spec.get("identity", {}).get("fields", {})}
 		doc = frappe.get_doc({"doctype": spec["doctype"], **write_values(meta, values)})
+		self.apply_tables(doc, meta, spec, spec.get("tables", {}))
 		doc.insert(set_name=spec["identity"].get("name"))
 
 	def update(self, spec, changes):
@@ -139,5 +211,24 @@ class DocumentHandler(Handler):
 		if set(changes) - set(self.compared_fields(spec)):
 			raise ProvisioningError("updates must contain only declared non-identity fields")
 		doc.check_permission("write")
-		doc.update(write_values(meta, changes))
+		doc.update(
+			write_values(meta, {name: value for name, value in changes.items() if name in spec["fields"]})
+		)
+		self.apply_tables(doc, meta, spec, [name for name in changes if name in spec.get("tables", {})])
 		doc.save()
+
+
+def check_field(meta, name, permitted, *, identifiers=False, types=FIELD_TYPES):
+	df = meta.get_field(name)
+	if not df or name.startswith("_") or df.fieldtype not in types or df.read_only or df.is_virtual:
+		raise ProvisioningError(f"field '{meta.name}.{name}' is not a supported writable field")
+	if name not in permitted:
+		raise frappe.PermissionError(f"no read permission for field '{meta.name}.{name}'")
+	if identifiers and df.fieldtype in {"JSON", "Text Editor", "Code"}:
+		raise ProvisioningError(f"field '{meta.name}.{name}' cannot identify a document or child row")
+	return df
+
+
+def table_values(doc, name, table):
+	fields = list(dict.fromkeys([*table["key"], *(field for row in table["rows"] for field in row)]))
+	return [{field: row.get(field) for field in fields} for row in doc.get(name) or []]

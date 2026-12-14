@@ -14,6 +14,9 @@ Terms used in code, tests and documentation. Use these words and no synonyms. Ad
 | Dependency | An explicit prerequisite identified by a resource ID. |
 | Document identity | A name or field combination used to locate a document, independent of the declaration ID. |
 | Admission | Explicit hook configuration permitting a DocType for the document handler; grants no native permissions. |
+| Child table | A parent field containing child documents saved through the parent ORM lifecycle. |
+| Row key | One or several ordinary child fields that identify a row within its table and parent. |
+| Table strategy | Explicit replace, merge or append semantics, independent of the resource policy. |
 | Key | The string that identifies a resource among the resources of its type, built by the handler from the spec. |
 | Spec | The attributes of a resource, as declared in the manifest. |
 | Source | Where a resource is declared: app, manifest path and position (`app:path#index`). |

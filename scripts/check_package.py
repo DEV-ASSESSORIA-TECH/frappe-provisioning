@@ -29,6 +29,8 @@ def check(directory, tag=None):
 		"frappe_provisioning/__init__.py",
 		"frappe_provisioning/hooks.py",
 		"frappe_provisioning/handlers/document.py",
+		"frappe_provisioning/handlers/document_fields.py",
+		"frappe_provisioning/handlers/child_tables.py",
 		"frappe_provisioning/modules.txt",
 		"frappe_provisioning/patches.txt",
 		"frappe_provisioning/provisioning/.frappe",
