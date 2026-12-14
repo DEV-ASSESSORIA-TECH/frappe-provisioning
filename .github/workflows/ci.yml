@@ -96,6 +96,12 @@ jobs:
           sudo apt-get install -y mariadb-client libmariadb-dev pkg-config cron
           npm install --global yarn@1.22.22
           python -m pip install frappe-bench==5.29.1
+      - name: Configure disposable database client
+        run: |
+          cat > "$HOME/.my.cnf" <<'EOF'
+          [client]
+          skip-ssl
+          EOF
       - name: Initialize disposable bench
         run: |
           bench init --skip-redis-config-generation --skip-assets --frappe-branch "$FRAPPE_REF" --python "$(which python)" ~/frappe-bench

@@ -11,7 +11,7 @@
 - Documentation: strict Zensical build, including internal links and anchors.
 - Required checks: fails if any preceding validation fails, is cancelled or is skipped.
 
-Server failures preserve logs for seven days. Scheduled runs follow upstream branches; other runs use pinned Frappe tags. Actions are pinned to commit SHAs.
+CI database containers use an isolated test network without TLS; the runner's MariaDB client disables TLS for these disposable databases. Server failures preserve logs for seven days. Scheduled runs follow upstream branches; other runs use pinned Frappe tags. Actions are pinned to commit SHAs.
 
 Dependabot opens weekly Actions and Python dependency PRs. Patch/minor updates are grouped; major updates remain separate. It does not update the Frappe tags installed by Bench.
 
