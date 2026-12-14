@@ -93,7 +93,7 @@ provisioning_document_doctypes = ["Role"]
 
 ### Identity and execution
 
-- Key: a deterministic JSON encoding of the DocType and identity. Declaration IDs remain independent.
+- Key: a deterministic JSON encoding of the DocType and identity. Declaration IDs remain independent. Existing documents resolved by multiple declarations are rejected before writes, including aliases using different selectors or policies.
 - Default handler order: 100. Explicit dependencies take precedence.
 - An explicit name is passed to native `insert(set_name=...)`. Field identifiers may use one or several scalar fields, including generated-name DocTypes. Zero matches means missing; one means found; multiple matches fail.
 - Identifier fields cannot be null, empty, arrays or objects. JSON, Code and Text Editor fields cannot identify documents.

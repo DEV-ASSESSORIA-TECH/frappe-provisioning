@@ -6,7 +6,7 @@ from frappe_provisioning.engine.comparison import diff as diff
 from frappe_provisioning.engine.comparison import normalize as normalize
 from frappe_provisioning.engine.dependencies import order_resources
 from frappe_provisioning.engine.handler import Handler
-from frappe_provisioning.engine.resource import Resource
+from frappe_provisioning.engine.resource import ProvisioningError, Resource
 
 
 @dataclass
@@ -18,6 +18,7 @@ class Change:
 	exists: bool
 	# attribute -> (site value, declared value)
 	differences: dict[str, tuple[Any, Any]] = field(default_factory=dict)
+	target: tuple[str, str] | None = None
 
 
 @dataclass
@@ -41,7 +42,21 @@ class Plan:
 def build_plan(resources: list[Resource], handlers: dict[str, Handler]) -> Plan:
 	"""Compare every resource with the site. Writes nothing."""
 	ordered = order_resources(resources, handlers)
-	return Plan([plan_resource(resource, handlers[resource.type]) for resource in ordered])
+	changes = [plan_resource(resource, handlers[resource.type]) for resource in ordered]
+	targets = {}
+	errors = []
+	for change in changes:
+		if change.target is None:
+			continue
+		if previous := targets.get(change.target):
+			errors.append(
+				f"{change.resource.source}: target {change.target!r} is already declared at {previous.source}"
+			)
+		else:
+			targets[change.target] = change.resource
+	if errors:
+		raise ProvisioningError("duplicate resolved targets:\n" + "\n".join(errors))
+	return Plan(changes)
 
 
 def plan_resource(resource: Resource, handler: Handler) -> Change:
@@ -51,4 +66,10 @@ def plan_resource(resource: Resource, handler: Handler) -> Change:
 		handler.compare(resource.spec, current) if exists else handler.compare_missing(resource.spec)
 	)
 	action = policies.POLICIES[resource.policy](exists, differences)
-	return Change(resource, action, exists, differences)
+	return Change(
+		resource,
+		action,
+		exists,
+		differences,
+		handler.resolved_identity(resource.spec, current) if exists else None,
+	)

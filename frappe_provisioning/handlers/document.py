@@ -15,6 +15,12 @@ from frappe_provisioning.handlers.document_fields import normalize as normalize
 ATTRIBUTES = {"doctype", "identity", "fields", "tables"}
 
 
+class DocumentState(dict):
+	def __init__(self, values, doctype, name):
+		super().__init__(values)
+		self.target = (doctype, name)
+
+
 class DocumentHandler(Handler):
 	resource_type = "document"
 	order = 100
@@ -131,7 +137,10 @@ class DocumentHandler(Handler):
 		for name, table in spec.get("tables", {}).items():
 			current[name] = table_values(doc, name, table)
 			self.table_changes(meta, name, table, current[name])
-		return current
+		return DocumentState(current, spec["doctype"], doc.name)
+
+	def resolved_identity(self, spec, current):
+		return current.target if isinstance(current, DocumentState) else None
 
 	def scalar_fields(self, spec):
 		return [name for name in spec["fields"] if name not in spec.get("identity", {}).get("fields", {})]

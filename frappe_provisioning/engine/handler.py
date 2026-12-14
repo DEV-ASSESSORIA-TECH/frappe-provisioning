@@ -50,6 +50,10 @@ class Handler:
 		"""Return the current value of every compared attribute, or None if the resource does not exist."""
 		raise NotImplementedError
 
+	def resolved_identity(self, spec: dict[str, Any], current: dict[str, Any]) -> tuple[str, str] | None:
+		"""Return an optional physical target identity for duplicate detection after reads."""
+		return None
+
 	def compare(self, spec: dict[str, Any], current: dict[str, Any]) -> dict[str, tuple[Any, Any]]:
 		"""Return field -> (current, desired) differences; defaults to scalar compatibility."""
 		return diff(spec, current, self.compared_fields(spec))

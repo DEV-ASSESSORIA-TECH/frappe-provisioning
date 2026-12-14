@@ -93,7 +93,7 @@ provisioning_document_doctypes = ["Role"]
 
 ### Identidade e execução
 
-- Chave: representação JSON determinística do DocType e da identidade. IDs das declarações permanecem independentes.
+- Chave: representação JSON determinística do DocType e da identidade. IDs das declarações permanecem independentes. Documentos existentes selecionados por várias declarações são rejeitados antes das escritas, inclusive com seletores ou políticas diferentes.
 - Ordem padrão do handler: 100. Dependências explícitas têm precedência.
 - Um nome explícito é enviado para `insert(set_name=...)` nativo. Identificadores podem utilizar um ou vários campos escalares, inclusive em DocTypes com nomes gerados. Nenhum resultado significa ausente; um significa encontrado; vários causam erro.
 - Identificadores não podem ser null, vazios, listas ou objetos. Campos JSON, Code e Text Editor não podem identificar documentos.

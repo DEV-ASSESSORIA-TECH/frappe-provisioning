@@ -68,6 +68,7 @@ Um handler herda de `frappe_provisioning.engine.handler.Handler`:
 | `validate(spec)` | Erros na spec. |
 | `key(spec)` | Identidade do recurso. |
 | `read(spec)` | Valores atuais dos atributos comparados ou `None` se o recurso não existir. |
+| `resolved_identity(spec, current)` | Identidade física opcional do alvo; alvos duplicados causam erro antes das escritas. |
 | `compare(spec, current)` | Diferenças no formato campo → (atual, desejado); chamado para recursos existentes no planejamento e na verificação de estabilidade. |
 | `compare_missing(spec)` | Diferenças opcionais de criação; a base retorna um objeto vazio. |
 | `create(spec)` | Cria o recurso. |

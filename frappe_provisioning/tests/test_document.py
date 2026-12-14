@@ -443,3 +443,28 @@ class TestDocumentHandler(IntegrationTestCase):
 		with patch("frappe.permissions.has_permission", side_effect=allowed):
 			with self.assertRaises(frappe.PermissionError):
 				self.handler.read(document_spec())
+
+	def test_aliases_cannot_bypass_validate_or_compete_for_one_document(self):
+		self.apply_spec(document_spec(category="before"))
+		name = frappe.db.get_value(DOCTYPE, {"external_key": "review"})
+		for policy in ("validate", "managed", "default"):
+			content = {
+				"resources": [
+					{
+						"type": "document",
+						"policy": "managed",
+						"spec": document_spec({"name": name}, category="after"),
+					},
+					{"type": "document", "policy": policy, "spec": document_spec(category="before")},
+				]
+			}
+			resources, errors = parse_manifest(content, "app", "aliases.json", self.handlers)
+			self.assertEqual(errors, [])
+			with (
+				self.subTest(policy=policy),
+				self.assertRaisesRegex(ProvisioningError, "duplicate resolved targets") as raised,
+			):
+				build_plan(resources, self.handlers)
+			self.assertIn("app:aliases.json#0", str(raised.exception))
+			self.assertIn("app:aliases.json#1", str(raised.exception))
+			self.assertEqual(frappe.db.get_value(DOCTYPE, name, "category"), "before")
