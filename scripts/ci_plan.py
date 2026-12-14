@@ -9,6 +9,7 @@ from pathlib import Path
 
 GROUPS = ("linters", "unit", "server", "package", "automation", "docs")
 VERSION = 2
+PROOF_JOB = "Checkout proof"
 JOBS = {
 	"linters": ["Linters"],
 	"unit": ["Unit / Python 3.11", "Unit / Python 3.14"],
@@ -125,6 +126,8 @@ def emit(plan):
 	if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
 		with open(summary, "a") as stream:
 			stream.write(f"## Validation plan\n\nTree: `{plan['tree']}`\n\n")
+			if lookup := plan.get("lookup"):
+				stream.write(f"Evidence lookup: {lookup}\n\n")
 			for group, decision in plan["groups"].items():
 				stream.write(f"- {group}: {decision['reason']} (`{plan['fingerprints'][group]}`)\n")
 				if origin := decision.get("origin"):

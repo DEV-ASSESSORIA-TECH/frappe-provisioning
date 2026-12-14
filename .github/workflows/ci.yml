@@ -22,6 +22,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  proof:
+    name: Checkout proof
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Record tested content
+        run: |
+          printf 'validated-commit=%s\n' "$(git rev-parse HEAD)"
+          printf 'validated-tree=%s\n' "$(git rev-parse 'HEAD^{tree}')"
+
   changes:
     name: Validation plan
     runs-on: ubuntu-latest
@@ -38,10 +50,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Record tested content
-        run: |
-          printf 'validated-commit=%s\n' "$(git rev-parse HEAD)"
-          printf 'validated-tree=%s\n' "$(git rev-parse 'HEAD^{tree}')"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
@@ -253,7 +261,7 @@ jobs:
   required:
     name: Required checks
     if: always()
-    needs: [changes, linters, unit, server, package, automation, docs]
+    needs: [proof, changes, linters, unit, server, package, automation, docs]
     runs-on: ubuntu-latest
     env:
       RESULTS: ${{ toJSON(needs) }}
@@ -264,6 +272,7 @@ jobs:
           name: ci-plan
           path: .cache
       - name: Verify validation origins
+        id: evidence
         env:
           GH_TOKEN: ${{ github.token }}
         run: python -m scripts.ci_evidence
@@ -274,4 +283,46 @@ jobs:
           overwrite: true
           path: .cache/validation.json
           if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.evidence.outputs.linters_fingerprint != ''
+        with:
+          name: ci-linters-${{ steps.evidence.outputs.linters_fingerprint }}
+          overwrite: true
+          path: .cache/evidence/linters/validation.json
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.evidence.outputs.unit_fingerprint != ''
+        with:
+          name: ci-unit-${{ steps.evidence.outputs.unit_fingerprint }}
+          overwrite: true
+          path: .cache/evidence/unit/validation.json
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.evidence.outputs.server_fingerprint != ''
+        with:
+          name: ci-server-${{ steps.evidence.outputs.server_fingerprint }}
+          overwrite: true
+          path: .cache/evidence/server/validation.json
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.evidence.outputs.package_fingerprint != ''
+        with:
+          name: ci-package-${{ steps.evidence.outputs.package_fingerprint }}
+          overwrite: true
+          path: .cache/evidence/package/validation.json
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.evidence.outputs.automation_fingerprint != ''
+        with:
+          name: ci-automation-${{ steps.evidence.outputs.automation_fingerprint }}
+          overwrite: true
+          path: .cache/evidence/automation/validation.json
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.evidence.outputs.docs_fingerprint != ''
+        with:
+          name: ci-docs-${{ steps.evidence.outputs.docs_fingerprint }}
+          overwrite: true
+          path: .cache/evidence/docs/validation.json
           retention-days: 14

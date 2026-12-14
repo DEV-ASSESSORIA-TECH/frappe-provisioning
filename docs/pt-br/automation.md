@@ -29,7 +29,7 @@ Resultados expiram sete dias após o job original. Reutilização não renova pr
 
 Execuções semanais seguem branches upstream, ignoram reutilização e não comprovam os baselines fixados. `force_full` manual executa todos os grupos sem reutilização. Dependabot acompanha dependências declaradas de Actions e Python; não altera baselines fixados do Frappe.
 
-A reutilização também autentica o checkout pelo log do runner de uma etapa dedicada anterior à execução de código do repositório. Um artefato que declara outro SHA de merge ou tree é rejeitado mesmo quando o pai corresponde ao head da PR.
+A reutilização autentica o checkout pelo log pequeno de um job dedicado que não executa código do repositório. Um artefato que declara outro SHA de merge ou tree é rejeitado mesmo quando o pai corresponde ao head da PR.
 
 ## Documentação
 
@@ -71,3 +71,5 @@ Redirecionamentos de artefatos e logs removem credenciais ao mudar de origem. Do
 Bases de diff indisponíveis forçam validação nova de todos os grupos, sem interromper o planejamento. Arquivos Python da documentação e seus testes invalidam lint Python e checks de documentação; alterações apenas de texto não invalidam testes de servidor.
 
 Evidências registram o ID e a tentativa executada de cada job da matriz. Reexecuções parciais preservam jobs aprovados de tentativas anteriores sem renovar seus prazos; execuções novas com falha substituem sucessos antigos.
+
+A busca usa nomes de artefatos com o fingerprint do grupo e no máximo três candidatos por grupo. O limite é 30 segundos e 40 requisições; evidência indisponível exige checks novos e informa o motivo do fallback.

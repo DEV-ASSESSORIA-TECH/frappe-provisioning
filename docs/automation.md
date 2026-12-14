@@ -29,7 +29,7 @@ Results expire seven days after the original job. Reuse does not renew timestamp
 
 Weekly runs follow upstream branches, bypass reuse and do not serve as pinned-baseline evidence. Manual `force_full` runs every group without reuse. Dependabot handles declared Actions and Python dependencies; it does not update pinned Frappe baselines.
 
-Reuse also authenticates the checkout against the runner log of a dedicated step before repository code executes. An artifact claiming a different merge SHA or tree is rejected even if its parent commit matches the PR head.
+Reuse authenticates the checkout through the small log of a dedicated job that executes no repository code. An artifact claiming a different merge SHA or tree is rejected even if its parent commit matches the PR head.
 
 ## Documentation
 
@@ -71,3 +71,5 @@ Artifact and log redirects strip credentials when changing origin. HTTPS downloa
 Unavailable diff bases force fresh validation of all groups instead of failing planning. Python files under documentation and its tests invalidate Python lint as well as documentation checks; prose-only edits do not invalidate server tests.
 
 Evidence records each matrix job ID and its executed attempt. Partial reruns retain successful jobs from earlier attempts without renewing their timestamps; newer failed executions supersede older successes.
+
+Evidence lookup uses artifact names containing the group fingerprint, with at most three candidates per group. A lookup has a 30-second, 40-request budget; unavailable evidence runs fresh checks and reports the fallback reason.

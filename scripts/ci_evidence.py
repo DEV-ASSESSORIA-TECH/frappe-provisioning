@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -13,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from scripts.ci_plan import GROUPS, JOBS, VERSION, fingerprints, identity
+from scripts.ci_plan import GROUPS, JOBS, PROOF_JOB, VERSION, fingerprints, identity
 
 MAX_AGE = timedelta(days=7)
 MAX_BYTES = 2_000_000
@@ -41,11 +42,33 @@ class GitHub:
 		self.token = token
 		self.cache = {}
 		self.opener = urllib.request.build_opener(SafeRedirect())
+		self.deadline = None
+		self.remaining_requests = None
+		self.lookup_requests = 0
+
+	def start_lookup(self):
+		self.deadline = time.monotonic() + 30
+		self.remaining_requests = 40
+		self.lookup_requests = 0
+
+	def end_lookup(self):
+		self.deadline = None
+		self.remaining_requests = None
 
 	def get(self, path, *, raw=False, max_bytes=MAX_BYTES):
+		timeout = 30
+		if self.deadline is not None:
+			timeout = min(timeout, self.deadline - time.monotonic())
+			if timeout <= 0:
+				raise TimeoutError("evidence lookup time budget exceeded")
 		key = (path, raw)
 		if key in self.cache:
 			return self.cache[key]
+		if self.remaining_requests is not None:
+			if self.remaining_requests <= 0:
+				raise TimeoutError("evidence lookup request budget exceeded")
+			self.remaining_requests -= 1
+			self.lookup_requests += 1
 		url = f"https://api.github.com/repos/{self.repository}{path}"
 		request = urllib.request.Request(
 			url,
@@ -55,7 +78,7 @@ class GitHub:
 				"X-GitHub-Api-Version": "2022-11-28",
 			},
 		)
-		with self.opener.open(request, timeout=30) as response:
+		with self.opener.open(request, timeout=timeout) as response:
 			body = response.read(max_bytes + 1)
 		if len(body) > max_bytes:
 			raise ValueError("GitHub response exceeds evidence limit")
@@ -85,16 +108,10 @@ class GitHub:
 		return commit, fingerprints(records)
 
 	def tested_content(self, run_id, attempt):
-		data = self.get(f"/actions/runs/{run_id}/attempts/{attempt}/logs", raw=True, max_bytes=30_000_000)
-		with zipfile.ZipFile(io.BytesIO(data)) as archive:
-			members = [
-				member
-				for member in archive.infolist()
-				if re.fullmatch(r"Validation plan/\d+_Record tested content\.txt", member.filename)
-			]
-			if len(members) != 1 or members[0].file_size > 16_384:
-				raise ValueError("missing or ambiguous runner checkout proof")
-			text = archive.read(members[0]).decode("utf-8")
+		job = effective_jobs(self, run_id, attempt, [PROOF_JOB]).get(PROOF_JOB)
+		if not job or job["status"] != "completed" or job["conclusion"] != "success":
+			raise ValueError("missing successful checkout proof job")
+		text = self.get(f"/actions/jobs/{job['id']}/logs", raw=True, max_bytes=262_144).decode("utf-8")
 		values = []
 		for field in ("commit", "tree"):
 			matches = re.findall(rf"(?m)^\S+ validated-{field}=([0-9a-f]{{40}})\s*$", text)
@@ -103,9 +120,26 @@ class GitHub:
 			values.append(matches[0])
 		return tuple(values)
 
-	def evidence(self, run):
-		artifacts = self.pages(f"/actions/runs/{run['id']}/artifacts", "artifacts")
-		artifact = next((a for a in artifacts if a["name"] == "ci-evidence" and not a["expired"]), None)
+	def candidates(self, group, fingerprint):
+		name = f"ci-{group}-{fingerprint}"
+		artifacts = self.get(f"/actions/artifacts?name={name}&per_page=3")["artifacts"]
+		return [
+			artifact for artifact in artifacts[:3] if artifact["name"] == name and not artifact["expired"]
+		]
+
+	def evidence(self, run, *, artifact=None, group=None):
+		if artifact is None:
+			artifacts = self.pages(f"/actions/runs/{run['id']}/artifacts", "artifacts")
+			artifact = next(
+				(
+					a
+					for a in artifacts
+					if not a["expired"]
+					and (a["name"].startswith(f"ci-{group}-") if group else a["name"] == "ci-evidence")
+				),
+				None,
+			)
+
 		if not artifact:
 			raise ValueError("missing evidence artifact")
 		if artifact["size_in_bytes"] > MAX_BYTES:
@@ -199,42 +233,50 @@ def reuse(plan, api, *, force=False):
 		decision.update(run=True, reason="forced" if force else "no verified equivalent validation")
 	if force:
 		return
+	api.start_lookup()
 	try:
-		since = (datetime.now(UTC) - MAX_AGE).strftime("%Y-%m-%dT%H:%M:%SZ")
-		for run in api.pages(
-			f"/actions/workflows/ci.yml/runs?status=completed&created=%3E%3D{since}", "workflow_runs"
-		):
-			if run["id"] == int(os.environ.get("GITHUB_RUN_ID", "0")):
-				continue
+		for group in GROUPS:
 			try:
-				record = api.evidence(run)
-				for group in GROUPS:
-					if (
-						not plan["groups"][group]["run"]
-						or group not in record.get("origins", {})
-						or record.get("fingerprints", {}).get(group) != plan["fingerprints"][group]
-					):
+				for artifact in api.candidates(group, plan["fingerprints"][group]):
+					run_id = artifact["workflow_run"]["id"]
+					if run_id == int(os.environ.get("GITHUB_RUN_ID", "0")):
 						continue
-					origin = verify_origin(api, record["origins"][group], group, plan["fingerprints"][group])
-					plan["groups"][group].update(
-						run=False, reason="verified equivalent validation", origin=origin
-					)
-			except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, RuntimeError, zlib.error):
-				continue
-			if all(not d["run"] for d in plan["groups"].values()):
-				break
-	except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, RuntimeError, zlib.error):
-		# Lookup failure means fresh validation; already verified origins remain valid.
-		pass
+					try:
+						run = api.get(f"/actions/runs/{run_id}")
+						record = api.evidence(run, artifact=artifact)
+						if record["fingerprints"].get(group) != plan["fingerprints"][group]:
+							continue
+						origin = verify_origin(
+							api, record["origins"][group], group, plan["fingerprints"][group]
+						)
+						plan["groups"][group].update(
+							run=False, reason="verified equivalent validation", origin=origin
+						)
+						break
+					except (
+						ValueError,
+						KeyError,
+						TypeError,
+						OSError,
+						zipfile.BadZipFile,
+						RuntimeError,
+						zlib.error,
+					) as error:
+						plan["groups"][group]["reason"] = f"fresh validation: {type(error).__name__}"
+			except (ValueError, KeyError, TypeError, OSError) as error:
+				plan["groups"][group]["reason"] = f"fresh validation: {type(error).__name__}"
+	finally:
+		api.end_lookup()
+		plan["lookup"] = {"requests": api.lookup_requests, "max_requests": 40, "max_seconds": 30}
 
 
 def collect(plan, results, api, run_id, attempt):
 	current = identity()
 	if any(plan[key] != current[key] for key in ("sha", "tree", "fingerprints")):
 		raise ValueError("plan does not describe checked-out content")
-	names = {name for group in GROUPS for name in JOBS[group]} | {"Validation plan"}
+	names = {name for group in GROUPS for name in JOBS[group]} | {PROOF_JOB}
 	jobs = effective_jobs(api, run_id, attempt, names)
-	proof = jobs.get("Validation plan")
+	proof = jobs.get(PROOF_JOB)
 	origins, failed = {}, []
 	for group, decision in plan["groups"].items():
 		if decision["run"]:
@@ -265,6 +307,8 @@ def collect(plan, results, api, run_id, attempt):
 		else:
 			failed.append(group)
 
+	if "proof" in results and results["proof"]["result"] != "success":
+		failed.append("proof")
 	if results["changes"]["result"] != "success":
 		failed.append("changes")
 	record = {
@@ -292,5 +336,13 @@ if __name__ == "__main__":
 		int(os.environ["GITHUB_RUN_ATTEMPT"]),
 	)
 	Path(".cache/validation.json").write_text(json.dumps(record, indent=2) + "\n")
+	for group in record["origins"]:
+		directory = Path(".cache/evidence") / group
+		directory.mkdir(parents=True, exist_ok=True)
+		(directory / "validation.json").write_text(json.dumps(record, indent=2) + "\n")
+		if output := os.environ.get("GITHUB_OUTPUT"):
+			with open(output, "a") as stream:
+				stream.write(f"{group}_fingerprint={record['fingerprints'][group]}\n")
+
 	if failed:
 		raise SystemExit("Failed validations: " + ", ".join(failed))

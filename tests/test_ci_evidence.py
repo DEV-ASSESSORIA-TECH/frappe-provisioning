@@ -7,7 +7,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from scripts.ci_evidence import GitHub, collect, reuse, verify_origin
-from scripts.ci_plan import GROUPS, JOBS, VERSION
+from scripts.ci_plan import GROUPS, JOBS, PROOF_JOB, VERSION
 
 NOW = datetime(2026, 12, 14, 12, tzinfo=UTC)
 
@@ -37,7 +37,7 @@ class FakeGitHub:
 			job["id"] = number
 		self.jobs.append(
 			{
-				"name": "Validation plan",
+				"name": PROOF_JOB,
 				"id": 99,
 				"status": "completed",
 				"conclusion": "success",
@@ -86,7 +86,18 @@ class FakeGitHub:
 	def tested_content(self, run_id, attempt):
 		return "commit", "tree"
 
-	def evidence(self, run):
+	lookup_requests = 0
+
+	def start_lookup(self):
+		pass
+
+	def end_lookup(self):
+		pass
+
+	def candidates(self, group, fingerprint):
+		return [{"workflow_run": {"id": 42}}]
+
+	def evidence(self, run, **kwargs):
 		return self.record
 
 
@@ -152,13 +163,13 @@ class TestVerifiedOrigins(TestCase):
 
 	def test_no_evidence_and_api_failure_require_fresh_checks(self):
 		plan = {"fingerprints": self.api.hashes, "groups": {g: {"run": False} for g in GROUPS}}
-		with patch.object(self.api, "pages", side_effect=OSError("unavailable")):
+		with patch.object(self.api, "candidates", side_effect=OSError("unavailable")):
 			reuse(plan, self.api)
 		self.assertTrue(all(d["run"] for d in plan["groups"].values()))
 
 	def test_force_bypasses_api_and_runs_every_group(self):
 		plan = {"groups": {g: {} for g in GROUPS}}
-		with patch.object(self.api, "pages", side_effect=AssertionError("must not look up")):
+		with patch.object(self.api, "candidates", side_effect=AssertionError("must not look up")):
 			reuse(plan, self.api, force=True)
 		self.assertTrue(all(d["run"] for d in plan["groups"].values()))
 
@@ -239,15 +250,21 @@ class TestEvidenceTransport(TestCase):
 				archive.writestr(name, content)
 		return stream.getvalue()
 
-	def test_runner_proof_comes_from_the_named_step_not_arbitrary_logs(self):
+	def test_runner_proof_uses_only_the_dedicated_trusted_job_log(self):
 		api = GitHub("owner/repo", "token")
 		sha, tree = "a" * 40, "b" * 40
 		proof = f"2026-12-14T12:00:00.000Z validated-commit={sha}\n2026-12-14T12:00:00.001Z validated-tree={tree}\n"
-		data = self.archive({"Validation plan/3_Record tested content.txt": proof})
-		with patch.object(api, "get", return_value=data):
+		job = {"name": PROOF_JOB, "id": 77, "status": "completed", "conclusion": "success"}
+		with (
+			patch.object(api, "pages", return_value=iter([job])),
+			patch.object(api, "get", return_value=proof.encode()) as get,
+		):
 			self.assertEqual(api.tested_content(42, 1), (sha, tree))
-		data = self.archive({"Automation/6_Run tests.txt": proof})
-		with patch.object(api, "get", return_value=data), self.assertRaises(ValueError):
+			get.assert_called_once_with("/actions/jobs/77/logs", raw=True, max_bytes=262_144)
+		with (
+			patch.object(api, "pages", return_value=iter([{**job, "name": "Automation"}])),
+			self.assertRaises(ValueError),
+		):
 			api.tested_content(42, 1)
 
 	def test_evidence_artifact_must_match_repository_and_run_attempt(self):
@@ -274,3 +291,21 @@ class TestEvidenceTransport(TestCase):
 			self.assertRaises(ValueError),
 		):
 			api.evidence(run)
+
+	def test_candidate_lookup_is_one_filtered_request_without_history_scan(self):
+		api = GitHub("owner/repo", "token")
+		with patch.object(api, "get", return_value={"artifacts": []}) as get:
+			self.assertEqual(api.candidates("unit", "a" * 64), [])
+			get.assert_called_once_with("/actions/artifacts?name=ci-unit-" + "a" * 64 + "&per_page=3")
+
+	def test_lookup_budget_stops_before_network_when_time_or_requests_are_exhausted(self):
+		api = GitHub("owner/repo", "token")
+		api.start_lookup()
+		api.remaining_requests = 0
+		with patch.object(api.opener, "open", side_effect=AssertionError("network must not run")):
+			with self.assertRaises(TimeoutError):
+				api.get("/test")
+		api.deadline = 0
+		with self.assertRaises(TimeoutError):
+			api.get("/test")
+		api.end_lookup()
