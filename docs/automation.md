@@ -51,11 +51,13 @@ Use the Release workflow's manual `tag` input to rebuild an existing release's a
 Activation requires:
 
 1. Pages source: **GitHub Actions**.
-2. A GitHub App installed only on this repository, with **Contents: read/write** and **Pull requests: read/write**. It needs no Actions write permission.
-3. Repository variable `RELEASE_APP_ID` and secret `RELEASE_APP_PRIVATE_KEY`.
-4. A main branch rule requiring **Required checks** with up-to-date validation. Administrators retain bypass for the maintainer's direct-main workflow; release PRs use manual merge.
-5. Actions enabled, including the actions referenced by the workflows.
+1. A GitHub App installed only on this repository, with **Contents: read/write** and **Pull requests: read/write**. It needs no Actions write permission.
+1. Repository variable `RELEASE_APP_ID` and secret `RELEASE_APP_PRIVATE_KEY`.
+1. A main branch rule requiring **Required checks** with up-to-date validation. Administrators retain bypass for the maintainer's direct-main workflow; release PRs use manual merge.
+1. Actions enabled, including the actions referenced by the workflows.
 
 The release App allows its PR and release events to trigger workflows. Missing App configuration fails with an explicit message. CI does not receive App credentials.
 
 Deployment and App activation status are tracked in the [roadmap](roadmap.md#compatibility-and-infrastructure). Secrets never belong in manifests, logs or source control.
+
+Content classification selects code and documentation jobs independently. The required aggregate checks every selected job. Manual `force_full` and scheduled runs execute every group. Markdown formatting, translation coverage and strict builds validate documentation.

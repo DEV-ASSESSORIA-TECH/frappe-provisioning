@@ -34,25 +34,25 @@ Apps are read in installation order.
 }
 ```
 
-| Attribute | Level | Required | Meaning |
-|---|---|---|---|
-| `resources` | manifest | yes | List of resources. |
-| `policy` | manifest | no | Policy for resources that do not set one. |
-| `type` | resource | yes | Resource type. Must have a registered handler. |
-| `policy` | resource | if the manifest sets none | Policy for this resource. |
-| `spec` | resource | yes | Attributes of the resource. Their meaning is defined by the handler. |
-| `id` | resource | no | App-scoped declaration ID; independent of the handler key. |
-| `depends_on` | resource | no | List of prerequisite IDs; see [dependencies](#resource-ids-and-dependencies). |
+| Attribute    | Level    | Required                  | Meaning                                                                       |
+| ------------ | -------- | ------------------------- | ----------------------------------------------------------------------------- |
+| `resources`  | manifest | yes                       | List of resources.                                                            |
+| `policy`     | manifest | no                        | Policy for resources that do not set one.                                     |
+| `type`       | resource | yes                       | Resource type. Must have a registered handler.                                |
+| `policy`     | resource | if the manifest sets none | Policy for this resource.                                                     |
+| `spec`       | resource | yes                       | Attributes of the resource. Their meaning is defined by the handler.          |
+| `id`         | resource | no                        | App-scoped declaration ID; independent of the handler key.                    |
+| `depends_on` | resource | no                        | List of prerequisite IDs; see [dependencies](#resource-ids-and-dependencies). |
 
 Unknown attributes are errors.
 
 ## Policies
 
-| Policy | Resource missing | Resource differs | Resource matches |
-|---|---|---|---|
-| `default` | create | nothing | nothing |
-| `managed` | create | update the differing attributes | nothing |
-| `validate` | violation | violation | nothing |
+| Policy     | Resource missing | Resource differs                | Resource matches |
+| ---------- | ---------------- | ------------------------------- | ---------------- |
+| `default`  | create           | nothing                         | nothing          |
+| `managed`  | create           | update the differing attributes | nothing          |
+| `validate` | violation        | violation                       | nothing          |
 
 Handlers define [comparison rules](architecture.md#comparison). The shipped handlers compare declared non-identity attributes as text, with `null` equal to `""` and `true` equal to `1`.
 

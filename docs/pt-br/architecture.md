@@ -19,23 +19,23 @@ flowchart TD
 
 ## Módulos
 
-| Módulo | Responsabilidade |
-|---|---|
-| `engine/resource.py` | `Resource`, `Source`, `ProvisioningError`. |
-| `engine/comparison.py` | Compatibilidade escalar e comparação estruturada de JSON opcional. |
-| `engine/handler.py` | Classe base `Handler`. |
-| `engine/registry.py` | Instancia handlers a partir do hook `provisioning_handlers`. |
-| `engine/manifest.py` | Localiza, interpreta e valida manifests. |
-| `engine/policies.py` | Uma função por política: (existência, diferenças) → ação. |
-| `engine/dependencies.py` | Valida IDs e dependências; ordena recursos topologicamente. |
-| `engine/planner.py` | Constrói o plano sem gravar dados. |
-| `engine/executor.py` | Executa criações e atualizações do plano. |
-| `engine/report.py` | Relatório textual de um plano. |
-| `engine/__init__.py` | API pública: `plan()` e `apply()`. |
-| `commands.py` | `bench provisioning plan` e `bench provisioning apply`. |
-| `handlers/document_fields.py` | Validação, normalização e serialização compartilhadas de campos escalares. |
-| `handlers/child_tables.py` | Validação pura de identidade das linhas e reconciliação de tabelas. |
-| `handlers/` | Handlers incluídos, registrados pelo próprio hook `provisioning_handlers` da aplicação. |
+| Módulo                        | Responsabilidade                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------- |
+| `engine/resource.py`          | `Resource`, `Source`, `ProvisioningError`.                                              |
+| `engine/comparison.py`        | Compatibilidade escalar e comparação estruturada de JSON opcional.                      |
+| `engine/handler.py`           | Classe base `Handler`.                                                                  |
+| `engine/registry.py`          | Instancia handlers a partir do hook `provisioning_handlers`.                            |
+| `engine/manifest.py`          | Localiza, interpreta e valida manifests.                                                |
+| `engine/policies.py`          | Uma função por política: (existência, diferenças) → ação.                               |
+| `engine/dependencies.py`      | Valida IDs e dependências; ordena recursos topologicamente.                             |
+| `engine/planner.py`           | Constrói o plano sem gravar dados.                                                      |
+| `engine/executor.py`          | Executa criações e atualizações do plano.                                               |
+| `engine/report.py`            | Relatório textual de um plano.                                                          |
+| `engine/__init__.py`          | API pública: `plan()` e `apply()`.                                                      |
+| `commands.py`                 | `bench provisioning plan` e `bench provisioning apply`.                                 |
+| `handlers/document_fields.py` | Validação, normalização e serialização compartilhadas de campos escalares.              |
+| `handlers/child_tables.py`    | Validação pura de identidade das linhas e reconciliação de tabelas.                     |
+| `handlers/`                   | Handlers incluídos, registrados pelo próprio hook `provisioning_handlers` da aplicação. |
 
 ## API Python
 
@@ -59,21 +59,21 @@ plan = engine.apply()  # plans and applies; the caller commits
 
 Um handler herda de `frappe_provisioning.engine.handler.Handler`:
 
-| Membro | Finalidade |
-|---|---|
-| `resource_type` | Nome utilizado nos manifests. |
-| `order` | Posição do tipo de recurso na aplicação. |
-| `identity_fields` | Atributos que identificam o recurso; não são comparados nem atualizados. A validação base exige textos não vazios; handlers podem definir identidades estruturadas. |
-| `optional_identity_fields` | Atributos de identidade que podem ser omitidos. |
-| `validate(spec)` | Erros na spec. |
-| `key(spec)` | Identidade do recurso. |
-| `read(spec)` | Valores atuais dos atributos comparados ou `None` se o recurso não existir. |
-| `resolved_identity(spec, current)` | Identidade física opcional do alvo; alvos duplicados causam erro antes das escritas. |
-| `compare(spec, current)` | Diferenças no formato campo → (atual, desejado); chamado para recursos existentes no planejamento e na verificação de estabilidade. |
-| `compare_missing(spec)` | Diferenças opcionais de criação; a base retorna um objeto vazio. |
-| `create(spec)` | Cria o recurso. |
-| `update(spec, changes)` | Grava os atributos diferentes. |
-| `apply_changes(changes)` | Grava um lote contíguo do tipo. Dependências podem dividir o tipo em várias chamadas. A implementação base chama `create` e `update`. |
+| Membro                             | Finalidade                                                                                                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resource_type`                    | Nome utilizado nos manifests.                                                                                                                                       |
+| `order`                            | Posição do tipo de recurso na aplicação.                                                                                                                            |
+| `identity_fields`                  | Atributos que identificam o recurso; não são comparados nem atualizados. A validação base exige textos não vazios; handlers podem definir identidades estruturadas. |
+| `optional_identity_fields`         | Atributos de identidade que podem ser omitidos.                                                                                                                     |
+| `validate(spec)`                   | Erros na spec.                                                                                                                                                      |
+| `key(spec)`                        | Identidade do recurso.                                                                                                                                              |
+| `read(spec)`                       | Valores atuais dos atributos comparados ou `None` se o recurso não existir.                                                                                         |
+| `resolved_identity(spec, current)` | Identidade física opcional do alvo; alvos duplicados causam erro antes das escritas.                                                                                |
+| `compare(spec, current)`           | Diferenças no formato campo → (atual, desejado); chamado para recursos existentes no planejamento e na verificação de estabilidade.                                 |
+| `compare_missing(spec)`            | Diferenças opcionais de criação; a base retorna um objeto vazio.                                                                                                    |
+| `create(spec)`                     | Cria o recurso.                                                                                                                                                     |
+| `update(spec, changes)`            | Grava os atributos diferentes.                                                                                                                                      |
+| `apply_changes(changes)`           | Grava um lote contíguo do tipo. Dependências podem dividir o tipo em várias chamadas. A implementação base chama `create` e `update`.                               |
 
 Os handlers são registrados em `hooks.py`:
 

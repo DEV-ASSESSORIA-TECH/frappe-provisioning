@@ -34,25 +34,25 @@ As aplicações são lidas na ordem de instalação.
 }
 ```
 
-| Atributo | Nível | Obrigatório | Significado |
-|---|---|---|---|
-| `resources` | manifest | sim | Lista de recursos. |
-| `policy` | manifest | não | Política dos recursos que não definem uma. |
-| `type` | recurso | sim | Tipo de recurso com handler registrado. |
-| `policy` | recurso | quando o manifest não define | Política deste recurso. |
-| `spec` | recurso | sim | Atributos do recurso; seu significado é definido pelo handler. |
-| `id` | recurso | não | ID da declaração com escopo por aplicação, independente da chave do handler. |
-| `depends_on` | recurso | não | Lista de IDs de pré-requisitos; consultar [dependências](#ids-de-recursos-e-dependencias). |
+| Atributo     | Nível    | Obrigatório                  | Significado                                                                                |
+| ------------ | -------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `resources`  | manifest | sim                          | Lista de recursos.                                                                         |
+| `policy`     | manifest | não                          | Política dos recursos que não definem uma.                                                 |
+| `type`       | recurso  | sim                          | Tipo de recurso com handler registrado.                                                    |
+| `policy`     | recurso  | quando o manifest não define | Política deste recurso.                                                                    |
+| `spec`       | recurso  | sim                          | Atributos do recurso; seu significado é definido pelo handler.                             |
+| `id`         | recurso  | não                          | ID da declaração com escopo por aplicação, independente da chave do handler.               |
+| `depends_on` | recurso  | não                          | Lista de IDs de pré-requisitos; consultar [dependências](#ids-de-recursos-e-dependencias). |
 
 Atributos desconhecidos causam erro.
 
 ## Políticas
 
-| Política | Recurso ausente | Recurso diferente | Recurso correspondente |
-|---|---|---|---|
-| `default` | cria | nenhuma ação | nenhuma ação |
-| `managed` | cria | atualiza os atributos diferentes | nenhuma ação |
-| `validate` | violação | violação | nenhuma ação |
+| Política   | Recurso ausente | Recurso diferente                | Recurso correspondente |
+| ---------- | --------------- | -------------------------------- | ---------------------- |
+| `default`  | cria            | nenhuma ação                     | nenhuma ação           |
+| `managed`  | cria            | atualiza os atributos diferentes | nenhuma ação           |
+| `validate` | violação        | violação                         | nenhuma ação           |
 
 Os handlers definem as [regras de comparação](architecture.md#comparacao). Os handlers incluídos comparam atributos declarados fora da identidade como texto, com `null` equivalente a `""` e `true` equivalente a `1`.
 

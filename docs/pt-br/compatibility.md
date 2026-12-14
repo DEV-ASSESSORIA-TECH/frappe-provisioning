@@ -5,9 +5,9 @@ A aplicação utiliza uma única linha de código para Frappe 15 e 16. O Frappe 
 ## Baselines da CI
 
 | Tag do Frappe | Python | Node | MariaDB |
-|---|---|---|---|
-| `v15.130.1` | 3.11 | 22 | 10.6 |
-| `v16.65.0` | 3.14 | 24 | 11.8 |
+| ------------- | ------ | ---- | ------- |
+| `v15.130.1`   | 3.11   | 22   | 10.6    |
+| `v16.65.0`    | 3.14   | 24   | 11.8    |
 
 Esses são os patches mínimos verificados de cada major. A instalação limpa, a suíte completa de servidor e os comandos plan/apply passam nas duas baselines em ambientes descartáveis. Execução remota e publicação têm estados separados; consultar o [roadmap](roadmap.md#compatibilidade-e-infraestrutura).
 

@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      force_full:
+        description: Execute every validation without reuse
+        type: boolean
+        default: false
   schedule:
     - cron: '23 7 * * 1'
 
@@ -16,7 +21,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Validation plan
+    runs-on: ubuntu-latest
+    outputs:
+      linters: ${{ steps.plan.outputs.linters }}
+      unit: ${{ steps.plan.outputs.unit }}
+      server: ${{ steps.plan.outputs.server }}
+      package: ${{ steps.plan.outputs.package }}
+      automation: ${{ steps.plan.outputs.automation }}
+      docs: ${{ steps.plan.outputs.docs }}
+      docs_fingerprint: ${{ steps.plan.outputs.docs_fingerprint }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Classify content
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          FORCE_FULL: ${{ github.event_name == 'schedule' || inputs.force_full }}
+        run: python -m scripts.ci_plan
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ci-plan
+          path: .cache/ci-plan.json
+          retention-days: 14
   linters:
+    needs: changes
+    if: needs.changes.outputs.linters == 'true'
     name: Linters
     runs-on: ubuntu-latest
     steps:
@@ -28,6 +65,8 @@ jobs:
       - run: pre-commit run --all-files --show-diff-on-failure
 
   unit:
+    needs: changes
+    if: needs.changes.outputs.unit == 'true'
     name: Unit / Python ${{ matrix.python }}
     runs-on: ubuntu-latest
     strategy:
@@ -40,9 +79,10 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest frappe_provisioning.tests.test_engine frappe_provisioning.tests.test_dependencies frappe_provisioning.tests.test_comparison frappe_provisioning.tests.test_child_tables
-      - run: python -m unittest discover -s tests
 
   server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     name: Server / Frappe ${{ matrix.major }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -134,6 +174,8 @@ jobs:
             /home/runner/frappe-bench/sites/test_site/logs/
 
   package:
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
     name: Package
     runs-on: ubuntu-latest
     steps:
@@ -151,7 +193,21 @@ jobs:
           path: dist/
           retention-days: 7
 
+  automation:
+    name: Automation
+    needs: changes
+    if: needs.changes.outputs.automation == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s tests
+
   docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
     name: Documentation
     runs-on: ubuntu-latest
     steps:
@@ -160,6 +216,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements/docs.txt
+      - run: python -m mdformat --check docs *.md
       - name: Check manual translation coverage
         run: |
           python - <<'PY'
@@ -181,17 +238,25 @@ jobs:
   required:
     name: Required checks
     if: always()
-    needs: [linters, unit, server, package, docs]
+    needs: [changes, linters, unit, server, package, automation, docs]
     runs-on: ubuntu-latest
     env:
       RESULTS: ${{ toJSON(needs) }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ci-plan
+          path: .cache
       - name: Require every validation
         run: |
           python - <<'PY'
           import json, os
           results = json.loads(os.environ["RESULTS"])
-          failed = [name for name, job in results.items() if job["result"] != "success"]
+          from pathlib import Path
+          plan = json.loads(Path('.cache/ci-plan.json').read_text())
+          failed = [name for name, job in results.items()
+                    if name == 'changes' and job['result'] != 'success'
+                    or name != 'changes' and job['result'] != ('success' if plan['groups'][name]['run'] else 'skipped')]
           if failed:
-              raise SystemExit("Failed or skipped checks: " + ", ".join(failed))
-          PY
+              raise SystemExit("Failed validations: " + ", ".join(failed))

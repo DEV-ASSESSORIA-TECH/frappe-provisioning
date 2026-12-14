@@ -4,10 +4,10 @@ The app targets Frappe majors 15 and 16 with one code line. Frappe is installed 
 
 ## CI baselines
 
-| Frappe tag | Python | Node | MariaDB |
-|---|---|---|---|
-| `v15.130.1` | 3.11 | 22 | 10.6 |
-| `v16.65.0` | 3.14 | 24 | 11.8 |
+| Frappe tag  | Python | Node | MariaDB |
+| ----------- | ------ | ---- | ------- |
+| `v15.130.1` | 3.11   | 22   | 10.6    |
+| `v16.65.0`  | 3.14   | 24   | 11.8    |
 
 These are the minimum verified patches for each major. Clean installation, the complete server suite and the plan/apply commands pass on both baselines in disposable environments. Remote workflow execution and publication status are separate: see the [roadmap](roadmap.md#compatibility-and-infrastructure).
 

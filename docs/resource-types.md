@@ -6,11 +6,11 @@ Resource types shipped with Frappe Provisioning. Consumer apps can register more
 
 A Custom Field. The spec uses the attributes of the Custom Field DocType.
 
-| Attribute | Required | Meaning |
-|---|---|---|
-| `dt` | yes | DocType that receives the field. Identity. |
-| `fieldname` | yes | Field name, lowercase. Identity. |
-| any other Custom Field attribute | no | `label`, `fieldtype`, `options`, `insert_after`, `reqd`, `hidden`, ... |
+| Attribute                        | Required | Meaning                                                                |
+| -------------------------------- | -------- | ---------------------------------------------------------------------- |
+| `dt`                             | yes      | DocType that receives the field. Identity.                             |
+| `fieldname`                      | yes      | Field name, lowercase. Identity.                                       |
+| any other Custom Field attribute | no       | `label`, `fieldtype`, `options`, `insert_after`, `reqd`, `hidden`, ... |
 
 - Key: `<dt>-<fieldname>`, the name of the Custom Field document.
 - Default handler order: 10. Explicit dependencies take precedence.
@@ -38,13 +38,13 @@ A Custom Field. The spec uses the attributes of the Custom Field DocType.
 
 A Property Setter: overrides one property of a DocType, or of one of its fields.
 
-| Attribute | Required | Meaning |
-|---|---|---|
-| `doc_type` | yes | DocType. Identity. |
-| `field_name` | no | Field. Identity. Without it, the property belongs to the DocType. |
-| `property` | yes | Property name, as in the DocField or DocType definition. Identity. |
-| `value` | yes | Value. Compared as text. |
-| `property_type` | no | Field type of the property. Defaults to the type in the DocField or DocType definition. Null and empty mean unspecified and do not clear an existing type. |
+| Attribute       | Required | Meaning                                                                                                                                                    |
+| --------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doc_type`      | yes      | DocType. Identity.                                                                                                                                         |
+| `field_name`    | no       | Field. Identity. Without it, the property belongs to the DocType.                                                                                          |
+| `property`      | yes      | Property name, as in the DocField or DocType definition. Identity.                                                                                         |
+| `value`         | yes      | Value. Compared as text.                                                                                                                                   |
+| `property_type` | no       | Field type of the property. Defaults to the type in the DocField or DocType definition. Null and empty mean unspecified and do not clear an existing type. |
 
 - Key: `<doc_type>-<field_name or "main">-<property>`, the name of the Property Setter document.
 - Default handler order: 20, after custom fields unless dependencies override it, so a manifest can set properties of the custom fields it declares.
@@ -84,12 +84,12 @@ provisioning_document_doctypes = ["Role"]
 }
 ```
 
-| Attribute | Required | Meaning |
-|---|---|---|
-| `doctype` | yes | An admitted, stored parent DocType. Singles, child DocTypes and virtual DocTypes are rejected. |
-| `identity` | yes | Exactly one of `{"name": "..."}` or a nonempty `{"fields": {...}}`. |
-| `fields` | yes | Object of ordinary fields to manage; an empty object is allowed. |
-| `tables` | no | Explicit child-table strategies; see [child tables](#child-tables). |
+| Attribute  | Required | Meaning                                                                                        |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `doctype`  | yes      | An admitted, stored parent DocType. Singles, child DocTypes and virtual DocTypes are rejected. |
+| `identity` | yes      | Exactly one of `{"name": "..."}` or a nonempty `{"fields": {...}}`.                            |
+| `fields`   | yes      | Object of ordinary fields to manage; an empty object is allowed.                               |
+| `tables`   | no       | Explicit child-table strategies; see [child tables](#child-tables).                            |
 
 ### Identity and execution
 
@@ -107,16 +107,16 @@ provisioning_document_doctypes = ["Role"]
 
 Only existing, writable, nonvirtual data fields are accepted. Unknown fields, control metadata (`name`, `docstatus`, `owner`, timestamps, parent pointers and private attributes), read-only fields, Password fields and layout fields are rejected. Tables use the separate `tables` attribute.
 
-| Field types | Declared values and comparison |
-|---|---|
-| Data, Small Text, Text, Long Text, Text Editor, Markdown Editor, HTML Editor, Code, Select, Link, Dynamic Link, Attach, Attach Image, Signature, Color, Barcode, Autocomplete, Phone, Icon | Strings or null; no scalar stringification. |
-| Int (including native bigint length) | Integral JSON numbers or null; numeric storage is normalized. |
-| Float, Currency, Percent, Duration, Rating | Finite JSON numbers or null; native decimal storage is compared with Decimal precision. |
-| Check | Boolean, 0, 1 or null; null normalizes to 0. |
-| Date | ISO date string or null. |
-| Datetime | Timezone-free ISO datetime string or null; `T` and space separators compare equally. |
-| Time | Timezone-free ISO time string within one day, or null. |
-| JSON | Any finite, typed JSON value; stored JSON text is decoded. Object key order is irrelevant, list order matters, and a declared value replaces the complete field. |
+| Field types                                                                                                                                                                                | Declared values and comparison                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data, Small Text, Text, Long Text, Text Editor, Markdown Editor, HTML Editor, Code, Select, Link, Dynamic Link, Attach, Attach Image, Signature, Color, Barcode, Autocomplete, Phone, Icon | Strings or null; no scalar stringification.                                                                                                                      |
+| Int (including native bigint length)                                                                                                                                                       | Integral JSON numbers or null; numeric storage is normalized.                                                                                                    |
+| Float, Currency, Percent, Duration, Rating                                                                                                                                                 | Finite JSON numbers or null; native decimal storage is compared with Decimal precision.                                                                          |
+| Check                                                                                                                                                                                      | Boolean, 0, 1 or null; null normalizes to 0.                                                                                                                     |
+| Date                                                                                                                                                                                       | ISO date string or null.                                                                                                                                         |
+| Datetime                                                                                                                                                                                   | Timezone-free ISO datetime string or null; `T` and space separators compare equally.                                                                             |
+| Time                                                                                                                                                                                       | Timezone-free ISO time string within one day, or null.                                                                                                           |
+| JSON                                                                                                                                                                                       | Any finite, typed JSON value; stored JSON text is decoded. Object key order is irrelevant, list order matters, and a declared value replaces the complete field. |
 
 Numeric storage reads use authorized, scoped text projections to avoid driver float conversion before Decimal comparison. Writes still use ORM insert/save; native rounding is reported as instability.
 
@@ -144,11 +144,11 @@ Declare tables in optional `spec.tables`, separately from `fields`. This fragmen
 
 Each table requires `strategy`, a nonempty `key` list and a `rows` list. Keys identify rows within that table and parent; several key fields form a composite identity. Every declared and existing row must have non-null, nonempty scalar key values. Duplicate normalized keys on either side are errors before writes.
 
-| Strategy | Existing rows | Missing rows | Order |
-|---|---|---|---|
-| `replace` | Removes rows absent from the manifest; updates declared fields of matched rows | Adds | Manifest order |
-| `merge` | Updates declared fields of matched rows; preserves undeclared rows | Adds | Existing order; new rows appended in manifest order |
-| `append` | Preserves matched rows, including differing declared values | Adds | Existing order; new rows appended in manifest order |
+| Strategy  | Existing rows                                                                  | Missing rows | Order                                               |
+| --------- | ------------------------------------------------------------------------------ | ------------ | --------------------------------------------------- |
+| `replace` | Removes rows absent from the manifest; updates declared fields of matched rows | Adds         | Manifest order                                      |
+| `merge`   | Updates declared fields of matched rows; preserves undeclared rows             | Adds         | Existing order; new rows appended in manifest order |
+| `append`  | Preserves matched rows, including differing declared values                    | Adds         | Existing order; new rows appended in manifest order |
 
 - No strategy is inferred. An omitted table is untouched. Empty `rows` clears only with explicit `replace`; it does nothing with `merge` or `append`.
 - Matched rows retain their native names and undeclared attributes, including under `replace`. Keys are not updated; a changed key denotes another row.

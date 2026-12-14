@@ -51,11 +51,13 @@ Utilizar o parâmetro manual `tag` do workflow Release para reconstruir assets d
 A ativação exige:
 
 1. Fonte do Pages: **GitHub Actions**.
-2. GitHub App restrito a este repositório, com **Contents: read/write** e **Pull requests: read/write**. Não exige escrita em Actions.
-3. Variável `RELEASE_APP_ID` e secret `RELEASE_APP_PRIVATE_KEY`.
-4. Regra em `main` exigindo **Required checks** e validação atualizada. Administradores mantêm bypass para o fluxo de commits diretos do mantenedor; PRs de release têm merge manual.
-5. Actions habilitadas, incluindo as referenciadas pelos workflows.
+1. GitHub App restrito a este repositório, com **Contents: read/write** e **Pull requests: read/write**. Não exige escrita em Actions.
+1. Variável `RELEASE_APP_ID` e secret `RELEASE_APP_PRIVATE_KEY`.
+1. Regra em `main` exigindo **Required checks** e validação atualizada. Administradores mantêm bypass para o fluxo de commits diretos do mantenedor; PRs de release têm merge manual.
+1. Actions habilitadas, incluindo as referenciadas pelos workflows.
 
 O App permite que eventos de seus PRs e releases acionem workflows. Configuração ausente causa uma falha explícita. A CI não recebe as credenciais do App.
 
 Os estados de publicação e ativação ficam no [roadmap](roadmap.md#compatibilidade-e-infraestrutura). Segredos não pertencem a manifests, logs ou ao controle de versão.
+
+A classificação de conteúdo seleciona jobs de código e documentação separadamente. O check obrigatório verifica todos os jobs selecionados. Execuções agendadas e `force_full` manual executam todos os grupos. Formatação Markdown, cobertura de traduções e builds estritos validam a documentação.

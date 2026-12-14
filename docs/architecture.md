@@ -19,23 +19,23 @@ flowchart TD
 
 ## Modules
 
-| Module | Responsibility |
-|---|---|
-| `engine/resource.py` | `Resource`, `Source`, `ProvisioningError`. |
-| `engine/comparison.py` | Scalar compatibility and opt-in structured JSON comparison. |
-| `engine/handler.py` | `Handler` base class. |
-| `engine/registry.py` | Builds the handlers from the `provisioning_handlers` hook. |
-| `engine/manifest.py` | Finds, parses and validates manifests. |
-| `engine/policies.py` | One function per policy: (exists, differences) → action. |
-| `engine/dependencies.py` | Validates declaration IDs and dependencies; topologically orders resources. |
-| `engine/planner.py` | Builds the plan. Writes nothing. |
-| `engine/executor.py` | Applies the plan's creates and updates. |
-| `engine/report.py` | Text report of a plan. |
-| `engine/__init__.py` | Public API: `plan()` and `apply()`. |
-| `commands.py` | `bench provisioning plan` and `bench provisioning apply`. |
-| `handlers/document_fields.py` | Shared scalar field validation, normalization and serialization. |
-| `handlers/child_tables.py` | Pure row identity validation and table reconciliation. |
-| `handlers/` | Shipped handlers, registered through this app's own `provisioning_handlers` hook. |
+| Module                        | Responsibility                                                                    |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| `engine/resource.py`          | `Resource`, `Source`, `ProvisioningError`.                                        |
+| `engine/comparison.py`        | Scalar compatibility and opt-in structured JSON comparison.                       |
+| `engine/handler.py`           | `Handler` base class.                                                             |
+| `engine/registry.py`          | Builds the handlers from the `provisioning_handlers` hook.                        |
+| `engine/manifest.py`          | Finds, parses and validates manifests.                                            |
+| `engine/policies.py`          | One function per policy: (exists, differences) → action.                          |
+| `engine/dependencies.py`      | Validates declaration IDs and dependencies; topologically orders resources.       |
+| `engine/planner.py`           | Builds the plan. Writes nothing.                                                  |
+| `engine/executor.py`          | Applies the plan's creates and updates.                                           |
+| `engine/report.py`            | Text report of a plan.                                                            |
+| `engine/__init__.py`          | Public API: `plan()` and `apply()`.                                               |
+| `commands.py`                 | `bench provisioning plan` and `bench provisioning apply`.                         |
+| `handlers/document_fields.py` | Shared scalar field validation, normalization and serialization.                  |
+| `handlers/child_tables.py`    | Pure row identity validation and table reconciliation.                            |
+| `handlers/`                   | Shipped handlers, registered through this app's own `provisioning_handlers` hook. |
 
 ## Python API
 
@@ -59,21 +59,21 @@ plan = engine.apply()  # plans and applies; the caller commits
 
 A handler subclasses `frappe_provisioning.engine.handler.Handler`:
 
-| Member | Purpose |
-|---|---|
-| `resource_type` | Name used in manifests. |
-| `order` | Position of this resource type when applying. |
-| `identity_fields` | Spec attributes that identify the resource; never compared or updated. The base validation requires non-empty strings; handlers can define structured identities. |
-| `optional_identity_fields` | Identity fields a spec may leave out. |
-| `validate(spec)` | Errors in the spec. |
-| `key(spec)` | Identity of the resource. |
-| `read(spec)` | Current values of the compared attributes, or `None` if missing. |
-| `resolved_identity(spec, current)` | Optional physical target identity; duplicate targets fail before writes. |
-| `compare(spec, current)` | Field → (current, desired) differences; called for existing resources during planning and stability checks. |
-| `compare_missing(spec)` | Optional creation differences; the base returns an empty mapping. |
-| `create(spec)` | Create the resource. |
-| `update(spec, changes)` | Write the differing attributes. |
-| `apply_changes(changes)` | Write a contiguous batch of this type. Dependencies can split a type into multiple calls. The base calls `create` and `update`. |
+| Member                             | Purpose                                                                                                                                                           |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resource_type`                    | Name used in manifests.                                                                                                                                           |
+| `order`                            | Position of this resource type when applying.                                                                                                                     |
+| `identity_fields`                  | Spec attributes that identify the resource; never compared or updated. The base validation requires non-empty strings; handlers can define structured identities. |
+| `optional_identity_fields`         | Identity fields a spec may leave out.                                                                                                                             |
+| `validate(spec)`                   | Errors in the spec.                                                                                                                                               |
+| `key(spec)`                        | Identity of the resource.                                                                                                                                         |
+| `read(spec)`                       | Current values of the compared attributes, or `None` if missing.                                                                                                  |
+| `resolved_identity(spec, current)` | Optional physical target identity; duplicate targets fail before writes.                                                                                          |
+| `compare(spec, current)`           | Field → (current, desired) differences; called for existing resources during planning and stability checks.                                                       |
+| `compare_missing(spec)`            | Optional creation differences; the base returns an empty mapping.                                                                                                 |
+| `create(spec)`                     | Create the resource.                                                                                                                                              |
+| `update(spec, changes)`            | Write the differing attributes.                                                                                                                                   |
+| `apply_changes(changes)`           | Write a contiguous batch of this type. Dependencies can split a type into multiple calls. The base calls `create` and `update`.                                   |
 
 Handlers are registered in `hooks.py`:
 

@@ -1,0 +1,73 @@
+import os
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
+from scripts.ci_plan import GROUPS, changes, domains, identity, make_plan
+
+
+class TestContentPlan(TestCase):
+	def setUp(self):
+		self.temp = self.enterContext(TemporaryDirectory())
+		previous = os.getcwd()
+		self.addCleanup(os.chdir, previous)
+		os.chdir(self.temp)
+		self.run_git("init", "-q")
+		self.run_git("config", "user.name", "Test")
+		self.run_git("config", "user.email", "test@example.invalid")
+		self.write("docs/index.md", "first")
+		self.write("frappe_provisioning/__init__.py", "first")
+		self.commit()
+
+	def run_git(self, *args):
+		return subprocess.check_output(["git", *args], stderr=subprocess.STDOUT).decode().strip()
+
+	def write(self, name, content):
+		path = Path(name)
+		path.parent.mkdir(parents=True, exist_ok=True)
+		path.write_text(content)
+
+	def commit(self):
+		self.run_git("add", ".")
+		self.run_git("commit", "-qm", "test")
+		return self.run_git("rev-parse", "HEAD")
+
+	def test_docs_do_not_change_code_fingerprints(self):
+		before = identity()
+		self.write("docs/index.md", "second")
+		self.commit()
+		after = identity()
+		self.assertNotEqual(before["tree"], after["tree"])
+		for group in GROUPS:
+			self.assertEqual(before["fingerprints"][group] == after["fingerprints"][group], group != "docs")
+		plan = make_plan(before["sha"])
+		self.assertEqual([g for g, d in plan["groups"].items() if d["run"]], ["docs"])
+
+	def test_empty_commit_keeps_identity_and_forced_plan_runs_all(self):
+		before = identity()
+		self.run_git("commit", "--allow-empty", "-qm", "empty")
+		after = identity()
+		self.assertNotEqual(before["sha"], after["sha"])
+		self.assertEqual(before["tree"], after["tree"])
+		self.assertEqual(before["fingerprints"], after["fingerprints"])
+		self.assertTrue(all(d["run"] for d in make_plan(before["sha"], force=True)["groups"].values()))
+
+	def test_unknown_workflow_and_policy_changes_affect_all(self):
+		for path in ("unknown", ".github/workflows/ci.yml", "scripts/ci_plan.py", "pyproject.toml"):
+			self.assertEqual(domains(path), set(GROUPS))
+
+	def test_rename_and_deletion_include_old_paths(self):
+		before = identity()["sha"]
+		self.run_git("mv", "docs/index.md", "docs/moved.md")
+		self.run_git("rm", "frappe_provisioning/__init__.py")
+		self.commit()
+		self.assertEqual(
+			set(changes(before)), {"docs/index.md", "docs/moved.md", "frappe_provisioning/__init__.py"}
+		)
+
+	def test_python_change_does_not_require_docs(self):
+		before = identity()["sha"]
+		self.write("frappe_provisioning/__init__.py", "second")
+		self.commit()
+		self.assertFalse(make_plan(before)["groups"]["docs"]["run"])

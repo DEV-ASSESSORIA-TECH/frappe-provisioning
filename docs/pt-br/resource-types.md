@@ -6,11 +6,11 @@ Tipos incluídos no Frappe Provisioning. Aplicações consumidoras podem registr
 
 Um Custom Field. A spec utiliza os atributos do DocType Custom Field.
 
-| Atributo | Obrigatório | Significado |
-|---|---|---|
-| `dt` | sim | DocType que recebe o campo. Identidade. |
-| `fieldname` | sim | Nome do campo em minúsculas. Identidade. |
-| qualquer outro atributo de Custom Field | não | `label`, `fieldtype`, `options`, `insert_after`, `reqd`, `hidden`, ... |
+| Atributo                                | Obrigatório | Significado                                                            |
+| --------------------------------------- | ----------- | ---------------------------------------------------------------------- |
+| `dt`                                    | sim         | DocType que recebe o campo. Identidade.                                |
+| `fieldname`                             | sim         | Nome do campo em minúsculas. Identidade.                               |
+| qualquer outro atributo de Custom Field | não         | `label`, `fieldtype`, `options`, `insert_after`, `reqd`, `hidden`, ... |
 
 - Chave: `<dt>-<fieldname>`, o nome do documento Custom Field.
 - Aplicado antes dos demais tipos pela ordem padrão (`order` 10).
@@ -38,13 +38,13 @@ Um Custom Field. A spec utiliza os atributos do DocType Custom Field.
 
 Um Property Setter: substitui uma propriedade de um DocType ou de um de seus campos.
 
-| Atributo | Obrigatório | Significado |
-|---|---|---|
-| `doc_type` | sim | DocType. Identidade. |
-| `field_name` | não | Campo. Identidade. Sem ele, a propriedade pertence ao DocType. |
-| `property` | sim | Nome da propriedade na definição de DocField ou DocType. Identidade. |
-| `value` | sim | Valor comparado como texto. |
-| `property_type` | não | Tipo do campo da propriedade. Por padrão, utiliza o tipo presente na definição de DocField ou DocType.  Null e vazio significam não especificado e não limpam o tipo existente. |
+| Atributo        | Obrigatório | Significado                                                                                                                                                                    |
+| --------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `doc_type`      | sim         | DocType. Identidade.                                                                                                                                                           |
+| `field_name`    | não         | Campo. Identidade. Sem ele, a propriedade pertence ao DocType.                                                                                                                 |
+| `property`      | sim         | Nome da propriedade na definição de DocField ou DocType. Identidade.                                                                                                           |
+| `value`         | sim         | Valor comparado como texto.                                                                                                                                                    |
+| `property_type` | não         | Tipo do campo da propriedade. Por padrão, utiliza o tipo presente na definição de DocField ou DocType. Null e vazio significam não especificado e não limpam o tipo existente. |
 
 - Chave: `<doc_type>-<field_name or "main">-<property>`, o nome do documento Property Setter.
 - Aplicado depois dos campos personalizados pela ordem padrão (`order` 20), permitindo configurar propriedades dos campos declarados pelo manifest.
@@ -84,12 +84,12 @@ provisioning_document_doctypes = ["Role"]
 }
 ```
 
-| Atributo | Obrigatório | Significado |
-|---|---|---|
-| `doctype` | sim | DocType pai admitido e persistido. Singles, DocTypes filhos e virtuais são rejeitados. |
-| `identity` | sim | Exatamente uma das opções `{"name": "..."}` ou `{"fields": {...}}` não vazia. |
-| `fields` | sim | Objeto com campos comuns a gerenciar; um objeto vazio é permitido. |
-| `tables` | não | Estratégias explícitas de tabelas filhas; consultar [tabelas filhas](#tabelas-filhas). |
+| Atributo   | Obrigatório | Significado                                                                            |
+| ---------- | ----------- | -------------------------------------------------------------------------------------- |
+| `doctype`  | sim         | DocType pai admitido e persistido. Singles, DocTypes filhos e virtuais são rejeitados. |
+| `identity` | sim         | Exatamente uma das opções `{"name": "..."}` ou `{"fields": {...}}` não vazia.          |
+| `fields`   | sim         | Objeto com campos comuns a gerenciar; um objeto vazio é permitido.                     |
+| `tables`   | não         | Estratégias explícitas de tabelas filhas; consultar [tabelas filhas](#tabelas-filhas). |
 
 ### Identidade e execução
 
@@ -107,16 +107,16 @@ provisioning_document_doctypes = ["Role"]
 
 Somente campos de dados existentes, editáveis e não virtuais são aceitos. Campos desconhecidos, metadados de controle (`name`, `docstatus`, `owner`, timestamps, vínculos de parentesco e atributos privados), campos somente leitura, Password e elementos de layout são rejeitados. Tabelas utilizam o atributo separado `tables`.
 
-| Tipos de campo | Valores declarados e comparação |
-|---|---|
-| Data, Small Text, Text, Long Text, Text Editor, Markdown Editor, HTML Editor, Code, Select, Link, Dynamic Link, Attach, Attach Image, Signature, Color, Barcode, Autocomplete, Phone, Icon | Textos ou null; sem conversão escalar para texto. |
-| Int (incluindo tamanho bigint nativo) | Números JSON integrais ou null; armazenamento numérico normalizado. |
-| Float, Currency, Percent, Duration, Rating | Números JSON finitos ou null; armazenamento decimal nativo comparado com precisão Decimal. |
-| Check | Booleano, 0, 1 ou null; null é normalizado para 0. |
-| Date | Data ISO textual ou null. |
-| Datetime | Data e hora ISO textual sem fuso, ou null; separadores `T` e espaço são equivalentes. |
-| Time | Hora ISO textual sem fuso, dentro de um dia, ou null. |
-| JSON | Qualquer valor JSON finito com tipos preservados; texto JSON armazenado é decodificado. A ordem das chaves é irrelevante, a ordem das listas importa e um valor declarado substitui o campo completo. |
+| Tipos de campo                                                                                                                                                                             | Valores declarados e comparação                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data, Small Text, Text, Long Text, Text Editor, Markdown Editor, HTML Editor, Code, Select, Link, Dynamic Link, Attach, Attach Image, Signature, Color, Barcode, Autocomplete, Phone, Icon | Textos ou null; sem conversão escalar para texto.                                                                                                                                                     |
+| Int (incluindo tamanho bigint nativo)                                                                                                                                                      | Números JSON integrais ou null; armazenamento numérico normalizado.                                                                                                                                   |
+| Float, Currency, Percent, Duration, Rating                                                                                                                                                 | Números JSON finitos ou null; armazenamento decimal nativo comparado com precisão Decimal.                                                                                                            |
+| Check                                                                                                                                                                                      | Booleano, 0, 1 ou null; null é normalizado para 0.                                                                                                                                                    |
+| Date                                                                                                                                                                                       | Data ISO textual ou null.                                                                                                                                                                             |
+| Datetime                                                                                                                                                                                   | Data e hora ISO textual sem fuso, ou null; separadores `T` e espaço são equivalentes.                                                                                                                 |
+| Time                                                                                                                                                                                       | Hora ISO textual sem fuso, dentro de um dia, ou null.                                                                                                                                                 |
+| JSON                                                                                                                                                                                       | Qualquer valor JSON finito com tipos preservados; texto JSON armazenado é decodificado. A ordem das chaves é irrelevante, a ordem das listas importa e um valor declarado substitui o campo completo. |
 
 A leitura numérica utiliza projeções textuais autorizadas e restritas ao documento para evitar conversão do driver para float antes da comparação Decimal. A gravação continua em insert/save pelo ORM; arredondamentos nativos são reportados como instabilidade.
 
@@ -144,11 +144,11 @@ Declarar tabelas em `spec.tables` opcional, separado de `fields`. Este fragmento
 
 Cada tabela exige `strategy`, uma lista `key` não vazia e uma lista `rows`. Chaves identificam linhas dentro da tabela e do pai; vários campos formam uma identidade composta. Toda linha declarada ou existente precisa de chaves escalares não vazias e não null. Chaves normalizadas duplicadas em qualquer lado causam erro antes das escritas.
 
-| Estratégia | Linhas existentes | Linhas ausentes | Ordem |
-|---|---|---|---|
-| `replace` | Remove linhas ausentes do manifest; atualiza campos declarados das linhas reconhecidas | Adiciona | Ordem do manifest |
-| `merge` | Atualiza campos declarados das linhas reconhecidas; preserva linhas não declaradas | Adiciona | Ordem existente; novas ao final na ordem do manifest |
-| `append` | Preserva linhas reconhecidas, inclusive valores declarados diferentes | Adiciona | Ordem existente; novas ao final na ordem do manifest |
+| Estratégia | Linhas existentes                                                                      | Linhas ausentes | Ordem                                                |
+| ---------- | -------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------- |
+| `replace`  | Remove linhas ausentes do manifest; atualiza campos declarados das linhas reconhecidas | Adiciona        | Ordem do manifest                                    |
+| `merge`    | Atualiza campos declarados das linhas reconhecidas; preserva linhas não declaradas     | Adiciona        | Ordem existente; novas ao final na ordem do manifest |
+| `append`   | Preserva linhas reconhecidas, inclusive valores declarados diferentes                  | Adiciona        | Ordem existente; novas ao final na ordem do manifest |
 
 - Nenhuma estratégia é inferida. Tabela omitida permanece intacta. `rows` vazio limpa somente com `replace` explícito; não altera linhas em `merge` ou `append`.
 - Linhas reconhecidas preservam nomes nativos e atributos não declarados, inclusive em `replace`. Chaves não são atualizadas; uma chave diferente representa outra linha.
