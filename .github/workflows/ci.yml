@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -43,6 +44,7 @@ jobs:
       - name: Classify content
         id: plan
         env:
+          GH_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           FORCE_FULL: ${{ github.event_name == 'schedule' || inputs.force_full }}
         run: python -m scripts.ci_plan
@@ -248,15 +250,14 @@ jobs:
         with:
           name: ci-plan
           path: .cache
-      - name: Require every validation
-        run: |
-          python - <<'PY'
-          import json, os
-          results = json.loads(os.environ["RESULTS"])
-          from pathlib import Path
-          plan = json.loads(Path('.cache/ci-plan.json').read_text())
-          failed = [name for name, job in results.items()
-                    if name == 'changes' and job['result'] != 'success'
-                    or name != 'changes' and job['result'] != ('success' if plan['groups'][name]['run'] else 'skipped')]
-          if failed:
-              raise SystemExit("Failed validations: " + ", ".join(failed))
+      - name: Verify validation origins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.ci_evidence
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ci-evidence
+          path: .cache/validation.json
+          if-no-files-found: error
+          retention-days: 14

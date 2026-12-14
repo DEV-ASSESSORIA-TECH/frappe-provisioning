@@ -61,3 +61,5 @@ O App permite que eventos de seus PRs e releases acionem workflows. Configuraç�
 Os estados de publicação e ativação ficam no [roadmap](roadmap.md#compatibilidade-e-infraestrutura). Segredos não pertencem a manifests, logs ou ao controle de versão.
 
 A classificação de conteúdo seleciona jobs de código e documentação separadamente. O check obrigatório verifica todos os jobs selecionados. Execuções agendadas e `force_full` manual executam todos os grupos. Formatação Markdown, cobertura de traduções e builds estritos validam a documentação.
+
+Evidências ficam em artefatos do Actions. A reutilização verifica conteúdo Git imutável, workflow, tentativa original e jobs aprovados pela API do GitHub. Resultados expiram sete dias após o job original; reutilização não renova o prazo. Evidência ausente ou não verificável exige novas verificações. Execuções agendadas ignoram a reutilização e não comprovam as versões fixadas.

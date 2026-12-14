@@ -1,0 +1,212 @@
+"""Verify original Actions jobs and Git objects before reusing validation."""
+
+import argparse
+import io
+import json
+import os
+import urllib.error
+import urllib.request
+import zipfile
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from scripts.ci_plan import GROUPS, JOBS, VERSION, fingerprints, identity
+
+MAX_AGE = timedelta(days=7)
+MAX_BYTES = 2_000_000
+
+
+class GitHub:
+	def __init__(self, repository, token):
+		self.repository = repository
+		self.token = token
+		self.cache = {}
+
+	def get(self, path, *, raw=False):
+		key = (path, raw)
+		if key in self.cache:
+			return self.cache[key]
+		url = f"https://api.github.com/repos/{self.repository}{path}"
+		request = urllib.request.Request(
+			url,
+			headers={
+				"Authorization": f"Bearer {self.token}",
+				"Accept": "application/vnd.github+json",
+				"X-GitHub-Api-Version": "2022-11-28",
+			},
+		)
+		with urllib.request.urlopen(request, timeout=30) as response:
+			body = response.read(MAX_BYTES + 1)
+		if len(body) > MAX_BYTES:
+			raise ValueError("GitHub response exceeds evidence limit")
+		value = body if raw else json.loads(body)
+		self.cache[key] = value
+		return value
+
+	def pages(self, path, key):
+		separator = "&" if "?" in path else "?"
+		for page in range(1, 11):
+			items = self.get(f"{path}{separator}per_page=100&page={page}")[key]
+			yield from items
+			if len(items) < 100:
+				return
+		raise ValueError("GitHub pagination exceeds evidence limit")
+
+	def content(self, sha):
+		commit = self.get(f"/git/commits/{sha}")
+		tree = self.get(f"/git/trees/{commit['tree']['sha']}?recursive=1")
+		if tree.get("truncated"):
+			raise ValueError("truncated Git tree")
+		records = sorted(
+			(item["path"], item["mode"], item["type"], item["sha"])
+			for item in tree["tree"]
+			if item["type"] != "tree"
+		)
+		return commit, fingerprints(records)
+
+	def evidence(self, run):
+		artifacts = self.pages(f"/actions/runs/{run['id']}/artifacts", "artifacts")
+		artifact = next((a for a in artifacts if a["name"] == "ci-evidence" and not a["expired"]), None)
+		if not artifact:
+			raise ValueError("missing evidence artifact")
+		if artifact["size_in_bytes"] > MAX_BYTES:
+			raise ValueError("oversized evidence artifact")
+		data = self.get(f"/actions/artifacts/{artifact['id']}/zip", raw=True)
+		with zipfile.ZipFile(io.BytesIO(data)) as archive:
+			member = archive.getinfo("validation.json")
+			if member.file_size > MAX_BYTES:
+				raise ValueError("oversized evidence record")
+			record = json.loads(archive.read(member))
+		if record["repository"] != self.repository or record["version"] != VERSION:
+			raise ValueError("foreign evidence or unsupported format")
+		if record["run_id"] != run["id"] or record["attempt"] != run["run_attempt"]:
+			raise ValueError("evidence belongs to another run attempt")
+		return record
+
+
+def verify_origin(api, origin, group, expected, *, now=None):
+	now = now or datetime.now(UTC)
+	run_id, attempt, sha = origin["run_id"], origin["attempt"], origin["sha"]
+	if not isinstance(run_id, int) or not isinstance(attempt, int):
+		raise ValueError("invalid run identity")
+	run = api.get(f"/actions/runs/{run_id}")
+	if (
+		run["status"] != "completed"
+		or run["conclusion"] not in {"success", "failure"}
+		or run["run_attempt"] != attempt
+		or run["path"] != ".github/workflows/ci.yml"
+		or run["repository"]["full_name"] != api.repository
+		or run["event"] not in {"push", "pull_request", "workflow_dispatch"}
+	):
+		raise ValueError("untrusted or incomplete validation run")
+	commit, actual = api.content(sha)
+	if run["event"] == "pull_request":
+		parents = [parent["sha"] for parent in commit["parents"]]
+		if len(parents) != 2 or run["head_sha"] not in {sha, parents[1]}:
+			raise ValueError("validation is not the tested PR merge")
+	elif run["head_sha"] != sha:
+		raise ValueError("validation commit differs from workflow commit")
+	if actual[group] != expected:
+		raise ValueError("validation inputs differ")
+	jobs = list(api.pages(f"/actions/runs/{run_id}/attempts/{attempt}/jobs", "jobs"))
+	completed = []
+	for name in JOBS[group]:
+		matches = [job for job in jobs if job["name"] == name]
+		if len(matches) != 1 or matches[0]["status"] != "completed" or matches[0]["conclusion"] != "success":
+			raise ValueError(f"required original job did not pass: {name}")
+		stamp = datetime.fromisoformat(matches[0]["completed_at"].replace("Z", "+00:00"))
+		if not timedelta(0) <= now - stamp <= MAX_AGE:
+			raise ValueError("expired or future validation")
+		completed.append(stamp)
+	return {"run_id": run_id, "attempt": attempt, "sha": sha, "completed_at": max(completed).isoformat()}
+
+
+def reuse(plan, api, *, force=False):
+	for decision in plan["groups"].values():
+		decision.update(run=True, reason="forced" if force else "no verified equivalent validation")
+	if force:
+		return
+	try:
+		since = (datetime.now(UTC) - MAX_AGE).strftime("%Y-%m-%dT%H:%M:%SZ")
+		for run in api.pages(
+			f"/actions/workflows/ci.yml/runs?status=completed&created=%3E%3D{since}", "workflow_runs"
+		):
+			if run["id"] == int(os.environ.get("GITHUB_RUN_ID", "0")):
+				continue
+			try:
+				record = api.evidence(run)
+				for group in GROUPS:
+					if not plan["groups"][group]["run"] or group not in record.get("origins", {}):
+						continue
+					origin = verify_origin(api, record["origins"][group], group, plan["fingerprints"][group])
+					plan["groups"][group].update(
+						run=False, reason="verified equivalent validation", origin=origin
+					)
+			except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile):
+				continue
+			if all(not d["run"] for d in plan["groups"].values()):
+				break
+	except (ValueError, KeyError, TypeError, OSError):
+		# Lookup failure means fresh validation; already verified origins remain valid.
+		pass
+
+
+def collect(plan, results, api, run_id, attempt):
+	current = identity()
+	if any(plan[key] != current[key] for key in ("sha", "tree", "fingerprints")):
+		raise ValueError("plan does not describe checked-out content")
+	jobs = list(api.pages(f"/actions/runs/{run_id}/attempts/{attempt}/jobs", "jobs"))
+	origins, failed = {}, []
+	for group, decision in plan["groups"].items():
+		if decision["run"]:
+			matches = [job for job in jobs if job["name"] in JOBS[group]]
+			if (
+				results[group]["result"] == "success"
+				and len(matches) == len(JOBS[group])
+				and {job["name"] for job in matches} == set(JOBS[group])
+				and all(job["conclusion"] == "success" and job["status"] == "completed" for job in matches)
+			):
+				origins[group] = {
+					"run_id": run_id,
+					"attempt": attempt,
+					"sha": current["sha"],
+					"completed_at": max(job["completed_at"] for job in matches),
+				}
+			else:
+				failed.append(group)
+		elif results[group]["result"] == "skipped" and decision.get("origin"):
+			try:
+				origins[group] = verify_origin(api, decision["origin"], group, current["fingerprints"][group])
+			except (ValueError, KeyError, TypeError, OSError):
+				failed.append(group)
+		else:
+			failed.append(group)
+	if results["changes"]["result"] != "success":
+		failed.append("changes")
+	record = {
+		"version": VERSION,
+		"repository": api.repository,
+		**current,
+		"run_id": run_id,
+		"attempt": attempt,
+		"event": plan["event"],
+		"origins": origins,
+	}
+	return record, failed
+
+
+if __name__ == "__main__":
+	parser = argparse.ArgumentParser(description=__doc__)
+	parser.parse_args()
+	api = GitHub(os.environ["GITHUB_REPOSITORY"], os.environ["GH_TOKEN"])
+	plan = json.loads(Path(".cache/ci-plan.json").read_text())
+	record, failed = collect(
+		plan,
+		json.loads(os.environ["RESULTS"]),
+		api,
+		int(os.environ["GITHUB_RUN_ID"]),
+		int(os.environ["GITHUB_RUN_ATTEMPT"]),
+	)
+	Path(".cache/validation.json").write_text(json.dumps(record, indent=2) + "\n")
+	if failed:
+		raise SystemExit("Failed validations: " + ", ".join(failed))

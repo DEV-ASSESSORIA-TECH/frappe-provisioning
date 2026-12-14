@@ -55,17 +55,20 @@ def inventory(ref="HEAD"):
 	return sorted(records)
 
 
-def identity(ref="HEAD"):
-	records = inventory(ref)
+def fingerprints(records):
 	fingerprints = {}
 	for group in GROUPS:
 		inputs = [row for row in records if group in domains(row[0])]
 		payload = json.dumps([VERSION, group, JOBS[group], inputs], ensure_ascii=True, separators=(",", ":"))
 		fingerprints[group] = hashlib.sha256(payload.encode()).hexdigest()
+	return fingerprints
+
+
+def identity(ref="HEAD"):
 	return {
 		"sha": git("rev-parse", ref).decode().strip(),
 		"tree": git("rev-parse", f"{ref}^{{tree}}").decode().strip(),
-		"fingerprints": fingerprints,
+		"fingerprints": fingerprints(inventory(ref)),
 	}
 
 
@@ -113,6 +116,10 @@ def emit(plan):
 			stream.write(f"## Validation plan\n\nTree: `{plan['tree']}`\n\n")
 			for group, decision in plan["groups"].items():
 				stream.write(f"- {group}: {decision['reason']} (`{plan['fingerprints'][group]}`)\n")
+				if origin := decision.get("origin"):
+					stream.write(
+						f"  Source: https://github.com/{os.environ.get('GITHUB_REPOSITORY')}/actions/runs/{origin['run_id']}\n"
+					)
 
 
 if __name__ == "__main__":
@@ -120,10 +127,17 @@ if __name__ == "__main__":
 	parser.add_argument("--base", default=os.environ.get("BASE_SHA"))
 	parser.add_argument("--force", action="store_true")
 	args = parser.parse_args()
-	emit(
-		make_plan(
-			args.base,
-			force=args.force or os.environ.get("FORCE_FULL") == "true",
-			event=os.environ.get("GITHUB_EVENT_NAME", "push"),
-		)
+	plan = make_plan(
+		args.base,
+		force=args.force or os.environ.get("FORCE_FULL") == "true",
+		event=os.environ.get("GITHUB_EVENT_NAME", "push"),
 	)
+	if os.environ.get("GITHUB_REPOSITORY"):
+		from scripts.ci_evidence import GitHub, reuse
+
+		reuse(
+			plan,
+			GitHub(os.environ["GITHUB_REPOSITORY"], os.environ.get("GH_TOKEN", "")),
+			force=args.force or os.environ.get("FORCE_FULL") == "true" or plan["event"] == "schedule",
+		)
+	emit(plan)

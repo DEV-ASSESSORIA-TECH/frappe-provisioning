@@ -61,3 +61,5 @@ The release App allows its PR and release events to trigger workflows. Missing A
 Deployment and App activation status are tracked in the [roadmap](roadmap.md#compatibility-and-infrastructure). Secrets never belong in manifests, logs or source control.
 
 Content classification selects code and documentation jobs independently. The required aggregate checks every selected job. Manual `force_full` and scheduled runs execute every group. Markdown formatting, translation coverage and strict builds validate documentation.
+
+Validation evidence is stored in Actions artifacts. Reuse checks immutable Git content, workflow identity, original run attempts and successful jobs through the GitHub API. Results expire seven days after the original job; reuse never renews them. Missing or unverifiable evidence runs fresh checks. Scheduled upstream runs bypass reuse and cannot serve as pinned-baseline evidence.
