@@ -33,6 +33,8 @@ flowchart TD
 | `engine/report.py` | Relatório textual de um plano. |
 | `engine/__init__.py` | API pública: `plan()` e `apply()`. |
 | `commands.py` | `bench provisioning plan` e `bench provisioning apply`. |
+| `handlers/document_fields.py` | Validação, normalização e serialização compartilhadas de campos escalares. |
+| `handlers/child_tables.py` | Validação pura de identidade das linhas e reconciliação de tabelas. |
 | `handlers/` | Handlers incluídos, registrados pelo próprio hook `provisioning_handlers` da aplicação. |
 
 ## API Python

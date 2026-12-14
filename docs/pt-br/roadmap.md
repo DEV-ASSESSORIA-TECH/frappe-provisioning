@@ -62,10 +62,10 @@ Alterações de estado acompanham alterações de comportamento. Um workflow con
 | `document` | P0 | Em revisão | Identidade, dependências, normalização de campos Frappe | DocTypes permitidos usam insert/save pelo ORM, permissões, validações e hooks nativos. |
 | Busca de documentos por nome ou campos identificadores | P0 | Em revisão | Metadados do documento | Nome, campo único ou combinação de identificadores localizam no máximo um registro; ambiguidades causam erro. |
 | Normalização de campos Frappe | P0 | Em revisão | Metadados dos campos, comparação estruturada de JSON | Tipos nativos são normalizados para comparação sem confundir tipos JSON ou aplicar estratégias de tabelas filhas implicitamente. |
-| `replace` em tabelas filhas | P0 | Em revisão | Document, normalização de campos Frappe | Opção explícita substitui a tabela completa; omitir a tabela não remove linhas. |
+| `replace` em tabelas filhas | P0 | Em revisão | Document, normalização de campos Frappe | Opção explícita define composição e ordem; nomes e campos omitidos das linhas reconhecidas são preservados; omitir não remove linhas. |
 | `merge` em tabelas filhas | P0 | Em revisão | Document, identidade das linhas | Chaves declaradas adicionam ou atualizam linhas; linhas e atributos não declarados são preservados. |
 | `append` em tabelas filhas | P0 | Em revisão | Document, identidade das linhas | Chaves ausentes são adicionadas; linhas existentes não são alteradas. |
-| `singleton` | P0 | Pendente | Document, normalização de campos Frappe | Singles utilizam APIs nativas de documentos e preservam atributos não declarados. |
+| `singleton` | P0 | Em revisão | Document, normalização de campos Frappe | Singles utilizam APIs nativas de documentos e preservam atributos não declarados. |
 | `role_permission` | P1 | Pendente | Dependências, APIs nativas de permissões | Alterações em Custom DocPerm são idempotentes, com validação nativa e atualização de cache. |
 | `site_config` | P1 | Pendente | Política explícita de chaves não sensíveis | Configurações permitidas são atualizadas idempotentemente; segredos são rejeitados. |
 | `file` | P2 | Pendente | Validação de assets da aplicação | Arquivos estáticos distribuídos pela aplicação são provisionados idempotentemente por APIs nativas de arquivos. |

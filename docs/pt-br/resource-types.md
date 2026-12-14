@@ -160,3 +160,32 @@ Cada tabela exige `strategy`, uma lista `key` não vazia e uma lista `rows`. Cha
 - O ORM controla a concorrência a partir da leitura durante a aplicação. Um plano não reserva linhas nem fornece isolamento por snapshot; `replace` explícito permanece autoritativo sobre a tabela lida na aplicação.
 
 O schema precisa existir durante o planejamento. Alterações nativas de controllers em valores gerenciados ou na ordem de substituição são reportadas como instabilidade.
+
+## `singleton`
+
+Configura um DocType Single persistido por `frappe.get_doc(doctype)` e um `save()` nativo. A admissão utiliza o mesmo hook `provisioning_document_doctypes` de `document`.
+
+```python
+provisioning_document_doctypes = ["System Settings"]
+```
+
+```json
+{
+  "type": "singleton",
+  "id": "system_settings",
+  "policy": "managed",
+  "spec": {
+    "doctype": "System Settings",
+    "fields": {"language": "en"}
+  }
+}
+```
+
+- Chave: nome do DocType. O atributo `identity` não é aceito. Declarações duplicadas do mesmo Single são rejeitadas entre manifests e aplicações.
+- Somente Singles persistidos são aceitos. DocTypes comuns, filhos e virtuais são rejeitados.
+- `fields` é obrigatório e pode ser vazio; `tables` opcional utiliza o mesmo [contrato de tabelas filhas](#tabelas-filhas).
+- O handler reutiliza validação e normalização de campos, reconciliação de linhas, permissões nativas de leitura/escrita e verificação de estabilidade dos documentos.
+- Um Single existe logicamente mesmo sem entradas no armazenamento. O planejamento carrega os padrões nativos sem salvar.
+- `managed` atualiza campos e tabelas declarados com diferenças; `validate` reporta violações; `default` preserva o Single lógico existente, inclusive com armazenamento vazio. Não há ação de criação.
+- Campos e tabelas omitidos são preservados. Alterações escalares e filhas compartilham um save do pai e a transação do chamador; o handler não executa commit.
+- Controllers nativos podem modificar valores ou ter efeitos colaterais. Aplicam-se os mesmos limites de estabilidade e transação dos documentos.

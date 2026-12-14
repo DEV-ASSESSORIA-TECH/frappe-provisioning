@@ -160,3 +160,32 @@ Each table requires `strategy`, a nonempty `key` list and a `rows` list. Keys id
 - The ORM controls concurrency from the apply-time read. A plan does not reserve rows or provide snapshot isolation; an explicit `replace` remains authoritative over the table read during application.
 
 Schema must already exist during planning. Native controller changes to managed values or replacement order are reported as instability.
+
+## `singleton`
+
+Configures a stored Single DocType through `frappe.get_doc(doctype)` and one native `save()`. Admission uses the same `provisioning_document_doctypes` hook as `document`.
+
+```python
+provisioning_document_doctypes = ["System Settings"]
+```
+
+```json
+{
+  "type": "singleton",
+  "id": "system_settings",
+  "policy": "managed",
+  "spec": {
+    "doctype": "System Settings",
+    "fields": {"language": "en"}
+  }
+}
+```
+
+- Key: the DocType name. No `identity` attribute is accepted. Duplicate declarations for the same Single fail across manifests and apps.
+- Only stored Singles are accepted. Ordinary, child and virtual DocTypes are rejected.
+- `fields` is required and can be empty; optional `tables` uses the same [child-table contract](#child-tables).
+- The handler reuses document field validation, normalization, row reconciliation, native read/write permissions and stability checks.
+- A Single logically exists even without entries in storage. Planning loads its native defaults without saving.
+- `managed` updates differing declared fields and tables; `validate` reports violations; `default` preserves the existing logical Single, including when storage is empty. There is no create action.
+- Omitted fields and tables survive. All scalar and child changes share one parent save and the caller's transaction; the handler never commits.
+- Native controllers may change values or have side effects. The same stability and transaction limits as documents apply.

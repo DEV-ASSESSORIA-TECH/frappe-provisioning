@@ -62,10 +62,10 @@ Status changes accompany behaviour changes. Configured workflows are not evidenc
 | `document` | P0 | In review | Document identity, dependencies, Frappe field normalization | Allowed DocTypes use ORM insert/save, native permissions, validations and hooks. |
 | Document lookup by name or identifier fields | P0 | In review | Document metadata | Explicit name, unique field or composite identifiers match at most one record; ambiguity fails. |
 | Frappe field normalization | P0 | In review | Field metadata, structured JSON comparison | Native field types normalize to comparable values without conflating JSON types or applying child-table strategies implicitly. |
-| Child-table `replace` | P0 | In review | Document, Frappe field normalization | Explicit opt-in replaces the complete table; omission never removes rows. |
+| Child-table `replace` | P0 | In review | Document, Frappe field normalization | Explicit opt-in sets membership and order; matched row names and omitted fields survive; omission never removes rows. |
 | Child-table `merge` | P0 | In review | Document, row identity | Declared keys add/update rows; undeclared rows and fields survive. |
 | Child-table `append` | P0 | In review | Document, row identity | Missing keys are added; existing rows are unchanged. |
-| `singleton` | P0 | Pending | Document, Frappe field normalization | Singles use native document APIs and preserve undeclared fields. |
+| `singleton` | P0 | In review | Document, Frappe field normalization | Singles use native document APIs and preserve undeclared fields. |
 | `role_permission` | P1 | Pending | Dependencies, native permission APIs | Custom DocPerm changes apply idempotently with native validation and cache refresh. |
 | `site_config` | P1 | Pending | Explicit non-sensitive key policy | Allowed non-sensitive settings update idempotently; secrets are rejected. |
 | `file` | P2 | Pending | Application asset validation | App-distributed static files provision idempotently through native file APIs. |
