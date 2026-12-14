@@ -27,6 +27,14 @@ class DocumentHandler(Handler):
 	single: ClassVar[bool] = False
 	identity_fields: ClassVar[tuple[str, ...]] = ("doctype", "identity")
 
+	def __init__(self, *, admitted_doctypes=None):
+		self.set_admitted_doctypes(admitted_doctypes)
+
+	def set_admitted_doctypes(self, admitted_doctypes):
+		if admitted_doctypes is not None:
+			validate_admission(admitted_doctypes)
+		self.admitted_doctypes = None if admitted_doctypes is None else tuple(admitted_doctypes)
+
 	def validate(self, spec: dict[str, Any]) -> list[str]:
 		attributes = ATTRIBUTES if not self.single else ATTRIBUTES - {"identity"}
 		errors = [f"unknown attribute '{name}'" for name in spec if name not in attributes]
@@ -69,11 +77,11 @@ class DocumentHandler(Handler):
 		errors = self.validate(spec)
 		if errors:
 			raise ProvisioningError("; ".join(errors))
-		allowed = frappe.get_hooks("provisioning_document_doctypes") or []
-		if not isinstance(allowed, (list, tuple)) or any(
-			not isinstance(name, str) or not name.strip() for name in allowed
-		):
-			raise ProvisioningError("'provisioning_document_doctypes' must be a list of DocType names")
+		allowed = self.admitted_doctypes
+		if allowed is None:
+			allowed = frappe.get_hooks("provisioning_document_doctypes") or []
+		validate_admission(allowed)
+
 		doctype = spec["doctype"]
 		if doctype not in allowed:
 			raise ProvisioningError(f"DocType '{doctype}' is not admitted by provisioning_document_doctypes")
@@ -302,3 +310,10 @@ def table_values(doc, name, table):
 		)
 	}
 	return [{field: exact.get(row.name, {}).get(field, row.get(field)) for field in fields} for row in rows]
+
+
+def validate_admission(allowed):
+	if not isinstance(allowed, (list, tuple)) or any(
+		not isinstance(name, str) or not name.strip() for name in allowed
+	):
+		raise ProvisioningError("'provisioning_document_doctypes' must be a list of DocType names")

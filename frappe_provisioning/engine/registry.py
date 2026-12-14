@@ -12,13 +12,17 @@ def get_handlers() -> dict[str, Handler]:
 	return build_handlers(handler_declarations())
 
 
-def build_handlers(declarations) -> dict[str, Handler]:
+def build_handlers(declarations, *, factory=None) -> dict[str, Handler]:
 	"""Build a registry from (consumer, resource-type mapping) declarations."""
 
 	paths: dict[str, tuple[str, str]] = {}
 
 	for app, declared in declarations:
+		if not isinstance(declared, dict):
+			raise ProvisioningError(f"handler declarations from '{app}' must be a mapping")
 		for resource_type, values in declared.items():
+			if not isinstance(resource_type, str) or not resource_type:
+				raise ProvisioningError("resource types must be non-empty strings")
 			for path in values if isinstance(values, list) else [values]:
 				if resource_type in paths and paths[resource_type][1] != path:
 					raise ProvisioningError(
@@ -41,6 +45,6 @@ def build_handlers(declarations) -> dict[str, Handler]:
 				f"'{path}' registered by '{app}' as '{resource_type}' "
 				f"declares resource_type '{handler_class.resource_type}'"
 			)
-		handlers[resource_type] = handler_class()
+		handlers[resource_type] = factory(handler_class) if factory else handler_class()
 
 	return handlers

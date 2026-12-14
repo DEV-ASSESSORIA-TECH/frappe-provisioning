@@ -1,18 +1,15 @@
-from frappe_provisioning.engine.executor import execute
-from frappe_provisioning.engine.manifest import load_resources
-from frappe_provisioning.engine.planner import Plan, build_plan
-from frappe_provisioning.engine.registry import get_handlers
+from frappe_provisioning.engine.planner import Plan
 
 
 def plan() -> Plan:
-	"""Compare the manifests of all installed apps with the site. Writes nothing."""
-	handlers = get_handlers()
-	return build_plan(load_resources(handlers), handlers)
+	"""Compare manifests of all installed apps with the site. Writes nothing."""
+	from frappe_provisioning.api import Provisioner
+
+	return Provisioner.from_apps().plan()
 
 
 def apply() -> Plan:
-	"""Plan and apply the manifests of all installed apps. Does not commit."""
-	handlers = get_handlers()
-	result = build_plan(load_resources(handlers), handlers)
-	execute(result, handlers)
-	return result
+	"""Apply manifests of all installed apps. The caller owns the transaction."""
+	from frappe_provisioning.api import Provisioner
+
+	return Provisioner.from_apps().apply()

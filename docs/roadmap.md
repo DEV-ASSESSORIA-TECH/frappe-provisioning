@@ -99,7 +99,7 @@ The 0.2.0 adoption work keeps one package and the 0.1.0 contracts. Persistent st
 
 | Feature                      | Priority | Status    | Acceptance                                                                                                              |
 | ---------------------------- | -------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Embedded provisioning API    | P1       | Pending   | Selected installed consumers and explicit manifest sources use the same engine without installing the provisioning app. |
+| Embedded provisioning API    | P1       | In review | Selected installed consumers and explicit manifest sources use the same engine without installing the provisioning app. |
 | Selective validation         | P1       | In review | Documentation-only changes avoid server tests; code-only changes avoid documentation builds.                            |
 | Content-based check reuse    | P1       | In review | Verified successful jobs with identical inputs are reusable for seven days, including PR-to-merge transitions.          |
 | Selective publication gates  | P1       | In review | Releases retain exact-commit approval; Pages publishes changed documentation independently of server tests.             |

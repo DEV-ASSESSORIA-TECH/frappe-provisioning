@@ -56,6 +56,6 @@ flowchart TD
     apply --> changes["Site changes"]
 ```
 
-- A consumer app never calls the engine. It only declares manifests and handlers.
-- The engine never knows a consumer app. It reads what installed apps declare.
+- A consumer app declares manifests and handlers; embedded integrations choose when to call the public API.
+- The engine receives explicit sources and handlers; the Frappe adapter reads selected installed consumers.
 - The managed policy updates matching existing resources without ownership tracking.
