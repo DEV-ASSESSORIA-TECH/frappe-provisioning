@@ -32,12 +32,24 @@ Termos usados no código, nos testes e na documentação. No código, utilizar o
 
 Os identificadores do diagrama mantêm a terminologia utilizada no código.
 
+```mermaid
+flowchart TD
+    accTitle: Resource declarations
+    accDescr: Consumer apps declare manifests and handlers through hooks. Manifests contain resources and each resource type has one handler.
+    app["Consumer app"] -->|hooks| manifests["Manifests"]
+    app -->|hooks| handlers["Handlers"]
+    manifests -->|contain| resources["Resources<br/>type + policy + optional ID/dependencies"]
+    handlers -->|one per| types["Resource type"]
 ```
-Consumer app ──hooks──▶ Manifests ──contain──▶ Resources (type + policy + optional ID/dependencies)
-             └─hooks──▶ Handlers ──one per──▶ Resource type
 
-Manifests + site ──▶ Plan ──▶ Apply ──▶ site changes
-Manifests + site ──▶ Drift
+```mermaid
+flowchart TD
+    accTitle: Planning and applying
+    accDescr: Manifests and site state are compared to produce a plan and identify drift. Applying the plan changes the site.
+    inputs["Manifests + site"] --> plan["Plan"]
+    inputs --> drift["Drift"]
+    plan --> apply["Apply"]
+    apply --> changes["Site changes"]
 ```
 
 - A aplicação consumidora não chama o motor; apenas declara manifests e handlers.

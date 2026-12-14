@@ -2,14 +2,19 @@
 
 ## Flow
 
-```
-hooks of installed apps
-  ├─ provisioning_handlers ──▶ registry ──▶ one handler per resource type
-  └─ provisioning_manifests ─▶ manifest ──▶ resources (validated, keyed)
-                                               │
-                                     planner ◀─┘  handler.read + handler.compare + policy
-                                        │
-                                       plan ──▶ executor ──▶ handler.create / handler.update
+```mermaid
+flowchart TD
+    accTitle: Provisioning engine flow
+    accDescr: Installed-app hooks register handlers and manifests. Validated resources and handlers feed the planner. The executor applies planned changes through handler create and update methods.
+    hooks["Hooks of installed apps"] -->|provisioning_handlers| registry["Registry"]
+    hooks -->|provisioning_manifests| manifest["Manifest"]
+    registry --> handlers["One handler per resource type"]
+    manifest --> resources["Resources<br/>validated and keyed"]
+    handlers --> planner["Planner<br/>handler.read + handler.compare + policy"]
+    resources --> planner
+    planner --> plan["Plan"]
+    plan --> executor["Executor"]
+    executor --> writes["handler.create / handler.update"]
 ```
 
 ## Modules

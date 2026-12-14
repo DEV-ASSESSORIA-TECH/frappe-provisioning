@@ -32,3 +32,8 @@ alternate = [
   { name = "English", link = "/frappe-provisioning/", lang = "en" },
   { name = "Português (Brasil)", link = "/frappe-provisioning/pt-br/", lang = "pt-BR" },
 ]
+
+[project.markdown_extensions]
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
