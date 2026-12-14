@@ -19,7 +19,13 @@ class TestNativeEmbeddedAPI(IntegrationTestCase):
 			self.assertEqual(second[kind].admitted_doctypes, ())
 		legacy = DocumentHandler()
 		self.assertIsNone(legacy.admitted_doctypes)
-		with patch("frappe.get_hooks", return_value=["ToDo"]):
+		original = frappe.get_hooks
+		with patch(
+			"frappe.get_hooks",
+			side_effect=lambda hook=None, *args, **kwargs: ["ToDo"]
+			if hook == "provisioning_document_doctypes"
+			else original(hook, *args, **kwargs),
+		):
 			legacy.schema({"doctype": "ToDo", "identity": {"name": "unused"}, "fields": {"description": "x"}})
 			with self.assertRaisesRegex(ProvisioningError, "not admitted"):
 				second["document"].schema({"doctype": "ToDo", "identity": {"name": "unused"}, "fields": {}})
@@ -64,3 +70,18 @@ class TestNativeEmbeddedAPI(IntegrationTestCase):
 
 		with patch("frappe.get_installed_apps", return_value=["first", "second"]):
 			self.assertEqual(installed_apps(("second", "first")), ["first", "second"])
+
+
+class LegacyDocumentHandler(DocumentHandler):
+	def __init__(self):
+		self.legacy_constructor = True
+
+
+class TestLegacyHandlerFactory(IntegrationTestCase):
+	def test_no_argument_subclass_keeps_legacy_default_and_can_be_scoped(self):
+		from frappe_provisioning.api import native_factory
+
+		self.assertIsNone(LegacyDocumentHandler().admitted_doctypes)
+		scoped = native_factory(("ToDo",))(LegacyDocumentHandler)
+		self.assertTrue(scoped.legacy_constructor)
+		self.assertEqual(scoped.admitted_doctypes, ("ToDo",))

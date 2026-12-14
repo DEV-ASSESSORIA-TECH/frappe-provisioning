@@ -20,3 +20,5 @@ A CI semanal acompanha `version-15` e `version-16`, apresentando os commits util
 As importações de execução são limitadas ao Frappe e à biblioteca padrão. Ferramentas de documentação e build são requisitos de desenvolvimento separados.
 
 Testes puros utilizam `unittest.TestCase`. Testes de integração utilizam a classe base do Frappe selecionada pelo utilitário compartilhado conforme a major instalada.
+
+A mesma matriz v15/v16 valida instalação incorporada somente pelo wheel e app instalado. Ambos usam os mesmos handlers nativos. Testes da API com handlers em memória dispensam instalação do Frappe.

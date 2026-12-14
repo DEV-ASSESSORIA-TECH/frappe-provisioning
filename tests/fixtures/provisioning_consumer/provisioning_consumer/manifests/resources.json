@@ -1,0 +1,66 @@
+{
+  "policy": "managed",
+  "resources": [
+    {
+      "type": "document",
+      "spec": {
+        "doctype": "Provisioning Embedded Parent",
+        "fields": {
+          "note": "consumer hooks"
+        },
+        "tables": {
+          "rows": {
+            "strategy": "merge",
+            "key": [
+              "code"
+            ],
+            "rows": [
+              {
+                "code": "a",
+                "value": 1,
+                "preserved": "keep"
+              },
+              {
+                "code": "b",
+                "value": 2
+              }
+            ]
+          }
+        },
+        "identity": {
+          "fields": {
+            "external_key": "embedded"
+          }
+        }
+      }
+    },
+    {
+      "type": "singleton",
+      "spec": {
+        "doctype": "Provisioning Embedded Single",
+        "fields": {
+          "note": "consumer hooks"
+        },
+        "tables": {
+          "rows": {
+            "strategy": "merge",
+            "key": [
+              "code"
+            ],
+            "rows": [
+              {
+                "code": "a",
+                "value": 1,
+                "preserved": "keep"
+              },
+              {
+                "code": "b",
+                "value": 2
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

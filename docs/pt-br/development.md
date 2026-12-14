@@ -90,3 +90,5 @@ python scripts/check_package.py
 Testes de integração exigem um site descartável. Criam registros e schema e podem confirmar transações durante a limpeza. Não executar em um site operacional.
 
 Consultar [compatibilidade](compatibility.md) e [automação](automation.md) para CI, documentação e releases.
+
+O CI de servidor instala primeiro o wheel e uma fixture consumidora em um site novo, sem registrar o app Provisioning no Bench ou site. Verifica seleção por hooks, documentos, Singles, estratégias de child tables, permissões e idempotência. A suíte do app instalado e os comandos executam depois em outro site descartável. Nunca execute `scripts/check_embedded.py` em site operacional.

@@ -103,4 +103,4 @@ The 0.2.0 adoption work keeps one package and the 0.1.0 contracts. Persistent st
 | Selective validation         | P1       | In review | Documentation-only changes avoid server tests; code-only changes avoid documentation builds.                            |
 | Content-based check reuse    | P1       | In review | Verified successful jobs with identical inputs are reusable for seven days, including PR-to-merge transitions.          |
 | Selective publication gates  | P1       | In review | Releases retain exact-commit approval; Pages publishes changed documentation independently of server tests.             |
-| Embedded installation matrix | P1       | Pending   | Wheel-only installation passes on Frappe v15/v16 without registering the provisioning app.                              |
+| Embedded installation matrix | P1       | In review | Wheel-only installation passes on Frappe v15/v16 without registering the provisioning app.                              |

@@ -8,12 +8,12 @@ from frappe_provisioning.engine.planner import build_plan
 from frappe_provisioning.tests.test_child_tables import table
 
 
-def create_schema(parent, child, *, single=False):
+def create_schema(parent, child, *, single=False, module="Provisioning"):
 	row = frappe.get_doc(
 		{
 			"doctype": "DocType",
 			"name": child,
-			"module": "Provisioning",
+			"module": module,
 			"custom": 1,
 			"istable": 1,
 			"fields": [
@@ -34,7 +34,7 @@ def create_schema(parent, child, *, single=False):
 		{
 			"doctype": "DocType",
 			"name": parent,
-			"module": "Provisioning",
+			"module": module,
 			"custom": 1,
 			"issingle": int(single),
 			"fields": [

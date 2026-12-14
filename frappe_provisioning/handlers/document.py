@@ -25,6 +25,7 @@ class DocumentHandler(Handler):
 	resource_type = "document"
 	order = 100
 	single: ClassVar[bool] = False
+	admitted_doctypes: tuple[str, ...] | None = None
 	identity_fields: ClassVar[tuple[str, ...]] = ("doctype", "identity")
 
 	def __init__(self, *, admitted_doctypes=None):

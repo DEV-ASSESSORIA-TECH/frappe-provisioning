@@ -148,6 +148,20 @@ jobs:
         run: |
           bench init --skip-redis-config-generation --skip-assets --frappe-branch "$FRAPPE_REF" --python "$(which python)" ~/frappe-bench
           git -C ~/frappe-bench/apps/frappe rev-parse HEAD
+      - name: Validate wheel-only embedded consumer
+        working-directory: /home/runner/frappe-bench
+        run: |
+          python -m pip install build==1.6.1
+          (cd "$GITHUB_WORKSPACE" && python -m build --wheel --outdir "$RUNNER_TEMP/provisioning-wheel")
+          env/bin/pip install "$RUNNER_TEMP"/provisioning-wheel/*.whl
+          cp -R "$GITHUB_WORKSPACE/tests/fixtures/provisioning_consumer" "$RUNNER_TEMP/provisioning_consumer"
+          git -C "$RUNNER_TEMP/provisioning_consumer" init -q
+          git -C "$RUNNER_TEMP/provisioning_consumer" add .
+          git -C "$RUNNER_TEMP/provisioning_consumer" -c user.name="Integration Tests" -c user.email="tests@example.invalid" commit -qm fixture
+          bench get-app --soft-link --skip-assets "$RUNNER_TEMP/provisioning_consumer"
+          bench new-site --db-root-password root --admin-password admin embedded_site
+          bench --site embedded_site install-app provisioning_consumer
+          env/bin/python "$GITHUB_WORKSPACE/scripts/check_embedded.py" --site embedded_site
       - name: Install app on disposable site
         working-directory: /home/runner/frappe-bench
         run: |

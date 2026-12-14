@@ -27,7 +27,7 @@ def domains(path):
 	if path.startswith("docs/") or ("/" not in path and path.endswith(".md")):
 		return {"docs"}
 	if path.startswith("frappe_provisioning/"):
-		return {"linters", "unit", "server", "package"}
+		return {"linters", "unit", "server", "package", "automation"}
 	if path in {"zensical.toml", "zensical.pt-br.toml", "requirements/docs.txt"}:
 		return {"docs"}
 	if path in {"scripts/check_site.py", "scripts/check_ci.py"}:
@@ -36,6 +36,8 @@ def domains(path):
 		return {"linters", "automation", "package"}
 	if path.startswith(("scripts/ci_", ".github/workflows/")):
 		return set(GROUPS)
+	if path.startswith("tests/fixtures/") or path == "scripts/check_embedded.py":
+		return {"linters", "automation", "server", "package"}
 	if path.startswith(("scripts/", "tests/")):
 		return {"linters", "automation"}
 	if path in {"release-please-config.json", ".release-please-manifest.json"}:

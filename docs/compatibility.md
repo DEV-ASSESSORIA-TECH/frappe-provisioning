@@ -20,3 +20,5 @@ The weekly CI run follows `version-15` and `version-16` and prints the checked-o
 Runtime imports are limited to Frappe and the standard library. Documentation and build tools are separate development requirements.
 
 Pure engine tests use `unittest.TestCase`. Integration tests use the Frappe test base selected in the shared integration utility for the installed major.
+
+The same v15/v16 matrix validates the wheel-only embedded installation and the installed app. Both use the same native handlers. Python-only API tests with in-memory handlers require no Frappe installation.

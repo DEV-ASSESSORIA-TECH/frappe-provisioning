@@ -103,4 +103,4 @@ O trabalho de adoção da 0.2.0 mantém um pacote e os contratos da 0.1.0. Estad
 | Validação seletiva                 | P1         | In review | Alterações apenas de documentação dispensam testes de servidor; alterações apenas de código dispensam builds da documentação. |
 | Reutilização por conteúdo          | P1         | In review | Jobs aprovados com entradas idênticas são reutilizáveis por sete dias, inclusive entre PR e merge.                            |
 | Publicação seletiva                | P1         | In review | Releases preservam aprovação no commit exato; Pages publica documentação alterada independentemente dos testes de servidor.   |
-| Matriz de instalação incorporada   | P1         | Pending   | Instalação somente pelo wheel funciona no Frappe v15/v16 sem registrar o app.                                                 |
+| Matriz de instalação incorporada   | P1         | In review | Instalação somente pelo wheel funciona no Frappe v15/v16 sem registrar o app.                                                 |
