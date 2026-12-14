@@ -74,12 +74,12 @@ Status changes accompany behaviour changes. Configured workflows are not evidenc
 | Feature | Priority | Status | Dependencies | Acceptance |
 |---|---|---|---|---|
 | Frappe v16 integration CI | P0 | In review | Disposable site | Installation and server tests pass in the existing workflow. |
-| Frappe v15 and v16 compatibility matrix | P0 | Pending | Compatible test bases, metadata | Clean install and all tests pass on pinned patches; tested minimums are documented. |
-| Failure, rollback and CLI coverage | P0 | Pending | Disposable sites, unit tests | Exit codes, connection cleanup, DML rollback and DDL limits are verified. |
-| Package verification | P0 | Pending | Flit | Wheel and sdist build; contents, metadata and versions agree. |
-| Scheduled upstream compatibility checks | P1 | Pending | Integration matrix | Weekly branch-head checks record upstream commits and expose failures. |
-| Dependabot | P1 | Pending | Dependency manifests | Weekly Actions/Python PRs group patch/minor updates and separate majors. |
-| Release automation | P1 | Pending | CI, GitHub App | Manual release-PR merge creates a tag/release and verified packages; reruns are safe. |
-| Zensical documentation build | P1 | Pending | Documentation dependencies | Strict build rejects invalid internal links and anchors. |
-| GitHub Pages publication | P1 | Pending | Documentation build, CI, repository settings | Main publishes after checks; deployed pages and referenced assets pass HTTP checks. |
-| Repository activation | P1 | Pending | Admin settings and credentials | Pages, required checks and restricted release App are configured without committed secrets. |
+| Frappe v15 and v16 compatibility matrix | P0 | Partial | Compatible test bases, metadata | Clean install, the complete suite and CLI pass locally on both pinned patches; remote matrix execution awaits push. |
+| Failure, rollback and CLI coverage | P0 | In review | Disposable sites, unit tests | Exit codes, connection cleanup, DML rollback and DDL limits are verified. |
+| Package verification | P0 | In review | Flit | Wheel and sdist build; contents, metadata and versions agree. |
+| Scheduled upstream compatibility checks | P1 | Partial | Integration matrix | Workflow configured; first remote branch-head run is unverified. |
+| Dependabot | P1 | Partial | Dependency manifests | Configuration groups weekly patch/minor updates; activation awaits the default-branch update. |
+| Release automation | P1 | Partial | CI, GitHub App | Workflow and package checks implemented; restricted App credentials and remote release verification are pending. |
+| Zensical documentation build | P1 | In review | Documentation dependencies | Strict build rejects invalid internal links and anchors. |
+| GitHub Pages publication | P1 | Partial | Documentation build, CI, repository settings | Strict build and HTTP checker pass locally; Pages deployment and public HTTP checks await activation. |
+| Repository activation | P1 | Partial | Admin settings and credentials | Pages Actions source and strict Required checks protection are configured; release App credentials and the default-branch workflow update remain pending. |

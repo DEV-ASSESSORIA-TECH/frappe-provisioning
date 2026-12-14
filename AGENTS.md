@@ -18,7 +18,7 @@ Conventions are in [CONTRIBUTING.md](CONTRIBUTING.md). Terms are in [docs/concep
 - `docs/manifest-format.md`: manifest structure, policies and validation.
 - `docs/resource-types.md`: shipped resource types.
 - `docs/roadmap.md`: every feature and its status; the only place where unimplemented features appear. Never set a feature to Done: only the maintainer confirms it.
-- `.github/workflows/ci.yml`: linters, install on a Frappe v16 site, server tests.
+- `.github/workflows/ci.yml`: linters, unit tests, Frappe v15/v16 integration, package and documentation checks.
 
 ## Rules
 

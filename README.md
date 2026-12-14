@@ -2,49 +2,29 @@
 
 Declarative configuration provisioning for Frappe apps.
 
-Apps describe the configuration they need in manifests; Frappe Provisioning plans the changes and applies them idempotently.
+Consumer apps declare manifests through hooks. The engine plans changes and applies them idempotently, with optional resource IDs and explicit dependencies.
 
 ## Status
 
-The engine plans and applies manifests through bench commands and a Python API. Shipped resource types: `custom_field`, `property_setter`. Features and their status are in [docs/roadmap.md](docs/roadmap.md).
+Shipped resource types: `custom_field`, `property_setter`. See the [roadmap](docs/roadmap.md) for implementation and verification status.
 
-## Requirements
+## Getting started
 
-- Frappe v16
-- Python 3.14
-
-## Installation
-
-```bash
-bench get-app https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
-bench --site <site> install-app frappe_provisioning
-```
-
-## Usage
-
-In the consumer app's `hooks.py`:
-
-```python
-provisioning_manifests = ["manifests"]
-```
-
-Then, for a site:
-
-```bash
-bench --site <site> provisioning plan   # show changes; exit status 1 on violations
-bench --site <site> provisioning apply  # apply and commit; exit status 1 on unstable resources
-```
+- [Installation and usage](docs/index.md)
+- [Frappe compatibility and verified baselines](docs/compatibility.md)
+- [Development and contribution guide](CONTRIBUTING.md)
 
 ## Documentation
 
-- [CONTRIBUTING.md](CONTRIBUTING.md): development setup and conventions
-- [docs/concepts.md](docs/concepts.md): terms and how they relate
-- [docs/architecture.md](docs/architecture.md): how the engine works and how to write a handler
-- [docs/manifest-format.md](docs/manifest-format.md): manifest structure, policies and validation
-- [docs/resource-types.md](docs/resource-types.md): shipped resource types and their specs
-- [docs/roadmap.md](docs/roadmap.md): features and their status
-- [SECURITY.md](SECURITY.md): reporting vulnerabilities
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): community standards
+[Documentation site](https://dev-assessoria-tech.github.io/frappe-provisioning/) · [Publication and activation](docs/automation.md)
+
+- [Concepts](docs/concepts.md)
+- [Manifest format and policies](docs/manifest-format.md)
+- [Resource types](docs/resource-types.md)
+- [Architecture and handler API](docs/architecture.md)
+- [Roadmap](docs/roadmap.md)
+- [Security policy](SECURITY.md)
+- [Code of conduct](CODE_OF_CONDUCT.md)
 
 ## License
 

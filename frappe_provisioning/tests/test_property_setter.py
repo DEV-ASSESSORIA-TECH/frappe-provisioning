@@ -1,11 +1,11 @@
 import frappe
-from frappe.tests import IntegrationTestCase
 
 from frappe_provisioning.engine import policies
 from frappe_provisioning.engine.executor import execute
 from frappe_provisioning.engine.manifest import parse_manifest
 from frappe_provisioning.engine.planner import build_plan
 from frappe_provisioning.handlers.property_setter import PropertySetterHandler
+from frappe_provisioning.tests.integration import IntegrationTestCase
 
 FIELD_SETTER = {"doc_type": "ToDo", "field_name": "description", "property": "bold", "value": 1}
 DOCTYPE_SETTER = {"doc_type": "ToDo", "property": "max_attachments", "value": 7}

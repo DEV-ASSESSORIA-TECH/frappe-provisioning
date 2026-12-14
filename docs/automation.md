@@ -1,0 +1,54 @@
+# Automation
+
+## CI
+
+`CI` runs for pull requests, pushes to `main`, manual dispatches and weekly upstream checks.
+
+- Linters: pre-commit and Ruff.
+- Unit: standalone engine tests on Python 3.11 and 3.14.
+- Server: all test categories and JUnit reports on disposable Bench/site on both [compatibility baselines](compatibility.md#ci-baselines).
+- Package: wheel/sdist build, Twine validation and package content/version checks.
+- Documentation: strict Zensical build, including internal links and anchors.
+- Required checks: fails if any preceding validation fails, is cancelled or is skipped.
+
+Server failures preserve logs for seven days. Scheduled runs follow upstream branches; other runs use pinned Frappe tags. Actions are pinned to commit SHAs.
+
+Dependabot opens weekly Actions and Python dependency PRs. Patch/minor updates are grouped; major updates remain separate. It does not update the Frappe tags installed by Bench.
+
+## Documentation
+
+`docs/` is the source of the Zensical site. Documentation dependencies are in `requirements/docs.txt`.
+
+```bash
+python -m pip install -r requirements/docs.txt
+zensical serve
+zensical build --clean --strict
+```
+
+The Pages workflow downloads the documentation artifact from successful CI for the exact current `main` commit. It publishes to [GitHub Pages](https://dev-assessoria-tech.github.io/frappe-provisioning/) and checks published HTML, linked pages, stylesheets, scripts and other same-site assets over HTTP.
+
+Manual dispatch requires a successful main CI run whose artifact is still available. An expired artifact requires rerunning CI.
+
+## Releases
+
+Release-please manages a release PR using Conventional Commits, the release manifest and Python package version. The maintainer merges this PR after required checks pass; the release App creates the tag and GitHub Release.
+
+The manifest starts at `0.0.1`. Pre-1.0 features increment the minor version, including the initial `0.1.0` feature release. Release-please updates `frappe_provisioning/__init__.py` and the changelog; Flit reads the version dynamically.
+
+A published release triggers package builds from the tag. Publication requires successful main CI for that exact commit, matching tag/package versions, and validated wheel/sdist contents. Reruns replace the same named assets rather than creating another release.
+
+Use the Release workflow's manual `tag` input to rebuild an existing release's assets. Leave it empty to update the release PR. Release publication does not upload to PyPI.
+
+## Repository configuration
+
+Activation requires:
+
+1. Pages source: **GitHub Actions**.
+2. A GitHub App installed only on this repository, with **Contents: read/write** and **Pull requests: read/write**. It needs no Actions write permission.
+3. Repository variable `RELEASE_APP_ID` and secret `RELEASE_APP_PRIVATE_KEY`.
+4. A main branch rule requiring **Required checks** with up-to-date validation. Administrators retain bypass for the maintainer's direct-main workflow; release PRs use manual merge.
+5. Actions enabled, including the actions referenced by the workflows.
+
+The release App allows its PR and release events to trigger workflows. Missing App configuration fails with an explicit message. CI does not receive App credentials.
+
+Deployment and App activation status are tracked in the [roadmap](roadmap.md#compatibility-and-infrastructure). Secrets never belong in manifests, logs or source control.

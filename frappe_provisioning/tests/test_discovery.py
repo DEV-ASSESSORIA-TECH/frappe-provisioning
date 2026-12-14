@@ -1,7 +1,6 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.tests import IntegrationTestCase
 
 from frappe_provisioning import engine
 from frappe_provisioning.engine import policies
@@ -9,6 +8,7 @@ from frappe_provisioning.engine.manifest import get_manifest_files
 from frappe_provisioning.engine.registry import get_handlers
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.handlers.custom_field import CustomFieldHandler
+from frappe_provisioning.tests.integration import IntegrationTestCase
 
 APP = "frappe_provisioning"
 CUSTOM_FIELD = "frappe_provisioning.handlers.custom_field.CustomFieldHandler"

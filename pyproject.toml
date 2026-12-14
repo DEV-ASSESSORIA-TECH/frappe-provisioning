@@ -4,12 +4,12 @@ authors = [
     { name = "ASSESSORIA TECNOLOGIA E GESTÃO", email = "contato@assessoriatech.com" }
 ]
 description = "Declarative configuration provisioning for Frappe apps"
-requires-python = ">=3.14"
+requires-python = ">=3.11"
 readme = "README.md"
 license = "Apache-2.0"
 dynamic = ["version"]
 dependencies = [
-    # "frappe~=16.0.0" # Installed and managed by bench.
+    # "frappe>=15.130.1,<17" # Installed and managed by bench.
 ]
 
 [build-system]
@@ -17,11 +17,11 @@ requires = ["flit_core >=3.4,<4"]
 build-backend = "flit_core.buildapi"
 
 [tool.bench.frappe-dependencies]
-frappe = ">=16.0.0,<17.0.0"
+frappe = ">=15.130.1,<17.0.0"
 
 [tool.ruff]
 line-length = 110
-target-version = "py314"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = [
@@ -64,3 +64,7 @@ docstring-code-format = true
 Homepage = "https://assessoriatech.com"
 Repository = "https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning"
 "Bug Reports" = "https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/issues"
+
+[tool.flit.sdist]
+include = ["frappe_provisioning/"]
+exclude = ["site/"]

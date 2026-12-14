@@ -1,5 +1,4 @@
 import frappe
-from frappe.tests import IntegrationTestCase
 
 from frappe_provisioning.engine import policies
 from frappe_provisioning.engine.executor import execute
@@ -7,6 +6,7 @@ from frappe_provisioning.engine.manifest import parse_manifest
 from frappe_provisioning.engine.planner import build_plan
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.handlers.custom_field import CustomFieldHandler
+from frappe_provisioning.tests.integration import IntegrationTestCase
 
 FIELDNAME = "provisioning_test_note"
 SECOND_FIELDNAME = "provisioning_test_second"
@@ -67,6 +67,13 @@ class TestCustomFieldHandler(IntegrationTestCase):
 
 		plan = self.apply(field_spec(label="Internal Note", hidden=1))
 		self.assertEqual(plan.changes[0].action, policies.UNCHANGED)
+
+	def test_undeclared_attributes_survive_update(self):
+		self.apply(field_spec(hidden=1))
+		self.apply(field_spec(label="Updated"))
+		field = frappe.get_doc("Custom Field", f"ToDo-{FIELDNAME}")
+		self.assertEqual(field.label, "Updated")
+		self.assertEqual(field.hidden, 1)
 
 	def test_several_fields_on_one_doctype(self):
 		plan = self.apply_all(
