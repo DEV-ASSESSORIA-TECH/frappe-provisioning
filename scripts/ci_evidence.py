@@ -11,6 +11,7 @@ import zipfile
 import zlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from scripts.ci_plan import GROUPS, JOBS, VERSION, fingerprints, identity
 
@@ -18,11 +19,28 @@ MAX_AGE = timedelta(days=7)
 MAX_BYTES = 2_000_000
 
 
+class SafeRedirect(urllib.request.HTTPRedirectHandler):
+	"""Keep API credentials on their original HTTPS origin."""
+
+	def redirect_request(self, request, response, code, message, headers, new_url):
+		old, new = urlsplit(request.full_url), urlsplit(new_url)
+		if old.scheme == "https" and new.scheme != "https":
+			raise urllib.error.HTTPError(new_url, code, "HTTPS downgrade rejected", headers, response)
+		redirected = super().redirect_request(request, response, code, message, headers, new_url)
+		old_origin = (old.scheme, old.hostname, old.port or (443 if old.scheme == "https" else 80))
+		new_origin = (new.scheme, new.hostname, new.port or (443 if new.scheme == "https" else 80))
+		if redirected and old_origin != new_origin:
+			for name in ("Authorization", "Proxy-authorization", "Cookie"):
+				redirected.remove_header(name)
+		return redirected
+
+
 class GitHub:
 	def __init__(self, repository, token):
 		self.repository = repository
 		self.token = token
 		self.cache = {}
+		self.opener = urllib.request.build_opener(SafeRedirect())
 
 	def get(self, path, *, raw=False, max_bytes=MAX_BYTES):
 		key = (path, raw)
@@ -37,7 +55,7 @@ class GitHub:
 				"X-GitHub-Api-Version": "2022-11-28",
 			},
 		)
-		with urllib.request.urlopen(request, timeout=30) as response:
+		with self.opener.open(request, timeout=30) as response:
 			body = response.read(max_bytes + 1)
 		if len(body) > max_bytes:
 			raise ValueError("GitHub response exceeds evidence limit")

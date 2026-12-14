@@ -65,3 +65,5 @@ Flit reads the version from `frappe_provisioning/__init__.py`. Before 1.0, featu
 1. Actions enabled. Workflow actions remain pinned by commit SHA.
 
 CI uses read-only Contents/Actions access; PR code and artifacts are never executed in privileged publication jobs. Local validation cannot confirm GitHub PR-to-merge behavior without remote runs; verification status belongs in the [roadmap](roadmap.md#compatibility-and-infrastructure).
+
+Artifact and log redirects strip credentials when changing origin. HTTPS downloads cannot downgrade to HTTP.
