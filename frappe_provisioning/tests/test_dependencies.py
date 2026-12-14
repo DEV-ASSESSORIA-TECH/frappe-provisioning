@@ -35,7 +35,22 @@ class TestDependencies(TestCase):
 		self.assertEqual([c.resource.source.app for c in plan.changes], ["base", "app"])
 
 	def test_ids_are_app_scoped(self):
-		self.assertEqual(len(self.plan([declaration("a"), declaration("a", app="other")]).changes), 2)
+		other = declaration("other_record", app="other")
+		other.id = "a"
+		self.assertEqual(len(self.plan([declaration("a"), other]).changes), 2)
+
+	def test_duplicate_ids_across_resource_types_fail_before_reads(self):
+		other = MemoryHandler()
+		other.resource_type = "other"
+		self.handlers["other"] = other
+		second = declaration("different_record", kind="other")
+		second.id = "a"
+		self.handler.read = Mock()
+		other.read = Mock()
+		with self.assertRaisesRegex(ProvisioningError, "already declared"):
+			self.plan([declaration("a"), second])
+		self.handler.read.assert_not_called()
+		other.read.assert_not_called()
 
 	def test_handler_priority_breaks_ties_and_dependencies_override_it(self):
 		other = MemoryHandler()
