@@ -19,6 +19,8 @@ The planner records the Git tree actually checked out and fingerprints each grou
 
 Documentation-only changes reuse equivalent code checks. Code-only changes reuse equivalent documentation checks and do not publish an unchanged site. Unknown paths and shared CI policy changes invalidate every group. Version changes invalidate package/code groups; README belongs to documentation during normal validation. Release packages always rebuild with the current README.
 
+Unavailable diff bases force fresh validation of all groups instead of failing planning. Python files under documentation and its tests invalidate Python lint as well as documentation checks; prose-only edits do not invalidate server tests.
+
 ### Verified reuse
 
 Actions artifacts contain the plan and validation evidence: repository, tested commit/tree, fingerprints, original run attempts and originating jobs. GitHub API verification checks immutable Git inputs, workflow identity and every required successful matrix job. Reuse is allowed across commits, PRs, squash/rebase merges and forks when inputs match.
@@ -30,6 +32,14 @@ Results expire seven days after the original job. Reuse does not renew timestamp
 Weekly runs follow upstream branches, bypass reuse and do not serve as pinned-baseline evidence. Manual `force_full` runs every group without reuse. Dependabot handles declared Actions and Python dependencies; it does not update pinned Frappe baselines.
 
 Reuse authenticates the checkout through the small log of a dedicated job that executes no repository code. An artifact claiming a different merge SHA or tree is rejected even if its parent commit matches the PR head.
+
+Artifact and log redirects strip credentials when changing origin. HTTPS downloads cannot downgrade to HTTP.
+
+Evidence records each matrix job ID and its executed attempt. Partial reruns retain successful jobs from earlier attempts without renewing their timestamps; newer failed executions supersede older successes.
+
+Evidence lookup uses artifact names containing the group fingerprint, with at most three candidates per group. A lookup has a 30-second, 40-request budget; unavailable evidence runs fresh checks and reports the fallback reason.
+
+Contract tests exercise indexed lookup, per-job attempts, rejected stale failures and early documentation publication through the real evidence parser with a simulated REST transport and immutable Git inputs.
 
 ## Documentation
 
@@ -48,6 +58,12 @@ Preparation and deployment use separate jobs; only deployment receives Pages wri
 
 Generated `CHANGELOG.md` is checked for local links and merge conflicts, but excluded from Markdown formatting because release-please owns its format. Repository-root Markdown links and translation coverage are checked alongside the documentation pages.
 
+Only the latest deployment status establishes success; failed or inactive deployments require a new publication even when their history contains success. The preparation job requests Deployments read permission, including for private repositories.
+
+A code-only advance of main does not discard an approved documentation publication when its fingerprint still matches. Dispatch failures report a warning and can be retried manually; publication failures remain visible in the separate Pages workflow and do not change code-validation results.
+
+Manual publication accepts `source_sha` and `validation_run_id` to retry an approved source. An empty source selects current main.
+
 ## Releases
 
 Release-please maintains a release PR from Conventional Commits, the release manifest and Python version. The maintainer merges it after required checks. The publisher verifies that exact main commit and creates its tag and GitHub Release; tags pointing elsewhere are never moved.
@@ -65,17 +81,3 @@ Flit reads the version from `frappe_provisioning/__init__.py`. Before 1.0, featu
 1. Actions enabled. Workflow actions remain pinned by commit SHA.
 
 Validation jobs use read-only Contents/Actions access. A main-only job with Actions write permission dispatches Pages; it executes no repository code. PR code and artifacts are never executed in privileged publication jobs. Local validation cannot confirm GitHub PR-to-merge behavior without remote runs; verification status belongs in the [roadmap](roadmap.md#compatibility-and-infrastructure).
-
-Artifact and log redirects strip credentials when changing origin. HTTPS downloads cannot downgrade to HTTP.
-
-Unavailable diff bases force fresh validation of all groups instead of failing planning. Python files under documentation and its tests invalidate Python lint as well as documentation checks; prose-only edits do not invalidate server tests.
-
-Evidence records each matrix job ID and its executed attempt. Partial reruns retain successful jobs from earlier attempts without renewing their timestamps; newer failed executions supersede older successes.
-
-Evidence lookup uses artifact names containing the group fingerprint, with at most three candidates per group. A lookup has a 30-second, 40-request budget; unavailable evidence runs fresh checks and reports the fallback reason.
-
-Only the latest deployment status establishes success; failed or inactive deployments require a new publication even when their history contains success. The preparation job requests Deployments read permission, including for private repositories.
-
-A code-only advance of main does not discard an approved documentation publication when its fingerprint still matches. Dispatch failures report a warning and can be retried manually; publication failures remain visible in the separate Pages workflow and do not change code-validation results.
-
-Manual publication accepts `source_sha` and `validation_run_id` to retry an approved source. An empty source selects current main.

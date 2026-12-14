@@ -56,5 +56,6 @@ class TestCredentialRedirects(TestCase):
 			request, None, 302, "Found", {}, "https://api.github.com/new"
 		)
 		self.assertEqual(redirected.get_header("Authorization"), "Bearer sentinel")
-		with self.assertRaises(urllib.error.HTTPError):
+		with self.assertRaises(urllib.error.HTTPError) as rejected:
 			SafeRedirect().redirect_request(request, None, 302, "Found", {}, "http://api.github.com/new")
+		rejected.exception.close()
