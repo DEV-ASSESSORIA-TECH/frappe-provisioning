@@ -1,6 +1,7 @@
 from copy import deepcopy
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -102,6 +103,24 @@ class TestDocumentContract(TestCase):
 	def test_malformed_admission_configuration_fails_closed(self):
 		with patch("frappe.get_hooks", return_value={"Role": True}), self.assertRaises(ProvisioningError):
 			self.handler.schema(document_spec())
+
+	def test_field_read_permission_is_checked_before_lookup(self):
+		meta = SimpleNamespace(
+			issingle=False,
+			istable=False,
+			is_virtual=False,
+			get_field=lambda name: SimpleNamespace(fieldtype="Data", read_only=False, is_virtual=False),
+		)
+		with (
+			patch("frappe.get_hooks", return_value=[DOCTYPE]),
+			patch("frappe.get_meta", return_value=meta),
+			patch("frappe.has_permission", return_value=True),
+			patch("frappe_provisioning.handlers.document.get_permitted_fields", return_value=[]),
+			patch("frappe.get_all") as query,
+		):
+			with self.assertRaises(frappe.PermissionError):
+				self.handler.read(document_spec(category="private"))
+		query.assert_not_called()
 
 	def test_handlers_keep_native_permissions_and_no_commit(self):
 		meta = Mock()
@@ -409,3 +428,16 @@ class TestDocumentHandler(IntegrationTestCase):
 			plan = self.apply_spec(document_spec(category="declared"))
 		self.assertEqual(len(plan.unstable), 1)
 		self.assertEqual(plan.unstable[0].differences["category"], ("normalized", "declared"))
+
+	def test_unreadable_match_is_not_treated_as_missing(self):
+		self.apply_spec(document_spec(category="private"))
+		original = frappe.permissions.has_permission
+
+		def allowed(doctype, ptype="read", doc=None, **kwargs):
+			if doctype == DOCTYPE and doc is not None:
+				return False
+			return original(doctype, ptype, doc=doc, **kwargs)
+
+		with patch("frappe.permissions.has_permission", side_effect=allowed):
+			with self.assertRaises(frappe.PermissionError):
+				self.handler.read(document_spec())

@@ -82,7 +82,7 @@ class DocumentHandler(Handler):
 		if meta.issingle or meta.istable or meta.is_virtual:
 			raise ProvisioningError(f"DocType '{doctype}' must be a stored, non-Single parent DocType")
 		frappe.has_permission(doctype, "read", throw=True)
-		permitted = get_permitted_fields(doctype, ptype="read")
+		permitted = get_permitted_fields(doctype, permission_type="read")
 		identifiers = spec["identity"].get("fields", {})
 		for name, value in {**identifiers, **spec["fields"]}.items():
 			df = meta.get_field(name)
