@@ -29,7 +29,9 @@ def get_manifest_files() -> list[tuple[str, Path]]:
 			if not path.is_relative_to(app_path):
 				raise ProvisioningError(f"manifest path '{entry}' declared by '{app}' is outside the app")
 			if path.is_dir():
-				files.extend((app, file) for file in sorted(path.glob("*.json")))
+				for file in sorted(path.glob("*.json")):
+					checked_file(file, app_path, app)
+					files.append((app, file))
 			elif path.is_file():
 				files.append((app, path))
 			else:
@@ -45,9 +47,11 @@ def load_resources(handlers: dict[str, Handler]) -> list[Resource]:
 	errors = []
 
 	for app, file in get_manifest_files():
-		relative_path = file.relative_to(Path(frappe.get_app_path(app)).resolve()).as_posix()
+		app_path = Path(frappe.get_app_path(app)).resolve()
+		resolved = checked_file(file, app_path, app)
+		relative_path = file.relative_to(app_path).as_posix()
 		try:
-			content = loads(file.read_text(encoding="utf-8"))
+			content = loads(resolved.read_text(encoding="utf-8"))
 		except ValueError as e:
 			errors.append(f"{app}:{relative_path}: invalid JSON: {e}")
 			continue
@@ -145,3 +149,12 @@ def find_duplicates(resources: list[Resource]) -> list[str]:
 		else:
 			seen[identity] = resource
 	return errors
+
+
+def checked_file(path: Path, app_path: Path, app: str) -> Path:
+	resolved = path.resolve()
+	if not resolved.is_relative_to(app_path):
+		raise ProvisioningError(f"manifest file '{path.name}' declared by '{app}' is outside the app")
+	if not resolved.is_file():
+		raise ProvisioningError(f"manifest file '{path.name}' declared by '{app}' is not a file")
+	return resolved

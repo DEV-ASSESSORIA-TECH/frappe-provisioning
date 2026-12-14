@@ -1,10 +1,13 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
 from unittest.mock import patch
 
 import frappe
 
 from frappe_provisioning import engine
 from frappe_provisioning.engine import policies
-from frappe_provisioning.engine.manifest import get_manifest_files
+from frappe_provisioning.engine.manifest import get_manifest_files, load_resources
 from frappe_provisioning.engine.registry import get_handlers
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.handlers.custom_field import CustomFieldHandler
@@ -113,3 +116,34 @@ class TestManifestDiscovery(IntegrationTestCase):
 			engine.apply()
 			self.assertTrue(frappe.db.exists("Custom Field", "ToDo-provisioning_test_hook"))
 			self.assertEqual(engine.plan().writes, [])
+
+
+class TestManifestPaths(TestCase):
+	def test_directory_file_symlinks_cannot_escape_and_are_rechecked_before_reads(self):
+		with TemporaryDirectory(prefix="provisioning-paths-") as directory:
+			base = Path(directory)
+			app = base / "app"
+			(app / "manifests").mkdir(parents=True)
+			external = base / "outside.json"
+			external.write_text('{"resources":[]}')
+			internal = app / "internal.json"
+			internal.write_text('{"resources":[]}')
+			link = app / "manifests" / "linked.json"
+			link.symlink_to(external)
+			with (
+				patch("frappe.get_installed_apps", return_value=["app"]),
+				patch("frappe.get_app_path", return_value=str(app)),
+				patch("frappe.get_hooks", return_value=["manifests"]),
+			):
+				with self.assertRaisesRegex(ProvisioningError, "outside the app"):
+					get_manifest_files()
+				link.unlink()
+				link.symlink_to(internal)
+				files = get_manifest_files()
+				self.assertEqual(len(files), 1)
+				self.assertEqual(load_resources({}), [])
+				link.unlink()
+				link.symlink_to(external)
+				with patch("frappe_provisioning.engine.manifest.get_manifest_files", return_value=files):
+					with self.assertRaisesRegex(ProvisioningError, "outside the app"):
+						load_resources({})

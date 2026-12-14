@@ -15,7 +15,7 @@ Cada entrada é um caminho relativo ao pacote da aplicação, o diretório que c
 - diretório: todos os arquivos `*.json` contidos nele, em ordem de nome, sem recursão;
 - arquivo: somente esse arquivo.
 
-Os caminhos devem ser textos e permanecer dentro do pacote da aplicação. Os arquivos são lidos em UTF-8.
+Os caminhos devem ser textos e permanecer dentro do pacote da aplicação. Cada arquivo encontrado é resolvido e verificado na descoberta e antes da leitura, incluindo links simbólicos dentro dos diretórios. Os arquivos são lidos em UTF-8.
 
 As aplicações são lidas na ordem de instalação.
 

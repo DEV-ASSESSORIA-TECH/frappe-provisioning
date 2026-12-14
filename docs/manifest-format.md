@@ -15,7 +15,7 @@ Each entry is a path relative to the app's package directory (the directory that
 - a directory: every `*.json` file in it, in name order, not recursive;
 - a file: that file.
 
-Paths must be strings and stay inside the app's package directory. Files are read as UTF-8.
+Paths must be strings and stay inside the app's package directory. Each discovered file is resolved and checked during discovery and before reading, including symbolic links inside directories. Files are read as UTF-8.
 
 Apps are read in installation order.
 
