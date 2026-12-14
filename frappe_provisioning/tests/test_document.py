@@ -199,6 +199,7 @@ class TestDocumentHandler(IntegrationTestCase):
 			super().tearDownClass()
 
 	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
 		self.handler = DocumentHandler()
 		self.handlers = {"document": self.handler}
 		original_hooks = frappe.get_hooks
