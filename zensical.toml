@@ -8,19 +8,23 @@ strict = true
 exclude_docs = "/pt-br/"
 nav = [
   { "Home" = "index.md" },
-  { "Concepts" = "concepts.md" },
-  { "Manifests" = "manifest-format.md" },
-  { "Resource types" = "resource-types.md" },
-  { "Architecture" = "architecture.md" },
-  { "Development" = "development.md" },
-  { "Compatibility" = "compatibility.md" },
-  { "Automation" = "automation.md" },
+  { "User guide" = [
+    { "Concepts" = "concepts.md" },
+    { "Manifests" = "manifest-format.md" },
+    { "Resource types" = "resource-types.md" },
+  ] },
+  { "Development" = [
+    { "Architecture" = "architecture.md" },
+    { "Contributing and tests" = "development.md" },
+    { "Compatibility" = "compatibility.md" },
+    { "Automation" = "automation.md" },
+  ] },
   { "Roadmap" = "roadmap.md" },
 ]
 
 [project.theme]
 language = "en"
-features = ["navigation.sections", "navigation.top", "content.code.copy", "content.action.edit", "search.highlight"]
+features = ["navigation.sections", "navigation.path", "navigation.top", "content.code.copy", "content.action.edit", "search.highlight"]
 
 [project.validation]
 invalid_links = true
@@ -36,3 +40,20 @@ alternate = [
 pymdownx.superfences.custom_fences = [
   { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
 ]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Use system preference"

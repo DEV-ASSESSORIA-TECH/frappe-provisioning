@@ -17,6 +17,8 @@ Dependabot opens weekly Actions and Python dependency PRs. Patch/minor updates a
 
 ## Documentation
 
+Navigation groups pages under User guide and Development without changing page URLs. The header offers system, light and dark themes. Both configurations use native Zensical navigation, palette and Mermaid SVG support.
+
 `docs/` is the canonical English source; `docs/pt-br/` contains its manual Brazilian Portuguese translation. The header language selector links to English at the existing site root and Portuguese at `/pt-br/`. Documentation dependencies are in `requirements/docs.txt`.
 
 ```bash

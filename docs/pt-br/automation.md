@@ -17,6 +17,8 @@ O Dependabot abre PRs semanais para dependências Python e Actions. Atualizaçõ
 
 ## Documentação
 
+A navegação agrupa páginas em Guia de uso e Desenvolvimento sem alterar as URLs. O cabeçalho oferece os temas do sistema, claro e escuro. As duas configurações utilizam recursos nativos do Zensical para navegação, paleta e SVG por Mermaid.
+
 `docs/` contém a fonte principal em inglês. `docs/pt-br/` contém a tradução manual. O seletor no cabeçalho aponta para o inglês na URL principal e para o português em `/pt-br/`. Dependências de documentação ficam em `requirements/docs.txt`.
 
 ```bash

@@ -9,19 +9,23 @@ site_dir = "site/pt-br"
 strict = true
 nav = [
   { "Início" = "index.md" },
-  { "Conceitos" = "concepts.md" },
-  { "Manifests" = "manifest-format.md" },
-  { "Tipos de recurso" = "resource-types.md" },
-  { "Arquitetura" = "architecture.md" },
-  { "Desenvolvimento" = "development.md" },
-  { "Compatibilidade" = "compatibility.md" },
-  { "Automação" = "automation.md" },
+  { "Guia de uso" = [
+    { "Conceitos" = "concepts.md" },
+    { "Manifests" = "manifest-format.md" },
+    { "Tipos de recurso" = "resource-types.md" },
+  ] },
+  { "Desenvolvimento" = [
+    { "Arquitetura" = "architecture.md" },
+    { "Contribuição e testes" = "development.md" },
+    { "Compatibilidade" = "compatibility.md" },
+    { "Automação" = "automation.md" },
+  ] },
   { "Roadmap" = "roadmap.md" },
 ]
 
 [project.theme]
 language = "pt-BR"
-features = ["navigation.sections", "navigation.top", "content.code.copy", "content.action.edit", "search.highlight"]
+features = ["navigation.sections", "navigation.path", "navigation.top", "content.code.copy", "content.action.edit", "search.highlight"]
 
 [project.validation]
 invalid_links = true
@@ -37,3 +41,20 @@ alternate = [
 pymdownx.superfences.custom_fences = [
   { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
 ]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Mudar para o modo claro"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Mudar para o modo escuro"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Usar a preferência do sistema"
