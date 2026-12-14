@@ -1,0 +1,110 @@
+# Formato dos manifests
+
+Um manifest é um arquivo JSON distribuído por uma aplicação consumidora.
+
+## Declaração de manifests
+
+No `hooks.py` da aplicação consumidora:
+
+```python
+provisioning_manifests = ["manifests"]
+```
+
+Cada entrada é um caminho relativo ao pacote da aplicação, o diretório que contém `hooks.py`:
+
+- diretório: todos os arquivos `*.json` contidos nele, em ordem de nome, sem recursão;
+- arquivo: somente esse arquivo.
+
+Os caminhos devem ser textos e permanecer dentro do pacote da aplicação. Os arquivos são lidos em UTF-8.
+
+As aplicações são lidas na ordem de instalação.
+
+## Estrutura
+
+```json
+{
+	"policy": "managed",
+	"resources": [
+		{
+			"type": "<resource type>",
+			"policy": "default",
+			"spec": {}
+		}
+	]
+}
+```
+
+| Atributo | Nível | Obrigatório | Significado |
+|---|---|---|---|
+| `resources` | manifest | sim | Lista de recursos. |
+| `policy` | manifest | não | Política dos recursos que não definem uma. |
+| `type` | recurso | sim | Tipo de recurso com handler registrado. |
+| `policy` | recurso | quando o manifest não define | Política deste recurso. |
+| `spec` | recurso | sim | Atributos do recurso; seu significado é definido pelo handler. |
+| `id` | recurso | não | ID da declaração com escopo por aplicação, independente da chave do handler. |
+| `depends_on` | recurso | não | Lista de IDs de pré-requisitos; consultar [dependências](#ids-de-recursos-e-dependencias). |
+
+Atributos desconhecidos causam erro.
+
+## Políticas
+
+| Política | Recurso ausente | Recurso diferente | Recurso correspondente |
+|---|---|---|---|
+| `default` | cria | nenhuma ação | nenhuma ação |
+| `managed` | cria | atualiza os atributos diferentes | nenhuma ação |
+| `validate` | violação | violação | nenhuma ação |
+
+Somente atributos presentes na spec são comparados. Valores são comparados como texto, com `null` equivalente a `""` e `true` equivalente a `1`.
+
+## Validação
+
+Todos os manifests são validados antes do planejamento. Os erros são apresentados em conjunto, com sua origem (`app:path#index`). Um manifest é inválido quando:
+
+- não é JSON válido ou não é um objeto JSON;
+- contém atributos desconhecidos;
+- utiliza um tipo de recurso ou política desconhecidos;
+- tem uma spec rejeitada pelo handler; atributos de identidade devem ser textos não vazios;
+- declara um recurso já declarado em outro local, com o mesmo tipo e chave.
+
+## IDs de recursos e dependências
+
+O `id` opcional identifica uma declaração dentro da aplicação consumidora, entre manifests e tipos de recurso. Não substitui a chave do handler nem o nome do documento.
+
+- IDs começam com uma letra ASCII ou número. Os demais caracteres podem ser letras ASCII, números, `_`, `-` ou `.`.
+- `depends_on` é uma lista opcional de IDs. Um ID sem prefixo pertence à aplicação declarante; `app:id` aponta para outra aplicação.
+- O alvo deve declarar um ID explícito. IDs são únicos por aplicação.
+- Alvos repetidos, inclusive equivalências com e sem prefixo, alvos inexistentes, autorreferências e ciclos causam erro.
+- Todos os recursos carregados participam, inclusive os inalterados e os de validação. Uma violação bloqueia toda a aplicação.
+
+```json
+{
+  "policy": "managed",
+  "resources": [
+    {
+      "type": "custom_field",
+      "id": "review_note",
+      "spec": {
+        "dt": "ToDo",
+        "fieldname": "review_note",
+        "fieldtype": "Small Text",
+        "label": "Review Note"
+      }
+    },
+    {
+      "type": "property_setter",
+      "id": "review_note_label",
+      "depends_on": ["review_note"],
+      "spec": {
+        "doc_type": "ToDo",
+        "field_name": "review_note",
+        "property": "label",
+        "value": "Internal Review"
+      }
+    }
+  ]
+}
+```
+
+O grafo completo é validado antes dos handlers lerem o estado dos recursos. Dependências têm precedência sobre a ordem dos handlers. Entre recursos disponíveis, o motor ordena por `order` do handler, tipo e posição da declaração.
+
+Dependências garantem ordem de execução; não disponibilizam schema durante a validação inicial dos manifests. Os valores das specs permanecem literais.

@@ -8,7 +8,7 @@
 - Unit: standalone engine tests on Python 3.11 and 3.14.
 - Server: all test categories and JUnit reports on disposable Bench/site on both [compatibility baselines](compatibility.md#ci-baselines).
 - Package: wheel/sdist build, Twine validation and package content/version checks.
-- Documentation: strict Zensical build, including internal links and anchors.
+- Documentation: manual translation coverage and strict Zensical builds, including internal links and anchors in both languages.
 - Required checks: fails if any preceding validation fails, is cancelled or is skipped.
 
 CI database containers use an isolated test network without TLS; the runner's MariaDB client disables TLS for these disposable databases. JUnit reports use absolute Bench log paths because Frappe changes the working directory. Server failures preserve logs for seven days. Scheduled runs follow upstream branches; other runs use pinned Frappe tags. Actions are pinned to commit SHAs.
@@ -17,13 +17,16 @@ Dependabot opens weekly Actions and Python dependency PRs. Patch/minor updates a
 
 ## Documentation
 
-`docs/` is the source of the Zensical site. Documentation dependencies are in `requirements/docs.txt`.
+`docs/` is the canonical English source; `docs/pt-br/` contains its manual Brazilian Portuguese translation. The header language selector links to English at the existing site root and Portuguese at `/pt-br/`. Documentation dependencies are in `requirements/docs.txt`.
 
 ```bash
 python -m pip install -r requirements/docs.txt
 zensical serve
 zensical build --clean --strict
+zensical build --config-file zensical.pt-br.toml --clean --strict
 ```
+
+The English configuration excludes `docs/pt-br/`. The Portuguese configuration uses that directory as its source and writes to `site/pt-br/`. Build English before Portuguese to assemble the complete `site/` artifact. Preview Portuguese with `zensical serve --config-file zensical.pt-br.toml`.
 
 The Pages workflow downloads the documentation artifact from successful CI for the exact current `main` commit. It publishes to [GitHub Pages](https://dev-assessoria-tech.github.io/frappe-provisioning/) and checks published HTML, linked pages, stylesheets, scripts and other same-site assets over HTTP.
 

@@ -20,7 +20,9 @@ pre-commit install
 
 ## Language
 
-English everywhere: code, comments, docstrings, documentation, commit messages, file and directory names. User-facing strings are written in English inside `_()`.
+English is used for code, comments, docstrings, canonical documentation, commit messages, file and directory names. User-facing strings are written in English inside `_()`.
+
+`docs/pt-br/` contains a manually maintained Brazilian Portuguese translation. Translate prose and navigation; preserve identifiers, commands and code examples.
 
 ## Naming
 
@@ -51,7 +53,7 @@ bench --site <site> set-config allow_tests true
 bench --site <site> run-tests --app frappe_provisioning --test-category all
 ```
 
-Frappe v16 requires `--test-category all` to include integration tests. Omit that option on v15.
+On Frappe v16, `--test-category all` explicitly selects all test categories. Omit that option on v15.
 
 ## Git
 
@@ -71,6 +73,8 @@ Documentation describes the project as it is now.
 - Documentation changes in the same commit as the behaviour it describes. What is no longer true is deleted, not marked obsolete.
 - Each fact lives in one place. Elsewhere, link to it.
 - Short: lists, tables and examples over paragraphs.
+- English pages stay in `docs/`; matching manual translations stay in `docs/pt-br/` with the same relative paths.
+- Update the Portuguese translation in the same commit as its English source. CI checks page coverage and builds both languages with strict link validation.
 
 ## Standalone checks
 

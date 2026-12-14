@@ -5,6 +5,7 @@ site_url = "https://dev-assessoria-tech.github.io/frappe-provisioning/"
 repo_url = "https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning"
 edit_uri = "edit/main/docs/"
 strict = true
+exclude_docs = "/pt-br/"
 nav = [
   { "Home" = "index.md" },
   { "Concepts" = "concepts.md" },
@@ -24,3 +25,9 @@ features = ["navigation.sections", "navigation.top", "content.code.copy", "conte
 [project.validation]
 invalid_links = true
 invalid_link_anchors = true
+
+[project.extra]
+alternate = [
+  { name = "English", link = "/frappe-provisioning/", lang = "en" },
+  { name = "Português (Brasil)", link = "/frappe-provisioning/pt-br/", lang = "pt-BR" },
+]

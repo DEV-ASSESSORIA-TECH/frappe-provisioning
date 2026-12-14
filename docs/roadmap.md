@@ -79,7 +79,8 @@ Status changes accompany behaviour changes. Configured workflows are not evidenc
 | Package verification | P0 | In review | Flit | Wheel and sdist build; contents, metadata and versions agree. |
 | Scheduled upstream compatibility checks | P1 | Partial | Integration matrix | Workflow configured; first remote branch-head run is unverified. |
 | Dependabot | P1 | In review | Dependency manifests | Weekly patch/minor grouping is configured; default-branch validation and automated dependency PR creation are verified. |
-| Release automation | P1 | Partial | CI, GitHub App | Workflow and package checks implemented; restricted App credentials and remote release verification are pending. |
+| Release automation | P1 | Partial | CI, GitHub App | Workflow and package checks implemented; release App operation is verified and full release-cycle verification remains separate. |
 | Zensical documentation build | P1 | In review | Documentation dependencies | Strict build rejects invalid internal links and anchors. |
-| GitHub Pages publication | P1 | Partial | Documentation build, CI, repository settings | Strict build and HTTP checker pass locally; Pages deployment and public HTTP checks require a successful main CI run. |
-| Repository activation | P1 | Partial | Admin settings and credentials | Pages Actions source and strict Required checks protection are configured; release App credentials and remote publication verification remain pending. |
+| Manual English and pt-BR documentation | P1 | In review | Documentation build | English retains its root URL; complete pt-BR translation has a language selector, page coverage and strict validation. |
+| GitHub Pages publication | P1 | In review | Documentation build, CI, repository settings | Publication follows successful main CI; deployed pages and referenced assets pass HTTP checks. |
+| Repository activation | P1 | In review | Admin settings and credentials | Pages, strict Required checks and the release App are active without committed secrets. |

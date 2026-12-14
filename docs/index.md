@@ -2,6 +2,8 @@
 
 Declarative configuration provisioning for Frappe apps.
 
+English is the canonical source. A [Brazilian Portuguese translation](https://dev-assessoria-tech.github.io/frappe-provisioning/pt-br/) is maintained manually.
+
 Consumer apps declare JSON manifests through hooks. The engine compares them with the site, reports a plan and applies changes through registered handlers.
 
 - [Manifest format and policies](manifest-format.md)

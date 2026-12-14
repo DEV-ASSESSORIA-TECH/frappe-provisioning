@@ -1,0 +1,34 @@
+[project]
+site_name = "Frappe Provisioning"
+site_description = "Provisionamento declarativo de configurações para aplicações Frappe"
+site_url = "https://dev-assessoria-tech.github.io/frappe-provisioning/pt-br/"
+repo_url = "https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning"
+edit_uri = "edit/main/docs/pt-br/"
+docs_dir = "docs/pt-br"
+site_dir = "site/pt-br"
+strict = true
+nav = [
+  { "Início" = "index.md" },
+  { "Conceitos" = "concepts.md" },
+  { "Manifests" = "manifest-format.md" },
+  { "Tipos de recurso" = "resource-types.md" },
+  { "Arquitetura" = "architecture.md" },
+  { "Desenvolvimento" = "development.md" },
+  { "Compatibilidade" = "compatibility.md" },
+  { "Automação" = "automation.md" },
+  { "Roadmap" = "roadmap.md" },
+]
+
+[project.theme]
+language = "pt-BR"
+features = ["navigation.sections", "navigation.top", "content.code.copy", "content.action.edit", "search.highlight"]
+
+[project.validation]
+invalid_links = true
+invalid_link_anchors = true
+
+[project.extra]
+alternate = [
+  { name = "English", link = "/frappe-provisioning/", lang = "en" },
+  { name = "Português (Brasil)", link = "/frappe-provisioning/pt-br/", lang = "pt-BR" },
+]

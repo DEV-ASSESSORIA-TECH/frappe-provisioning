@@ -13,12 +13,12 @@ A Custom Field. The spec uses the attributes of the Custom Field DocType.
 | any other Custom Field attribute | no | `label`, `fieldtype`, `options`, `insert_after`, `reqd`, `hidden`, ... |
 
 - Key: `<dt>-<fieldname>`, the name of the Custom Field document.
-- Applied before other resource types (`order` 10).
+- Default handler order: 10. Explicit dependencies take precedence.
 - Created fields are marked `is_system_generated`.
 - `doctype`, `name` and `is_system_generated` cannot be declared.
 - A fieldname that is a standard field of the DocType is an error when planning.
 - Attribute values are strings, numbers, booleans or null.
-- All custom fields of an apply are written first; then each DocType's table is altered once. On MariaDB the alteration commits the transaction.
+- Each contiguous custom-field batch is written first; then each affected DocType's table is altered once. On MariaDB the alteration commits the transaction.
 
 ```json
 {
@@ -47,7 +47,7 @@ A Property Setter: overrides one property of a DocType, or of one of its fields.
 | `property_type` | no | Field type of the property. Defaults to the type in the DocField or DocType definition. |
 
 - Key: `<doc_type>-<field_name or "main">-<property>`, the name of the Property Setter document.
-- Applied after custom fields (`order` 20), so a manifest can set properties of the custom fields it declares.
+- Default handler order: 20, after custom fields unless dependencies override it, so a manifest can set properties of the custom fields it declares.
 - Created property setters are marked `is_system_generated`.
 - `value` is a string, number, boolean or null.
 - An existing property setter is found by `doc_type`, `field_name` and `property`, or by its name.

@@ -16,6 +16,8 @@ Shipped resource types: `custom_field`, `property_setter`. See the [roadmap](doc
 
 ## Documentation
 
+[Português (Brasil)](docs/pt-br/index.md)
+
 [Documentation site](https://dev-assessoria-tech.github.io/frappe-provisioning/) · [Publication and activation](docs/automation.md)
 
 - [Concepts](docs/concepts.md)
