@@ -111,7 +111,7 @@ class TestDocumentTables(ResourceTests, IntegrationTestCase):
 			self.spec([{"code": "a"}], table_name="locked_rows"),
 			self.spec([{"code": "a", "missing": "x"}]),
 			self.spec([{"code": "a"}], table_name="note"),
-			self.spec([{"code": "a"}], key=["payload"]),
+			self.spec([{"code": "a", "payload": "json-key"}], key=["payload"]),
 		]
 		for spec in invalid:
 			with self.subTest(spec=spec), self.assertRaises(ProvisioningError):
