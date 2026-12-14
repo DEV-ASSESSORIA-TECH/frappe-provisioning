@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.2.0](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.1.0...v0.2.0) (2026-12-14)
+
+
+### Features
+
+* **api:** support embedded provisioning through consumer hooks ([9a189f1](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/9a189f1d76e98c3bd90daec125b5403bb7539f62))
+
+
+### Bug Fixes
+
+* **automation:** preserve publication gates with selective checks ([0c31eb8](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/0c31eb8cc910566bf75e9e1566c18991e22fc5f2))
+* **ci:** handle missing bases and lint documentation Python ([4ed4a8f](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/4ed4a8f10d598d31cdc289a985801e5155b97f5d))
+* **ci:** retain job provenance across partial reruns ([ca6c941](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/ca6c941de076f08babac59b1ede5c857189a3798))
+* **ci:** strip credentials from cross-origin redirects ([60fe3cd](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/60fe3cd2f2e7ebdeec0e788112063eab75a2fb99))
+* **ci:** verify checkout provenance and documentation inputs ([de0f0f8](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/de0f0f89058d5d62bcc19bd007fd02273c852190))
+* **pages:** honor current deployment status and read permissions ([5080360](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/5080360f250819d6142d079b496d3b7397cd77e1))
+* **pages:** publish after documentation approval without waiting for server tests ([c316ec9](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/c316ec977b924d9d273e9e5398abdeefce432863))
+
+
+### Performance Improvements
+
+* **ci:** locate evidence by fingerprint within a bounded lookup ([cf0f7ea](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/cf0f7eab50bbc01cdeb4d1d933b2c0e5ab3ce796))
+
+
+### Documentation
+
+* present library and app adoption paths ([c420b0d](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/c420b0da7d223939068fa7c420ca1f0bc7aede0f))
+* **roadmap:** define embedded usage and selective validation ([8012410](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/80124109bb6b690b17183c5b95fe17128fa32a90))
+
 ## [0.1.0](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.0.1...v0.1.0) (2026-12-14)
 
 ### Features
