@@ -69,3 +69,5 @@ CI uses read-only Contents/Actions access; PR code and artifacts are never execu
 Artifact and log redirects strip credentials when changing origin. HTTPS downloads cannot downgrade to HTTP.
 
 Unavailable diff bases force fresh validation of all groups instead of failing planning. Python files under documentation and its tests invalidate Python lint as well as documentation checks; prose-only edits do not invalidate server tests.
+
+Evidence records each matrix job ID and its executed attempt. Partial reruns retain successful jobs from earlier attempts without renewing their timestamps; newer failed executions supersede older successes.

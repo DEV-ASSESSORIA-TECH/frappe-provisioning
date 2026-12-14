@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 GROUPS = ("linters", "unit", "server", "package", "automation", "docs")
-VERSION = 1
+VERSION = 2
 JOBS = {
 	"linters": ["Linters"],
 	"unit": ["Unit / Python 3.11", "Unit / Python 3.14"],

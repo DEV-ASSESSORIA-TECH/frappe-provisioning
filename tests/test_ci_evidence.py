@@ -33,11 +33,43 @@ class FakeGitHub:
 			for names in JOBS.values()
 			for name in names
 		]
-		self.origin = {"run_id": 42, "attempt": 1, "sha": "commit"}
+		for number, job in enumerate(self.jobs, 1):
+			job["id"] = number
+		self.jobs.append(
+			{
+				"name": "Validation plan",
+				"id": 99,
+				"status": "completed",
+				"conclusion": "success",
+				"completed_at": NOW.isoformat(),
+			}
+		)
+		self.origin = {
+			"run_id": 42,
+			"attempt": 1,
+			"sha": "commit",
+			"proof_attempt": 1,
+			"jobs": {
+				job["name"]: {"id": job["id"], "attempt": 1}
+				for job in self.jobs
+				if job["name"] in JOBS["unit"]
+			},
+		}
+
 		self.record = {
 			"version": VERSION,
 			"fingerprints": self.hashes,
-			"origins": dict.fromkeys(GROUPS, self.origin),
+			"origins": {
+				group: {
+					**self.origin,
+					"jobs": {
+						job["name"]: {"id": job["id"], "attempt": 1}
+						for job in self.jobs
+						if job["name"] in JOBS[group]
+					},
+				}
+				for group in GROUPS
+			},
 		}
 
 	def get(self, path):
@@ -175,6 +207,28 @@ class TestVerifiedOrigins(TestCase):
 		reuse(plan, self.api)
 		self.assertTrue(plan["groups"]["server"]["run"])
 		self.assertFalse(plan["groups"]["docs"]["run"])
+
+	def test_partial_rerun_retains_successful_jobs_and_their_original_attempts(self):
+		first = deepcopy(self.api.jobs)
+		second = [{**job, "id": job["id"] + 100} for job in first if job["name"] in JOBS["docs"]]
+		self.api.run["run_attempt"] = 2
+
+		def pages(path, key):
+			return iter(second if "/attempts/2/" in path else first)
+
+		self.api.pages = pages
+		current = {"sha": "commit", "tree": "tree", "fingerprints": self.api.hashes}
+		plan = {**current, "event": "push", "groups": {g: {"run": True} for g in GROUPS}}
+		results = {g: {"result": "success"} for g in GROUPS}
+		results["changes"] = {"result": "success"}
+		with patch("scripts.ci_evidence.identity", return_value=current):
+			record, failed = collect(plan, results, self.api, 42, 2)
+		self.assertFalse(failed)
+		self.assertEqual(record["origins"]["unit"]["jobs"]["Unit / Python 3.11"]["attempt"], 1)
+		self.assertEqual(record["origins"]["docs"]["jobs"]["Documentation"]["attempt"], 2)
+		verify_origin(self.api, record["origins"]["unit"], "unit", "fingerprint", now=NOW)
+		verify_origin(self.api, self.api.record["origins"]["unit"], "unit", "fingerprint", now=NOW)
+		verify_origin(self.api, record["origins"]["docs"], "docs", "fingerprint", now=NOW)
 
 
 class TestEvidenceTransport(TestCase):

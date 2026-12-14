@@ -124,9 +124,33 @@ class GitHub:
 			raise ValueError("malformed evidence record")
 		if record["repository"] != self.repository or record["version"] != VERSION:
 			raise ValueError("foreign evidence or unsupported format")
-		if record["run_id"] != run["id"] or record["attempt"] != run["run_attempt"]:
+		if record["run_id"] != run["id"] or not 1 <= record["attempt"] <= run["run_attempt"]:
 			raise ValueError("evidence belongs to another run attempt")
 		return record
+
+
+def effective_jobs(api, run_id, attempt, names):
+	"""Resolve each named job to its latest executed attempt."""
+	if not isinstance(attempt, int) or not 1 <= attempt <= 51:
+		raise ValueError("invalid workflow attempt")
+	pending = set(names)
+	resolved = {}
+	for number in range(attempt, 0, -1):
+		jobs = list(api.pages(f"/actions/runs/{run_id}/attempts/{number}/jobs", "jobs"))
+		for name in list(pending):
+			matches = [job for job in jobs if job["name"] == name and job["conclusion"] != "skipped"]
+			if len(matches) > 1:
+				raise ValueError(f"ambiguous executed job: {name}")
+			if matches:
+				resolved[name] = {**matches[0], "attempt": number}
+				pending.remove(name)
+		if not pending:
+			break
+	return resolved
+
+
+def job_references(jobs, names):
+	return {name: {"id": jobs[name]["id"], "attempt": jobs[name]["attempt"]} for name in names}
 
 
 def verify_origin(api, origin, group, expected, *, now=None):
@@ -138,14 +162,14 @@ def verify_origin(api, origin, group, expected, *, now=None):
 	if (
 		run["status"] != "completed"
 		or run["conclusion"] not in {"success", "failure"}
-		or run["run_attempt"] != attempt
+		or run["run_attempt"] < attempt
 		or run["path"] != ".github/workflows/ci.yml"
 		or run["repository"]["full_name"] != api.repository
 		or run["event"] not in {"push", "pull_request", "workflow_dispatch"}
 	):
 		raise ValueError("untrusted or incomplete validation run")
 	commit, actual = api.content(sha)
-	if api.tested_content(run_id, attempt) != (sha, commit["tree"]["sha"]):
+	if api.tested_content(run_id, origin["proof_attempt"]) != (sha, commit["tree"]["sha"]):
 		raise ValueError("origin differs from runner-recorded checkout")
 	if run["event"] == "pull_request":
 		parents = [parent["sha"] for parent in commit["parents"]]
@@ -155,17 +179,19 @@ def verify_origin(api, origin, group, expected, *, now=None):
 		raise ValueError("validation commit differs from workflow commit")
 	if actual[group] != expected:
 		raise ValueError("validation inputs differ")
-	jobs = list(api.pages(f"/actions/runs/{run_id}/attempts/{attempt}/jobs", "jobs"))
+	jobs = effective_jobs(api, run_id, run["run_attempt"], JOBS[group])
+	if set(jobs) != set(JOBS[group]) or job_references(jobs, JOBS[group]) != origin["jobs"]:
+		raise ValueError("original jobs are missing or superseded by another execution")
 	completed = []
 	for name in JOBS[group]:
-		matches = [job for job in jobs if job["name"] == name]
-		if len(matches) != 1 or matches[0]["status"] != "completed" or matches[0]["conclusion"] != "success":
+		job = jobs[name]
+		if job["status"] != "completed" or job["conclusion"] != "success":
 			raise ValueError(f"required original job did not pass: {name}")
-		stamp = datetime.fromisoformat(matches[0]["completed_at"].replace("Z", "+00:00"))
+		stamp = datetime.fromisoformat(job["completed_at"].replace("Z", "+00:00"))
 		if not timedelta(0) <= now - stamp <= MAX_AGE:
 			raise ValueError("expired or future validation")
 		completed.append(stamp)
-	return {"run_id": run_id, "attempt": attempt, "sha": sha, "completed_at": max(completed).isoformat()}
+	return {**origin, "completed_at": max(completed).isoformat()}
 
 
 def reuse(plan, api, *, force=False):
@@ -206,21 +232,27 @@ def collect(plan, results, api, run_id, attempt):
 	current = identity()
 	if any(plan[key] != current[key] for key in ("sha", "tree", "fingerprints")):
 		raise ValueError("plan does not describe checked-out content")
-	jobs = list(api.pages(f"/actions/runs/{run_id}/attempts/{attempt}/jobs", "jobs"))
+	names = {name for group in GROUPS for name in JOBS[group]} | {"Validation plan"}
+	jobs = effective_jobs(api, run_id, attempt, names)
+	proof = jobs.get("Validation plan")
 	origins, failed = {}, []
 	for group, decision in plan["groups"].items():
 		if decision["run"]:
-			matches = [job for job in jobs if job["name"] in JOBS[group]]
+			matches = [jobs[name] for name in JOBS[group] if name in jobs]
 			if (
 				results[group]["result"] == "success"
 				and len(matches) == len(JOBS[group])
-				and {job["name"] for job in matches} == set(JOBS[group])
+				and proof
+				and proof["conclusion"] == "success"
+				and proof["status"] == "completed"
 				and all(job["conclusion"] == "success" and job["status"] == "completed" for job in matches)
 			):
 				origins[group] = {
 					"run_id": run_id,
 					"attempt": attempt,
 					"sha": current["sha"],
+					"proof_attempt": proof["attempt"],
+					"jobs": job_references(jobs, JOBS[group]),
 					"completed_at": max(job["completed_at"] for job in matches),
 				}
 			else:
@@ -232,6 +264,7 @@ def collect(plan, results, api, run_id, attempt):
 				failed.append(group)
 		else:
 			failed.append(group)
+
 	if results["changes"]["result"] != "success":
 		failed.append("changes")
 	record = {

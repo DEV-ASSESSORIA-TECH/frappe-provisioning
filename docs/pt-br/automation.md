@@ -69,3 +69,5 @@ CI usa Contents/Actions somente para leitura; código e artefatos de PR não exe
 Redirecionamentos de artefatos e logs removem credenciais ao mudar de origem. Downloads HTTPS não podem mudar para HTTP.
 
 Bases de diff indisponíveis forçam validação nova de todos os grupos, sem interromper o planejamento. Arquivos Python da documentação e seus testes invalidam lint Python e checks de documentação; alterações apenas de texto não invalidam testes de servidor.
+
+Evidências registram o ID e a tentativa executada de cada job da matriz. Reexecuções parciais preservam jobs aprovados de tentativas anteriores sem renovar seus prazos; execuções novas com falha substituem sucessos antigos.
