@@ -18,7 +18,7 @@ jobs:
   prepare:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.conclusion != 'cancelled' &&
        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
@@ -26,40 +26,49 @@ jobs:
       contents: read
       actions: read
     outputs:
-      source_sha: ${{ steps.ci.outputs.sha }}
+      source_sha: ${{ steps.ci.outputs.source_sha }}
+      publish: ${{ steps.ci.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
-      - name: Require successful CI for current main
+      - name: Select changed and approved documentation
         id: ci
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          python scripts/check_ci.py "$(git rev-parse HEAD)"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        run: python -m scripts.ci_pages "$(git rev-parse HEAD)"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: steps.ci.outputs.publish == 'true' && steps.ci.outputs.artifact_run != ''
         with:
           name: documentation-site
           path: site
-          run-id: ${{ steps.ci.outputs.run_id }}
+          run-id: ${{ steps.ci.outputs.artifact_run }}
           github-token: ${{ github.token }}
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - name: Build trusted publication artifact
+        if: steps.ci.outputs.publish == 'true' && steps.ci.outputs.artifact_run == ''
+        run: |
+          python -m pip install -r requirements/docs.txt
+          zensical build --clean --strict
+          zensical build --config-file zensical.pt-br.toml --clean --strict
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+        if: steps.ci.outputs.publish == 'true'
         with:
           path: site
 
   deploy:
     needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     steps:
@@ -70,6 +79,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
+      - name: Reject superseded documentation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.ci_pages --guard "$(git rev-parse HEAD)"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deploy

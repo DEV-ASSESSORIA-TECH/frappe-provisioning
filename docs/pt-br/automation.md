@@ -63,3 +63,5 @@ Os estados de publicação e ativação ficam no [roadmap](roadmap.md#compatibil
 A classificação de conteúdo seleciona jobs de código e documentação separadamente. O check obrigatório verifica todos os jobs selecionados. Execuções agendadas e `force_full` manual executam todos os grupos. Formatação Markdown, cobertura de traduções e builds estritos validam a documentação.
 
 Evidências ficam em artefatos do Actions. A reutilização verifica conteúdo Git imutável, workflow, tentativa original e jobs aprovados pela API do GitHub. Resultados expiram sete dias após o job original; reutilização não renova o prazo. Evidência ausente ou não verificável exige novas verificações. Execuções agendadas ignoram a reutilização e não comprovam as versões fixadas.
+
+Pages exige jobs de documentação verificados para o commit exato da main, mesmo quando outros grupos falham. O deployment compara o fingerprint com a última publicação aprovada e rejeita documentação superada na main. Apenas artefatos construídos na main são reutilizados; validação somente de PR exige build na main sem repetir lint. Releases preservam aprovação de CI no commit exato da main e reconstroem pacotes no tag.

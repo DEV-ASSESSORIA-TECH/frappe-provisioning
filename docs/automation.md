@@ -63,3 +63,5 @@ Deployment and App activation status are tracked in the [roadmap](roadmap.md#com
 Content classification selects code and documentation jobs independently. The required aggregate checks every selected job. Manual `force_full` and scheduled runs execute every group. Markdown formatting, translation coverage and strict builds validate documentation.
 
 Validation evidence is stored in Actions artifacts. Reuse checks immutable Git content, workflow identity, original run attempts and successful jobs through the GitHub API. Results expire seven days after the original job; reuse never renews them. Missing or unverifiable evidence runs fresh checks. Scheduled upstream runs bypass reuse and cannot serve as pinned-baseline evidence.
+
+Pages requires verified documentation jobs for the exact main commit, even when other CI groups fail. Deployment compares the documentation fingerprint with the last successful deployment and rejects superseded main content. Only artifacts built on main are reused; PR-only validation causes a fresh build from main without repeating lint. Releases retain successful exact-main CI approval and rebuild packages at the tag.
