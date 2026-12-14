@@ -1,7 +1,7 @@
 from itertools import groupby
 
 from frappe_provisioning.engine.handler import Handler
-from frappe_provisioning.engine.planner import Plan, build_plan
+from frappe_provisioning.engine.planner import Plan, plan_resource
 from frappe_provisioning.engine.resource import ProvisioningError
 
 
@@ -19,9 +19,11 @@ def execute(plan: Plan, handlers: dict[str, Handler]) -> None:
 		)
 
 	writes = plan.writes
-	for resource_type, changes in groupby(writes, key=lambda change: change.resource.type):
-		handlers[resource_type].apply_changes(list(changes))
+	for resource_type, changes in groupby(plan.changes, key=lambda change: change.resource.type):
+		batch = Plan(list(changes)).writes
+		if batch:
+			handlers[resource_type].apply_changes(batch)
 
 	if writes:
-		check = build_plan([change.resource for change in writes], handlers)
+		check = Plan([plan_resource(change.resource, handlers[change.resource.type]) for change in writes])
 		plan.unstable = check.writes

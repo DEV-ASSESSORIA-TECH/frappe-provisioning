@@ -29,7 +29,7 @@ Terms used in code, tests and documentation. Use these words and no synonyms. Ad
 ## How they relate
 
 ```
-Consumer app ──hooks──▶ Manifests ──contain──▶ Resources (type + policy)
+Consumer app ──hooks──▶ Manifests ──contain──▶ Resources (type + policy + optional ID/dependencies)
              └─hooks──▶ Handlers ──one per──▶ Resource type
 
 Manifests + site ──▶ Plan ──▶ Apply ──▶ site changes

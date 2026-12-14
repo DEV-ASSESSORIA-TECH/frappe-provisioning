@@ -22,8 +22,8 @@ Status changes accompany behaviour changes. Configured workflows are not evidenc
 | Apply and post-write stability checks | P0 | In review | Plan | Violations block all writes; differences after save are reported. |
 | Idempotence | P0 | In review | Apply | A second plan after stable apply has no writes. |
 | Partial field management | P0 | In review | Plan | Undeclared attributes survive updates. |
-| Declarative resource IDs | P0 | Pending | Manifest validation | App-scoped IDs are distinct from handler keys and document names. |
-| Explicit dependencies | P0 | Pending | Resource IDs | Stable topological order; missing targets and cycles fail before handler reads. |
+| Declarative resource IDs | P0 | In review | Manifest validation | App-scoped IDs are distinct from handler keys and document names. |
+| Explicit dependencies | P0 | In review | Resource IDs | Stable topological order; missing targets and cycles fail before handler reads. |
 | Schema-aware planning and execution | P0 | Pending | Dependencies | Schema changes are available to dependent validation; implicit DDL commits are accounted for. |
 | Published JSON Schema | P1 | Pending | Manifest format | Editors validate structural errors against a versioned schema. |
 | Resource value references | P1 | Pending | IDs, dependencies, document identity | Generated identifiers resolve without introducing hidden ordering. |

@@ -2,13 +2,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-import frappe
-
+from frappe_provisioning.engine.dependencies import declaration_errors
 from frappe_provisioning.engine.handler import Handler
 from frappe_provisioning.engine.policies import POLICIES
 from frappe_provisioning.engine.resource import ProvisioningError, Resource, Source
 
-RESOURCE_ATTRIBUTES = {"type", "policy", "spec"}
+RESOURCE_ATTRIBUTES = {"type", "policy", "spec", "id", "depends_on"}
 MANIFEST_ATTRIBUTES = {"policy", "resources"}
 
 
@@ -18,6 +17,8 @@ def get_manifest_files() -> list[tuple[str, Path]]:
 	Each hook entry is a path relative to the app's package directory: a JSON file, or a directory
 	whose `*.json` files are read in name order. Apps are read in installation order.
 	"""
+	import frappe
+
 	files = []
 	for app in frappe.get_installed_apps():
 		app_path = Path(frappe.get_app_path(app)).resolve()
@@ -38,6 +39,8 @@ def get_manifest_files() -> list[tuple[str, Path]]:
 
 def load_resources(handlers: dict[str, Handler]) -> list[Resource]:
 	"""Read, validate and identify every declared resource. Raise with all errors found."""
+	import frappe
+
 	resources = []
 	errors = []
 
@@ -73,7 +76,7 @@ def parse_manifest(
 		f"{location}: unknown attribute '{name}'" for name in content if name not in MANIFEST_ATTRIBUTES
 	]
 	default_policy = content.get("policy")
-	if default_policy is not None and default_policy not in POLICIES:
+	if default_policy is not None and (not isinstance(default_policy, str) or default_policy not in POLICIES):
 		errors.append(f"{location}: unknown policy '{default_policy}'")
 
 	entries = content.get("resources")
@@ -99,15 +102,17 @@ def parse_resource(
 
 	errors = [f"unknown attribute '{name}'" for name in entry if name not in RESOURCE_ATTRIBUTES]
 
+	errors.extend(declaration_errors(entry))
+
 	resource_type = entry.get("type")
-	handler = handlers.get(resource_type)
+	handler = handlers.get(resource_type) if isinstance(resource_type, str) else None
 	if not handler:
 		errors.append(f"unknown resource type '{resource_type}'")
 
 	policy = entry.get("policy", default_policy)
 	if policy is None:
 		errors.append("missing policy")
-	elif policy not in POLICIES:
+	elif not isinstance(policy, str) or policy not in POLICIES:
 		errors.append(f"unknown policy '{policy}'")
 
 	spec = entry.get("spec")
@@ -119,7 +124,15 @@ def parse_resource(
 	if errors:
 		return None, errors
 
-	return Resource(resource_type, policy, spec, source, handler.key(spec)), []
+	return Resource(
+		resource_type,
+		policy,
+		spec,
+		source,
+		handler.key(spec),
+		entry.get("id"),
+		tuple(entry.get("depends_on", [])),
+	), []
 
 
 def find_duplicates(resources: list[Resource]) -> list[str]:

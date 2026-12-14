@@ -1,4 +1,4 @@
-from frappe.tests import UnitTestCase
+from unittest import TestCase
 
 from frappe_provisioning.engine import policies
 from frappe_provisioning.engine.executor import execute
@@ -17,7 +17,7 @@ def resource(name, policy="managed", **attributes):
 	return {"type": "memory", "policy": policy, "spec": {"name": name, **attributes}}
 
 
-class TestManifest(UnitTestCase):
+class TestManifest(TestCase):
 	def test_valid_manifest(self):
 		resources, errors = parse({"resources": [resource("a", label="A")]}, MemoryHandler())
 		self.assertEqual(errors, [])
@@ -73,7 +73,7 @@ class TestManifest(UnitTestCase):
 		)
 
 
-class TestPlan(UnitTestCase):
+class TestPlan(TestCase):
 	def plan(self, entries, existing=None):
 		handler = MemoryHandler(existing)
 		resources, errors = parse({"resources": entries}, handler)
@@ -121,7 +121,7 @@ class TestPlan(UnitTestCase):
 		self.assertNotEqual(normalize(0), normalize(None))
 
 
-class TestExecute(UnitTestCase):
+class TestExecute(TestCase):
 	def test_writes_creates_and_updates(self):
 		handler = MemoryHandler({"b": {"label": "Old"}, "c": {"label": "C"}})
 		resources, _ = parse(
@@ -155,7 +155,7 @@ class TestExecute(UnitTestCase):
 		self.assertEqual(second.writes, [])
 
 
-class TestReport(UnitTestCase):
+class TestReport(TestCase):
 	def test_format_plan(self):
 		handler = MemoryHandler({"b": {"label": "Old"}, "c": {"label": "C"}, "d": {"label": "D"}})
 		resources, _ = parse(

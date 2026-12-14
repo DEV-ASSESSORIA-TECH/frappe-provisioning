@@ -41,6 +41,8 @@ Apps are read in installation order.
 | `type` | resource | yes | Resource type. Must have a registered handler. |
 | `policy` | resource | if the manifest sets none | Policy for this resource. |
 | `spec` | resource | yes | Attributes of the resource. Their meaning is defined by the handler. |
+| `id` | resource | no | App-scoped declaration ID; independent of the handler key. |
+| `depends_on` | resource | no | List of prerequisite IDs; see [dependencies](#resource-ids-and-dependencies). |
 
 Unknown attributes are errors.
 
@@ -63,3 +65,46 @@ All manifests are validated before anything is planned. Every error is reported 
 - uses an unknown resource type or policy;
 - has a spec the handler rejects (identity attributes must be non-empty strings);
 - declares a resource already declared elsewhere (same type and key).
+
+## Resource IDs and dependencies
+
+An optional `id` identifies a declaration within its consumer app, across manifests and resource types. It does not replace the handler key or the document name.
+
+- IDs start with an ASCII letter or number; remaining characters are ASCII letters, numbers, `_`, `-` or `.`.
+- `depends_on` is an optional list of IDs. An unqualified ID belongs to the declaring app; `app:id` targets another app.
+- Targets must declare an explicit ID. IDs are unique per app.
+- Repeated targets (including qualified/unqualified aliases), missing targets, self-dependencies and cycles are errors.
+- Every loaded resource participates, including unchanged and validate-only resources. A violation blocks the complete apply.
+
+```json
+{
+  "policy": "managed",
+  "resources": [
+    {
+      "type": "custom_field",
+      "id": "review_note",
+      "spec": {
+        "dt": "ToDo",
+        "fieldname": "review_note",
+        "fieldtype": "Small Text",
+        "label": "Review Note"
+      }
+    },
+    {
+      "type": "property_setter",
+      "id": "review_note_label",
+      "depends_on": ["review_note"],
+      "spec": {
+        "doc_type": "ToDo",
+        "field_name": "review_note",
+        "property": "label",
+        "value": "Internal Review"
+      }
+    }
+  ]
+}
+```
+
+The complete graph is validated before handlers read resource state. Dependencies take precedence over handler order. Among ready resources, the engine orders by handler order, resource type and declaration position.
+
+Dependencies guarantee execution order; they do not make schema available during initial manifest validation. Specs retain literal values.

@@ -27,6 +27,9 @@ class Resource:
 	spec: dict[str, Any]
 	source: Source
 	key: str = field(default="")
+	id: str | None = None
+	depends_on: tuple[str, ...] = ()
 
 	def __str__(self) -> str:
-		return f"{self.type} {self.key}"
+		label = f"{self.type} {self.key}"
+		return f"{label} [{self.source.app}:{self.id}]" if self.id is not None else label

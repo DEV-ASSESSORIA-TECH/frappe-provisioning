@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from frappe_provisioning.engine import policies
+from frappe_provisioning.engine.dependencies import order_resources
 from frappe_provisioning.engine.handler import Handler
 from frappe_provisioning.engine.resource import Resource
 
@@ -37,10 +38,8 @@ class Plan:
 
 def build_plan(resources: list[Resource], handlers: dict[str, Handler]) -> Plan:
 	"""Compare every resource with the site. Writes nothing."""
-	ordered = sorted(
-		enumerate(resources), key=lambda item: (handlers[item[1].type].order, item[1].type, item[0])
-	)
-	return Plan([plan_resource(resource, handlers[resource.type]) for _, resource in ordered])
+	ordered = order_resources(resources, handlers)
+	return Plan([plan_resource(resource, handlers[resource.type]) for resource in ordered])
 
 
 def plan_resource(resource: Resource, handler: Handler) -> Change:

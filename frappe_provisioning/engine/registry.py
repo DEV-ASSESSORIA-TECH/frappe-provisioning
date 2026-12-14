@@ -1,11 +1,12 @@
-import frappe
-
 from frappe_provisioning.engine.handler import Handler
 from frappe_provisioning.engine.resource import ProvisioningError
 
 
 def get_handlers() -> dict[str, Handler]:
 	"""Return one handler instance per resource type, from the `provisioning_handlers` hook of installed apps."""
+
+	import frappe
+
 	paths: dict[str, tuple[str, str]] = {}
 
 	for app in frappe.get_installed_apps():

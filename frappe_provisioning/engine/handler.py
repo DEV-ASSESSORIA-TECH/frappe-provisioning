@@ -56,9 +56,10 @@ class Handler:
 		raise NotImplementedError
 
 	def apply_changes(self, changes: list["Change"]) -> None:
-		"""Write the creates and updates of this resource type, in order.
+		"""Write one contiguous batch of creates and updates of this type, in order.
 
-		Override to batch work shared by several resources; call the base implementation for the writes.
+		A handler may receive multiple batches when dependencies interleave resource types.
+		Override to share work within each batch; call the base implementation for the writes.
 		"""
 		from frappe_provisioning.engine import policies
 

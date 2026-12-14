@@ -21,7 +21,7 @@ def format_plan(plan: Plan) -> str:
 
 def format_change(change: Change) -> list[str]:
 	resource = change.resource
-	lines = [f"{SYMBOLS[change.action]} {change.action} {resource.type} {resource.key} ({resource.source})"]
+	lines = [f"{SYMBOLS[change.action]} {change.action} {resource} ({resource.source})"]
 	if change.action == policies.VIOLATION and not change.exists:
 		lines.append("    missing on the site")
 	lines.extend(format_differences(change))
