@@ -7,7 +7,6 @@ from unittest.mock import Mock
 from frappe_provisioning.engine import planner
 from frappe_provisioning.engine.comparison import MISSING, structured_diff
 from frappe_provisioning.engine.executor import execute
-from frappe_provisioning.engine.manifest import parse_manifest
 from frappe_provisioning.engine.report import format_plan
 from frappe_provisioning.engine.resource import ProvisioningError, Resource, Source
 from frappe_provisioning.tests.utils import MemoryHandler
@@ -189,13 +188,3 @@ class TestHandlerComparison(TestCase):
 		plan = planner.build_plan([resource({"payload": None})], {"memory": handler})
 		self.assertEqual(plan.changes[0].action, "create")
 		handler.compare.assert_not_called()
-
-	def test_document_type_is_not_registered_by_the_comparison_foundation(self):
-		parsed, errors = parse_manifest(
-			{"policy": "managed", "resources": [{"type": "document", "spec": {}}]},
-			"app",
-			"test.json",
-			{"memory": StructuredMemoryHandler()},
-		)
-		self.assertEqual(parsed, [])
-		self.assertIn("unknown resource type 'document'", errors[0])

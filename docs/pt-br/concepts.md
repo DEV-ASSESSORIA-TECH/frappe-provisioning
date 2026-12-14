@@ -12,6 +12,8 @@ Termos usados no código, nos testes e na documentação. No código, utilizar o
 | Resource type — tipo de recurso | Categoria de recurso. Cada tipo tem exatamente um handler. |
 | Resource ID — ID do recurso | Identificador opcional da declaração, com escopo por aplicação, independente da chave do handler. |
 | Dependency — dependência | Pré-requisito explícito identificado pelo ID de um recurso. |
+| Document identity — identidade do documento | Nome ou combinação de campos que localiza um documento, independente do ID da declaração. |
+| Admission — admissão | Configuração explícita por hook que permite um DocType no handler document; não concede permissões nativas. |
 | Key — chave | Texto que identifica um recurso entre os recursos do mesmo tipo, construído pelo handler a partir da spec. |
 | Spec | Atributos do recurso declarados no manifest. |
 | Source — origem | Local da declaração: aplicação, caminho do manifest e posição (`app:path#index`). |

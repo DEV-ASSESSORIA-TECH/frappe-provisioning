@@ -12,6 +12,8 @@ Terms used in code, tests and documentation. Use these words and no synonyms. Ad
 | Resource type | The kind of a resource. Each resource type has exactly one handler. |
 | Resource ID | An optional app-scoped identifier of a declaration, independent of its handler key. |
 | Dependency | An explicit prerequisite identified by a resource ID. |
+| Document identity | A name or field combination used to locate a document, independent of the declaration ID. |
+| Admission | Explicit hook configuration permitting a DocType for the document handler; grants no native permissions. |
 | Key | The string that identifies a resource among the resources of its type, built by the handler from the spec. |
 | Spec | The attributes of a resource, as declared in the manifest. |
 | Source | Where a resource is declared: app, manifest path and position (`app:path#index`). |

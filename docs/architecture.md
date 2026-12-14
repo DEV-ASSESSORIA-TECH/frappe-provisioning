@@ -61,7 +61,7 @@ A handler subclasses `frappe_provisioning.engine.handler.Handler`:
 |---|---|
 | `resource_type` | Name used in manifests. |
 | `order` | Position of this resource type when applying. |
-| `identity_fields` | Spec attributes that identify the resource; never compared or updated. Must be non-empty strings. |
+| `identity_fields` | Spec attributes that identify the resource; never compared or updated. The base validation requires non-empty strings; handlers can define structured identities. |
 | `optional_identity_fields` | Identity fields a spec may leave out. |
 | `validate(spec)` | Errors in the spec. |
 | `key(spec)` | Identity of the resource. |

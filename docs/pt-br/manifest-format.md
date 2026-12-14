@@ -63,7 +63,7 @@ Todos os manifests são validados antes do planejamento. Os erros são apresenta
 - não é JSON válido ou não é um objeto JSON;
 - contém atributos desconhecidos;
 - utiliza um tipo de recurso ou política desconhecidos;
-- tem uma spec rejeitada pelo handler; atributos de identidade devem ser textos não vazios;
+- tem uma spec rejeitada pelo handler; consultar as regras de identidade de cada handler;
 - declara um recurso já declarado em outro local, com o mesmo tipo e chave.
 
 ## IDs de recursos e dependências

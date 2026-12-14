@@ -6,7 +6,7 @@ Consumer apps declare manifests through hooks. The engine plans changes and appl
 
 ## Status
 
-Shipped resource types: `custom_field`, `property_setter`. See the [roadmap](docs/roadmap.md) for implementation and verification status.
+Shipped resource types: `custom_field`, `property_setter`, `document`. See the [roadmap](docs/roadmap.md) for implementation and verification status.
 
 ## Getting started
 

@@ -6,6 +6,7 @@ app_email = "contato@assessoriatech.com"
 app_license = "apache-2.0"
 
 provisioning_handlers = {
+	"document": "frappe_provisioning.handlers.document.DocumentHandler",
 	"custom_field": "frappe_provisioning.handlers.custom_field.CustomFieldHandler",
 	"property_setter": "frappe_provisioning.handlers.property_setter.PropertySetterHandler",
 }

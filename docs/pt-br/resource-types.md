@@ -60,3 +60,65 @@ Um Property Setter: substitui uma propriedade de um DocType ou de um de seus cam
 	"spec": {"doc_type": "ToDo", "field_name": "description", "property": "reqd", "value": 1}
 }
 ```
+
+## `document`
+
+Cria e configura parcialmente documentos comuns pelo ORM nativo com `insert()` e `save()`.
+
+Aplicações consumidoras admitem DocTypes por `provisioning_document_doctypes` em `hooks.py`. As listas das aplicações instaladas são combinadas; nenhum DocType é admitido por padrão. A admissão não concede permissões.
+
+```python
+provisioning_document_doctypes = ["Role"]
+```
+
+```json
+{
+  "type": "document",
+  "id": "reviewer_role",
+  "policy": "managed",
+  "spec": {
+    "doctype": "Role",
+    "identity": {"fields": {"role_name": "Document Reviewer"}},
+    "fields": {"desk_access": 1}
+  }
+}
+```
+
+| Atributo | Obrigatório | Significado |
+|---|---|---|
+| `doctype` | sim | DocType pai admitido e persistido. Singles, DocTypes filhos e virtuais são rejeitados. |
+| `identity` | sim | Exatamente uma das opções `{"name": "..."}` ou `{"fields": {...}}` não vazia. |
+| `fields` | sim | Objeto com campos comuns a gerenciar; um objeto vazio é permitido. |
+
+### Identidade e execução
+
+- Chave: representação JSON determinística do DocType e da identidade. IDs das declarações permanecem independentes.
+- Ordem padrão do handler: 100. Dependências explícitas têm precedência.
+- Um nome explícito é enviado para `insert(set_name=...)` nativo. Identificadores podem utilizar um ou vários campos escalares, inclusive em DocTypes com nomes gerados. Nenhum resultado significa ausente; um significa encontrado; vários causam erro.
+- Identificadores não podem ser null, vazios, listas ou objetos. Campos JSON, Code e Text Editor não podem identificar documentos.
+- Na criação, identificadores são combinados com `fields`. Valores duplicados conflitantes são inválidos. Identificadores existentes são excluídos das atualizações.
+- A busca verifica a permissão de leitura do DocType, localiza até dois resultados globais e verifica a leitura de cada documento. Um resultado inacessível causa erro em vez de parecer ausente.
+- Permissões de leitura dos campos são verificadas antes de incluir valores nos relatórios. Permissões nativas de criação/escrita e validações de ciclo de vida permanecem ativas. Nenhuma flag de ignorar permissões, links ou campos obrigatórios é definida.
+- Somente campos declarados fora da identidade e com diferenças são atualizados. Campos omitidos e linhas filhas existentes são preservados. Regras de políticas e estabilidade são mantidas.
+- Um documento que aparece antes da criação ou desaparece antes da atualização causa erro. A busca por identidade não cria restrições de unicidade nem serializa execuções simultâneas.
+
+### Campos e comparação
+
+Somente campos de dados existentes, editáveis e não virtuais são aceitos. Campos desconhecidos, metadados de controle (`name`, `docstatus`, `owner`, timestamps, vínculos de parentesco e atributos privados), campos somente leitura, Password, elementos de layout e tabelas são rejeitados.
+
+| Tipos de campo | Valores declarados e comparação |
+|---|---|
+| Data, Small Text, Text, Long Text, Text Editor, Markdown Editor, HTML Editor, Code, Select, Link, Dynamic Link, Attach, Attach Image, Signature, Color, Barcode, Autocomplete, Phone, Icon | Textos ou null; sem conversão escalar para texto. |
+| Int, Long Int | Números JSON integrais ou null; armazenamento numérico normalizado. |
+| Float, Currency, Percent, Duration, Rating | Números JSON finitos ou null; armazenamento decimal nativo normalizado para números. |
+| Check | Booleano, 0, 1 ou null; null é normalizado para 0. |
+| Date | Data ISO textual ou null. |
+| Datetime | Data e hora ISO textual sem fuso, ou null; separadores `T` e espaço são equivalentes. |
+| Time | Hora ISO textual sem fuso, dentro de um dia, ou null. |
+| JSON | Qualquer valor JSON finito com tipos preservados; texto JSON armazenado é decodificado. A ordem das chaves é irrelevante, a ordem das listas importa e um valor declarado substitui o campo completo. |
+
+Nulls numéricos são normalizados para zero na comparação. Arredondamentos, sanitizações e mudanças de controllers ao salvar são reportados pela verificação de estabilidade quando ainda há diferenças.
+
+A validação estrutural ocorre no carregamento dos manifests. Admissão, metadados, tipos de valores e permissões de leitura são verificados no planejamento, após validar o grafo e antes das escritas; são verificados novamente na aplicação. Validações nativas de obrigatoriedade, links, seleção e controllers ocorrem em insert/save. O plano sem escritas não simula esses hooks.
+
+O campo precisa existir no schema do site durante o planejamento. Dependências não tornam campos declarados na mesma execução disponíveis para essa verificação inicial. Consultar [planejamento considerando schema](roadmap.md#motor) e [estratégias de tabelas filhas](roadmap.md#tipos-de-recurso) para capacidades pendentes.

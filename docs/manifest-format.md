@@ -63,7 +63,7 @@ All manifests are validated before anything is planned. Every error is reported 
 - is not valid JSON or not a JSON object;
 - has unknown attributes;
 - uses an unknown resource type or policy;
-- has a spec the handler rejects (identity attributes must be non-empty strings);
+- has a spec the handler rejects (see each handler's identity rules);
 - declares a resource already declared elsewhere (same type and key).
 
 ## Resource IDs and dependencies

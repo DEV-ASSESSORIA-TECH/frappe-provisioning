@@ -61,7 +61,7 @@ Um handler herda de `frappe_provisioning.engine.handler.Handler`:
 |---|---|
 | `resource_type` | Nome utilizado nos manifests. |
 | `order` | Posição do tipo de recurso na aplicação. |
-| `identity_fields` | Atributos que identificam o recurso; não são comparados nem atualizados. Devem ser textos não vazios. |
+| `identity_fields` | Atributos que identificam o recurso; não são comparados nem atualizados. A validação base exige textos não vazios; handlers podem definir identidades estruturadas. |
 | `optional_identity_fields` | Atributos de identidade que podem ser omitidos. |
 | `validate(spec)` | Erros na spec. |
 | `key(spec)` | Identidade do recurso. |
