@@ -98,4 +98,4 @@ Um handler pode sobrescrever `compare` e utilizar `structured_diff(spec, current
 - As entradas devem conter valores JSON com chaves textuais e números finitos. Literais decimais JSON preservam a precisão Decimal; datas exigem normalização pelo handler.
 - As diferenças preservam valores completos como `campo: (atual, desejado)`; o executor base envia os valores desejados para `update`. Caminhos aninhados não representam patches.
 
-A comparação não modifica entradas nem grava dados. O mesmo método do handler orienta o planejamento e a verificação posterior de estabilidade.
+A validação de schema verifica tipos e chaves das linhas sem construir operações de tabela. A reconciliação completa ocorre no planejamento, na releitura durante a aplicação e na verificação posterior. A comparação não modifica entradas nem grava dados. O mesmo método do handler orienta o planejamento e a verificação posterior de estabilidade.

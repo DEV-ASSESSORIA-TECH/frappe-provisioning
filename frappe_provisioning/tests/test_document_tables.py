@@ -232,3 +232,26 @@ class TestDocumentTables(ResourceTests, IntegrationTestCase):
 		doc = self.doc()
 		self.assertEqual(doc.rows[0].value, 2)
 		self.assertEqual(doc.other_rows[0].value, 3)
+
+	def test_update_reconciliation_budget_keeps_apply_time_reread(self):
+		from frappe_provisioning.handlers import document
+
+		self.apply_spec(self.spec([{"code": "a", "payload": {"values": list(range(128))}}]))
+		spec = self.spec([{"code": "a", "payload": {"values": list(range(128)), "updated": True}}])
+		with patch.object(document, "reconcile", wraps=document.reconcile) as reconcile_calls:
+			plan = self.apply_spec(spec)
+		self.assertEqual(plan.unstable, [])
+		self.assertLessEqual(reconcile_calls.call_count, 3)
+		self.assertEqual(self.apply_spec(spec).writes, [])
+
+	def test_apply_reconciles_against_the_current_parent_not_a_cached_row_order(self):
+		self.apply_spec(self.spec([{"code": "a", "value": 1}, {"code": "b", "value": 2}]))
+		plan = self.plan_spec(self.spec([{"code": "a", "value": 3}]))
+		doc = self.doc()
+		doc.set("rows", list(reversed(doc.rows)))
+		for index, row in enumerate(doc.rows, 1):
+			row.idx = index
+		doc.save()
+		execute(plan, self.handlers)
+		self.assertEqual([(row.code, row.value) for row in self.doc().rows], [("b", 2), ("a", 3)])
+		self.assertEqual(plan.unstable, [])

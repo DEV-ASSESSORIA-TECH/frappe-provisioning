@@ -96,8 +96,9 @@ def reconcile(table, current, fieldtypes):
 	for row, identity in zip(declared, declared_keys, strict=True):
 		position = existing.get(tuple(identity.values()))
 		if position is None:
-			added.append({"key": identity, "fields": deepcopy(row)})
-			updates[tuple(identity.values())] = (None, deepcopy(row))
+			values = deepcopy(row)
+			added.append({"key": identity, "fields": values})
+			updates[tuple(identity.values())] = (None, values)
 		else:
 			differences = {}
 			if strategy != "append":

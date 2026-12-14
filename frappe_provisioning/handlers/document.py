@@ -8,7 +8,7 @@ from frappe_provisioning.engine.comparison import MISSING, structured_diff
 from frappe_provisioning.engine.handler import Handler
 from frappe_provisioning.engine.json_values import dumps
 from frappe_provisioning.engine.resource import ProvisioningError
-from frappe_provisioning.handlers.child_tables import reconcile, table_errors
+from frappe_provisioning.handlers.child_tables import index_rows, reconcile, table_errors
 from frappe_provisioning.handlers.document_fields import FIELD_TYPES, field_errors, write_values
 from frappe_provisioning.handlers.document_fields import normalize as normalize
 
@@ -87,7 +87,8 @@ class DocumentHandler(Handler):
 		identifiers = spec.get("identity", {}).get("fields", {})
 		for name, value in {**identifiers, **spec["fields"]}.items():
 			check_field(meta, name, permitted, identifiers=name in identifiers)
-			normalize(meta.get_field(name).fieldtype, value)
+			if meta.get_field(name).fieldtype != "JSON":
+				normalize(meta.get_field(name).fieldtype, value)
 		for name, table in spec.get("tables", {}).items():
 			df = meta.get_field(name)
 			readable_table = df and (
@@ -106,8 +107,9 @@ class DocumentHandler(Handler):
 			for row in table["rows"]:
 				for field, value in row.items():
 					check_field(child, field, readable)
-					normalize(child.get_field(field).fieldtype, value)
-			self.table_changes(meta, name, table, [])
+					if child.get_field(field).fieldtype != "JSON":
+						normalize(child.get_field(field).fieldtype, value)
+			self.check_table_keys(meta, name, table, table["rows"], stored=False)
 
 		return meta
 
@@ -144,7 +146,7 @@ class DocumentHandler(Handler):
 		current = {name: doc.get(name) for name in self.scalar_fields(spec)}
 		for name, table in spec.get("tables", {}).items():
 			current[name] = table_values(doc, name, table)
-			self.table_changes(meta, name, table, current[name])
+			self.check_table_keys(meta, name, table, current[name], stored=True)
 		return DocumentState(current, spec["doctype"], doc.name)
 
 	def resolved_identity(self, spec, current):
@@ -156,12 +158,21 @@ class DocumentHandler(Handler):
 	def compared_fields(self, spec):
 		return [*self.scalar_fields(spec), *spec.get("tables", {})]
 
-	def table_changes(self, meta, name, table, current):
+	def table_types(self, meta, name, table):
 		child = frappe.get_meta(meta.get_field(name).options)
-		names = set(table["key"]) | {name for row in table["rows"] for name in row}
-		types = {field: child.get_field(field).fieldtype for field in names}
+		names = set(table["key"]) | {field for row in table["rows"] for field in row}
+		return {field: child.get_field(field).fieldtype for field in names}
+
+	def check_table_keys(self, meta, name, table, rows, *, stored):
+		types = self.table_types(meta, name, table)
 		try:
-			return reconcile(table, current, types)
+			index_rows(rows, table["key"], types, stored=stored)
+		except ProvisioningError as error:
+			raise ProvisioningError(f"table '{meta.name}.{name}': {error}") from error
+
+	def table_changes(self, meta, name, table, current):
+		try:
+			return reconcile(table, current, self.table_types(meta, name, table))
 		except ProvisioningError as error:
 			raise ProvisioningError(f"table '{meta.name}.{name}': {error}") from error
 

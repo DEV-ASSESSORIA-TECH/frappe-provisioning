@@ -98,4 +98,4 @@ A handler can override `compare` and use `structured_diff(spec, current, fields)
 - Inputs must contain JSON values with string object keys and finite numbers. JSON decimal literals retain Decimal precision; dates require normalization by the handler.
 - Differences retain whole field values as `field: (current, desired)`; the base executor sends desired values to `update`. Nested paths are not patches.
 
-Comparison changes no input and performs no writes. The same handler method governs planning and post-write stability.
+Schema checks validate types and row keys without building table operations. Full table reconciliation runs for planning, apply-time rereading and post-write verification. Comparison changes no input and performs no writes. The same handler method governs planning and post-write stability.
