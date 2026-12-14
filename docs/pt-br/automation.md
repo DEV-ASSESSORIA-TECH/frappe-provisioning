@@ -29,13 +29,15 @@ Resultados expiram sete dias após o job original. Reutilização não renova pr
 
 Execuções semanais seguem branches upstream, ignoram reutilização e não comprovam os baselines fixados. `force_full` manual executa todos os grupos sem reutilização. Dependabot acompanha dependências declaradas de Actions e Python; não altera baselines fixados do Frappe.
 
+A reutilização também autentica o checkout pelo log do runner de uma etapa dedicada anterior à execução de código do repositório. Um artefato que declara outro SHA de merge ou tree é rejeitado mesmo quando o pai corresponde ao head da PR.
+
 ## Documentação
 
 Páginas em inglês ficam em `docs/`; traduções manuais espelham a estrutura em `docs/pt-br/`. As duas navegações preservam URLs existentes. O build inglês precede o português para montar `site/` e `site/pt-br/`.
 
 ```bash
 python -m pip install -r requirements/docs.txt
-python -m mdformat --check docs *.md
+python -m scripts.check_docs
 zensical build --clean --strict
 zensical build --config-file zensical.pt-br.toml --clean --strict
 ```
@@ -43,6 +45,8 @@ zensical build --config-file zensical.pt-br.toml --clean --strict
 Pages exige checks de documentação verificados para o commit exato da main, independentemente dos testes de servidor. Compara o fingerprint do site com a última publicação aprovada e publica apenas mudanças. Artefatos construídos na main podem ser reutilizados; validação somente de PR exige build confiável na main sem repetir lint. Artefatos expirados também exigem reconstrução.
 
 Preparação e deployment usam jobs separados; apenas deployment recebe escrita Pages e OIDC. Uma verificação final rejeita documentação superada na main. A publicação verifica HTML, páginas vinculadas, estilos, scripts e assets da mesma origem por HTTP.
+
+O `CHANGELOG.md` gerado é verificado por links locais e conflitos, mas excluído da formatação Markdown porque release-please controla seu formato. Links de Markdown na raiz e cobertura de traduções são verificados junto com as páginas.
 
 ## Releases
 

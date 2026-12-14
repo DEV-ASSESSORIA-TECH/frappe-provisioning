@@ -30,7 +30,9 @@ def domains(path):
 		return {"linters", "unit", "server", "package", "automation"}
 	if path in {"zensical.toml", "zensical.pt-br.toml", "requirements/docs.txt"}:
 		return {"docs"}
-	if path in {"scripts/check_site.py", "scripts/check_ci.py"}:
+	if path.startswith("tests/docs/"):
+		return {"docs"}
+	if path in {"scripts/check_site.py", "scripts/check_ci.py", "scripts/check_docs.py"}:
 		return {"linters", "automation", "docs"}
 	if path == "scripts/check_package.py":
 		return {"linters", "automation", "package"}

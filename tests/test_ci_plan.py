@@ -71,3 +71,37 @@ class TestContentPlan(TestCase):
 		self.write("frappe_provisioning/__init__.py", "second")
 		self.commit()
 		self.assertFalse(make_plan(before)["groups"]["docs"]["run"])
+
+	def test_merge_and_squash_commits_preserve_tree_and_fingerprints(self):
+		base = identity()["sha"]
+		self.run_git("checkout", "-qb", "feature")
+		self.write("frappe_provisioning/__init__.py", "feature")
+		feature = self.commit()
+		expected = identity()
+		self.run_git("checkout", "-qb", "merged", base)
+		self.run_git("merge", "--no-ff", "-m", "merge", feature)
+		merged = identity()
+		self.run_git("checkout", "-qb", "squashed", base)
+		self.run_git("merge", "--squash", feature)
+		self.commit()
+		squashed = identity()
+		self.assertNotEqual(merged["sha"], squashed["sha"])
+		for result in (merged, squashed):
+			self.assertEqual(result["tree"], expected["tree"])
+			self.assertEqual(result["fingerprints"], expected["fingerprints"])
+
+	def test_rebase_with_documentation_base_change_keeps_code_fingerprints(self):
+		base_branch = self.run_git("branch", "--show-current")
+		self.run_git("checkout", "-qb", "feature")
+		self.write("frappe_provisioning/__init__.py", "feature")
+		self.commit()
+		before = identity()
+		self.run_git("checkout", base_branch)
+		self.write("docs/index.md", "updated base")
+		self.commit()
+		self.run_git("checkout", "feature")
+		self.run_git("rebase", base_branch)
+		after = identity()
+		self.assertNotEqual(before["tree"], after["tree"])
+		for group in GROUPS:
+			self.assertEqual(before["fingerprints"][group] == after["fingerprints"][group], group != "docs")

@@ -4,6 +4,8 @@ import argparse
 import json
 import os
 import urllib.request
+import zipfile
+import zlib
 
 from scripts.ci_evidence import GitHub, verify_origin
 
@@ -45,7 +47,7 @@ def documentation_run(repository, sha, token):
 				continue
 			origin = verify_origin(api, record["origins"]["docs"], "docs", hashes["docs"])
 			return {**run, "docs_fingerprint": hashes["docs"], "docs_origin": origin}
-		except (ValueError, KeyError, TypeError, OSError):
+		except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, RuntimeError, zlib.error):
 			continue
 	raise ValueError(f"No verified documentation validation for main commit {sha}")
 

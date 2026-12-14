@@ -4,9 +4,11 @@ import argparse
 import io
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -22,7 +24,7 @@ class GitHub:
 		self.token = token
 		self.cache = {}
 
-	def get(self, path, *, raw=False):
+	def get(self, path, *, raw=False, max_bytes=MAX_BYTES):
 		key = (path, raw)
 		if key in self.cache:
 			return self.cache[key]
@@ -36,8 +38,8 @@ class GitHub:
 			},
 		)
 		with urllib.request.urlopen(request, timeout=30) as response:
-			body = response.read(MAX_BYTES + 1)
-		if len(body) > MAX_BYTES:
+			body = response.read(max_bytes + 1)
+		if len(body) > max_bytes:
 			raise ValueError("GitHub response exceeds evidence limit")
 		value = body if raw else json.loads(body)
 		self.cache[key] = value
@@ -64,6 +66,25 @@ class GitHub:
 		)
 		return commit, fingerprints(records)
 
+	def tested_content(self, run_id, attempt):
+		data = self.get(f"/actions/runs/{run_id}/attempts/{attempt}/logs", raw=True, max_bytes=30_000_000)
+		with zipfile.ZipFile(io.BytesIO(data)) as archive:
+			members = [
+				member
+				for member in archive.infolist()
+				if re.fullmatch(r"Validation plan/\d+_Record tested content\.txt", member.filename)
+			]
+			if len(members) != 1 or members[0].file_size > 16_384:
+				raise ValueError("missing or ambiguous runner checkout proof")
+			text = archive.read(members[0]).decode("utf-8")
+		values = []
+		for field in ("commit", "tree"):
+			matches = re.findall(rf"(?m)^\S+ validated-{field}=([0-9a-f]{{40}})\s*$", text)
+			if len(matches) != 1:
+				raise ValueError("invalid runner checkout proof")
+			values.append(matches[0])
+		return tuple(values)
+
 	def evidence(self, run):
 		artifacts = self.pages(f"/actions/runs/{run['id']}/artifacts", "artifacts")
 		artifact = next((a for a in artifacts if a["name"] == "ci-evidence" and not a["expired"]), None)
@@ -77,6 +98,12 @@ class GitHub:
 			if member.file_size > MAX_BYTES:
 				raise ValueError("oversized evidence record")
 			record = json.loads(archive.read(member))
+		if (
+			not isinstance(record, dict)
+			or not isinstance(record.get("origins"), dict)
+			or not isinstance(record.get("fingerprints"), dict)
+		):
+			raise ValueError("malformed evidence record")
 		if record["repository"] != self.repository or record["version"] != VERSION:
 			raise ValueError("foreign evidence or unsupported format")
 		if record["run_id"] != run["id"] or record["attempt"] != run["run_attempt"]:
@@ -100,6 +127,8 @@ def verify_origin(api, origin, group, expected, *, now=None):
 	):
 		raise ValueError("untrusted or incomplete validation run")
 	commit, actual = api.content(sha)
+	if api.tested_content(run_id, attempt) != (sha, commit["tree"]["sha"]):
+		raise ValueError("origin differs from runner-recorded checkout")
 	if run["event"] == "pull_request":
 		parents = [parent["sha"] for parent in commit["parents"]]
 		if len(parents) != 2 or run["head_sha"] not in {sha, parents[1]}:
@@ -136,17 +165,21 @@ def reuse(plan, api, *, force=False):
 			try:
 				record = api.evidence(run)
 				for group in GROUPS:
-					if not plan["groups"][group]["run"] or group not in record.get("origins", {}):
+					if (
+						not plan["groups"][group]["run"]
+						or group not in record.get("origins", {})
+						or record.get("fingerprints", {}).get(group) != plan["fingerprints"][group]
+					):
 						continue
 					origin = verify_origin(api, record["origins"][group], group, plan["fingerprints"][group])
 					plan["groups"][group].update(
 						run=False, reason="verified equivalent validation", origin=origin
 					)
-			except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile):
+			except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, RuntimeError, zlib.error):
 				continue
 			if all(not d["run"] for d in plan["groups"].values()):
 				break
-	except (ValueError, KeyError, TypeError, OSError):
+	except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, RuntimeError, zlib.error):
 		# Lookup failure means fresh validation; already verified origins remain valid.
 		pass
 
@@ -177,7 +210,7 @@ def collect(plan, results, api, run_id, attempt):
 		elif results[group]["result"] == "skipped" and decision.get("origin"):
 			try:
 				origins[group] = verify_origin(api, decision["origin"], group, current["fingerprints"][group])
-			except (ValueError, KeyError, TypeError, OSError):
+			except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, RuntimeError, zlib.error):
 				failed.append(group)
 		else:
 			failed.append(group)

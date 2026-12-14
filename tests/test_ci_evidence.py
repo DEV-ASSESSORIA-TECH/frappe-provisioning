@@ -1,9 +1,12 @@
+import io
+import json
+import zipfile
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from unittest import TestCase
 from unittest.mock import patch
 
-from scripts.ci_evidence import collect, reuse, verify_origin
+from scripts.ci_evidence import GitHub, collect, reuse, verify_origin
 from scripts.ci_plan import GROUPS, JOBS, VERSION
 
 NOW = datetime(2026, 12, 14, 12, tzinfo=UTC)
@@ -31,7 +34,11 @@ class FakeGitHub:
 			for name in names
 		]
 		self.origin = {"run_id": 42, "attempt": 1, "sha": "commit"}
-		self.record = {"version": VERSION, "origins": dict.fromkeys(GROUPS, self.origin)}
+		self.record = {
+			"version": VERSION,
+			"fingerprints": self.hashes,
+			"origins": dict.fromkeys(GROUPS, self.origin),
+		}
 
 	def get(self, path):
 		return self.run
@@ -43,6 +50,9 @@ class FakeGitHub:
 		if key == "jobs":
 			return iter(self.jobs)
 		return iter([self.run])
+
+	def tested_content(self, run_id, attempt):
+		return "commit", "tree"
 
 	def evidence(self, run):
 		return self.record
@@ -139,3 +149,74 @@ class TestVerifiedOrigins(TestCase):
 			record, failed = collect(plan, results, self.api, 43, 1)
 		self.assertFalse(failed)
 		self.assertEqual(record["origins"]["unit"]["run_id"], 43)
+
+	def test_successful_reuse_retains_origin_across_a_second_generation(self):
+		now = datetime.now(UTC) - timedelta(hours=1)
+		for job in self.api.jobs:
+			job["completed_at"] = now.isoformat()
+		plan = {"fingerprints": self.api.hashes.copy(), "groups": {g: {} for g in GROUPS}}
+		reuse(plan, self.api)
+		self.assertTrue(all(not d["run"] for d in plan["groups"].values()))
+		self.assertEqual(plan["groups"]["unit"]["origin"]["completed_at"], now.isoformat())
+		self.api.record["origins"] = {g: d["origin"] for g, d in plan["groups"].items()}
+		reuse(plan, self.api)
+		self.assertEqual(plan["groups"]["unit"]["origin"]["run_id"], 42)
+		self.assertEqual(plan["groups"]["unit"]["origin"]["completed_at"], now.isoformat())
+
+	def test_tampered_checkout_and_changed_group_inputs_are_not_reused(self):
+		with patch.object(self.api, "tested_content", return_value=("different", "tree")):
+			with self.assertRaisesRegex(ValueError, "runner-recorded"):
+				self.verify()
+		for job in self.api.jobs:
+			job["completed_at"] = datetime.now(UTC).isoformat()
+		hashes = self.api.hashes.copy()
+		hashes["server"] = "changed"
+		plan = {"fingerprints": hashes, "groups": {g: {} for g in GROUPS}}
+		reuse(plan, self.api)
+		self.assertTrue(plan["groups"]["server"]["run"])
+		self.assertFalse(plan["groups"]["docs"]["run"])
+
+
+class TestEvidenceTransport(TestCase):
+	def archive(self, files):
+		stream = io.BytesIO()
+		with zipfile.ZipFile(stream, "w") as archive:
+			for name, content in files.items():
+				archive.writestr(name, content)
+		return stream.getvalue()
+
+	def test_runner_proof_comes_from_the_named_step_not_arbitrary_logs(self):
+		api = GitHub("owner/repo", "token")
+		sha, tree = "a" * 40, "b" * 40
+		proof = f"2026-12-14T12:00:00.000Z validated-commit={sha}\n2026-12-14T12:00:00.001Z validated-tree={tree}\n"
+		data = self.archive({"Validation plan/3_Record tested content.txt": proof})
+		with patch.object(api, "get", return_value=data):
+			self.assertEqual(api.tested_content(42, 1), (sha, tree))
+		data = self.archive({"Automation/6_Run tests.txt": proof})
+		with patch.object(api, "get", return_value=data), self.assertRaises(ValueError):
+			api.tested_content(42, 1)
+
+	def test_evidence_artifact_must_match_repository_and_run_attempt(self):
+		api = GitHub("owner/repo", "token")
+		run = {"id": 42, "run_attempt": 1}
+		record = {
+			"version": VERSION,
+			"repository": "owner/repo",
+			"run_id": 42,
+			"attempt": 1,
+			"origins": {},
+			"fingerprints": {},
+		}
+		artifact = {"id": 7, "name": "ci-evidence", "expired": False, "size_in_bytes": 100}
+		with (
+			patch.object(api, "pages", return_value=iter([artifact])),
+			patch.object(api, "get", return_value=self.archive({"validation.json": json.dumps(record)})),
+		):
+			self.assertEqual(api.evidence(run), record)
+		record["attempt"] = 2
+		with (
+			patch.object(api, "pages", return_value=iter([artifact])),
+			patch.object(api, "get", return_value=self.archive({"validation.json": json.dumps(record)})),
+			self.assertRaises(ValueError),
+		):
+			api.evidence(run)

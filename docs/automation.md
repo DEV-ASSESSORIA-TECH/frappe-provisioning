@@ -29,13 +29,15 @@ Results expire seven days after the original job. Reuse does not renew timestamp
 
 Weekly runs follow upstream branches, bypass reuse and do not serve as pinned-baseline evidence. Manual `force_full` runs every group without reuse. Dependabot handles declared Actions and Python dependencies; it does not update pinned Frappe baselines.
 
+Reuse also authenticates the checkout against the runner log of a dedicated step before repository code executes. An artifact claiming a different merge SHA or tree is rejected even if its parent commit matches the PR head.
+
 ## Documentation
 
 English pages live in `docs/`; manual Portuguese translations mirror them in `docs/pt-br/`. Both navigation files preserve existing URLs. Build English before Portuguese to assemble `site/` and `site/pt-br/`.
 
 ```bash
 python -m pip install -r requirements/docs.txt
-python -m mdformat --check docs *.md
+python -m scripts.check_docs
 zensical build --clean --strict
 zensical build --config-file zensical.pt-br.toml --clean --strict
 ```
@@ -43,6 +45,8 @@ zensical build --config-file zensical.pt-br.toml --clean --strict
 Pages requires verified documentation checks for the exact main commit, independently of server-test success. It compares the site fingerprint with the last successful deployment and publishes only changes. Artifacts built on main may be reused; PR-only validation causes a trusted main build without repeating lint. Expired artifacts also require rebuilding.
 
 Preparation and deployment use separate jobs; only deployment receives Pages write and OIDC permissions. A final guard rejects documentation superseded on main. Publication checks HTML, linked pages, stylesheets, scripts and same-site assets over HTTP.
+
+Generated `CHANGELOG.md` is checked for local links and merge conflicts, but excluded from Markdown formatting because release-please owns its format. Repository-root Markdown links and translation coverage are checked alongside the documentation pages.
 
 ## Releases
 
