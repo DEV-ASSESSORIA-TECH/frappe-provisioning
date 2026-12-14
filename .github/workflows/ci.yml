@@ -119,7 +119,7 @@ jobs:
           bench --site test_site set-config allow_tests true
           test_options=()
           if [ "$FRAPPE_MAJOR" = "16" ]; then test_options+=(--test-category all); fi
-          bench --site test_site run-tests --app frappe_provisioning "${test_options[@]}" --junit-xml-output logs/provisioning-tests
+          bench --site test_site run-tests --app frappe_provisioning "${test_options[@]}" --junit-xml-output "$PWD/logs/provisioning-tests.xml"
           bench --site test_site provisioning plan
           bench --site test_site provisioning apply
       - name: Preserve failure logs
