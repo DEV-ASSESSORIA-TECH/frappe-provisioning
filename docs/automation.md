@@ -27,6 +27,8 @@ zensical build --clean --strict
 
 The Pages workflow downloads the documentation artifact from successful CI for the exact current `main` commit. It publishes to [GitHub Pages](https://dev-assessoria-tech.github.io/frappe-provisioning/) and checks published HTML, linked pages, stylesheets, scripts and other same-site assets over HTTP.
 
+Artifact preparation and publication run in separate jobs; only publication has Pages write and OIDC permissions. This follows the multi-job Pages pattern and avoids the immediate artifact lookup affected by [deploy-pages issue 451](https://github.com/actions/deploy-pages/issues/451).
+
 Manual dispatch requires a successful main CI run whose artifact is still available. An expired artifact requires rerunning CI.
 
 ## Releases
