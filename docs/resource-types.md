@@ -118,7 +118,7 @@ Only existing, writable, nonvirtual data fields are accepted. Unknown fields, co
 | Time | Timezone-free ISO time string within one day, or null. |
 | JSON | Any finite, typed JSON value; stored JSON text is decoded. Object key order is irrelevant, list order matters, and a declared value replaces the complete field. |
 
-Numeric nulls normalize to zero for comparison. Save-time rounding, sanitization and controller changes are reported by the stability check when values still differ.
+Numeric nulls and empty stored numeric strings normalize to zero for comparison. Numeric strings loaded from storage are parsed; manifests still require JSON numbers. Save-time rounding, sanitization and controller changes are reported by the stability check when values still differ.
 
 Structural validation runs while loading manifests. Admission, field metadata, value types and read permissions are checked during planning, after dependency-graph validation and before writes; they are checked again when applying. Native mandatory, link, select and controller validations execute on insert/save. A read-only plan does not simulate those hooks.
 

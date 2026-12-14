@@ -49,6 +49,13 @@ def create_schema(parent, child, *, single=False):
 			"permissions": [{"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1}],
 		}
 	)
+	if single:
+		for fieldname, fieldtype in (
+			("large_number", "Long Int"),
+			("duration", "Duration"),
+			("rating", "Rating"),
+		):
+			doc.append("fields", {"fieldname": fieldname, "fieldtype": fieldtype})
 	for model in (row, doc):
 		for df in model.fields:
 			df.label = df.fieldname.replace("_", " ").title()

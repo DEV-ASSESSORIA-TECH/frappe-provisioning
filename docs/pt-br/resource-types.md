@@ -118,7 +118,7 @@ Somente campos de dados existentes, editáveis e não virtuais são aceitos. Cam
 | Time | Hora ISO textual sem fuso, dentro de um dia, ou null. |
 | JSON | Qualquer valor JSON finito com tipos preservados; texto JSON armazenado é decodificado. A ordem das chaves é irrelevante, a ordem das listas importa e um valor declarado substitui o campo completo. |
 
-Nulls numéricos são normalizados para zero na comparação. Arredondamentos, sanitizações e mudanças de controllers ao salvar são reportados pela verificação de estabilidade quando ainda há diferenças.
+Nulls numéricos e textos numéricos vazios armazenados são normalizados para zero na comparação. Textos numéricos lidos do armazenamento são interpretados; manifests continuam exigindo números JSON. Arredondamentos, sanitizações e mudanças de controllers ao salvar são reportados pela verificação de estabilidade quando ainda há diferenças.
 
 A validação estrutural ocorre no carregamento dos manifests. Admissão, metadados, tipos de valores e permissões de leitura são verificados no planejamento, após validar o grafo e antes das escritas; são verificados novamente na aplicação. Validações nativas de obrigatoriedade, links, seleção e controllers ocorrem em insert/save. O plano sem escritas não simula esses hooks.
 

@@ -1,7 +1,7 @@
 import json
 from copy import deepcopy
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from math import isfinite
 
 from frappe_provisioning.engine.comparison import structured_diff
@@ -81,9 +81,11 @@ def normalize(fieldtype, value, *, stored=False):
 		if fieldtype in INTEGER_TYPES | NUMBER_TYPES:
 			if value is None:
 				return 0
-			if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+			if isinstance(value, bool) or not (
+				isinstance(value, (int, float, Decimal)) or (stored and isinstance(value, str))
+			):
 				raise ValueError("expected a number")
-			number = Decimal(str(value))
+			number = Decimal(value.strip() or "0") if isinstance(value, str) else Decimal(str(value))
 			if not number.is_finite():
 				raise ValueError("expected a finite number")
 			if fieldtype in INTEGER_TYPES:
@@ -117,7 +119,7 @@ def normalize(fieldtype, value, *, stored=False):
 			if result.tzinfo:
 				raise ValueError("expected a timezone-free ISO time")
 			return result.isoformat()
-	except (TypeError, ValueError, OverflowError) as error:
+	except (TypeError, ValueError, OverflowError, InvalidOperation) as error:
 		raise ProvisioningError(f"invalid {fieldtype} value: {error}") from error
 	raise ProvisioningError(f"unsupported field type '{fieldtype}'")
 

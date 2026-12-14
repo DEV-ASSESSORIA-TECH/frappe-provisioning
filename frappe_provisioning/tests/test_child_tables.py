@@ -3,6 +3,7 @@ from unittest import TestCase
 
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.handlers.child_tables import reconcile, table_errors
+from frappe_provisioning.handlers.document_fields import normalize
 
 
 def table(strategy="merge", rows=None, key=None):
@@ -114,3 +115,16 @@ class TestChildTables(TestCase):
 			with self.subTest(tables=tables):
 				self.assertTrue(table_errors(tables))
 		self.assertEqual(table_errors({"rows": table(rows=[{"code": "a", "payload": {"nested": []}}])}), [])
+
+
+class TestStoredNumbers(TestCase):
+	def test_numeric_strings_are_allowed_only_for_storage(self):
+		for kind in ("Int", "Long Int", "Float", "Currency", "Percent", "Duration", "Rating"):
+			with self.subTest(kind=kind):
+				self.assertEqual(normalize(kind, "7", stored=True), 7)
+				self.assertEqual(normalize(kind, "", stored=True), 0)
+				with self.assertRaises(ProvisioningError):
+					normalize(kind, "7")
+				for value in ("bad", "NaN", "Infinity"):
+					with self.assertRaises(ProvisioningError):
+						normalize(kind, value, stored=True)

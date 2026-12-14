@@ -124,3 +124,9 @@ class TestSingleton(ResourceTests, IntegrationTestCase):
 		doc = self.doc()
 		self.assertEqual(doc.note, "original")
 		self.assertEqual([(r.code, r.value) for r in doc.rows], [("a", 1)])
+
+	def test_numeric_storage_strings_round_trip_without_loosening_manifest_types(self):
+		spec = self.spec(fields={"large_number": 7, "duration": 3.5, "rating": 0.4})
+		self.assertEqual(self.apply_spec(spec).unstable, [])
+		self.assertEqual(self.apply_spec(spec).writes, [])
+		self.assertEqual(self.plan_spec(spec, "validate").violations, [])
