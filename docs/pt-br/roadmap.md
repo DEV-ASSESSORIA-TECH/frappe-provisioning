@@ -92,3 +92,15 @@ Alterações de estado acompanham alterações de comportamento. Um workflow con
 ## Contrato de document
 
 O contrato implementado, a admissão por hooks, os campos suportados e os limites de schema estão na [referência do recurso](resource-types.md#document).
+
+## Adoção e automação seletiva
+
+O trabalho de adoção da 0.2.0 mantém um pacote e os contratos da 0.1.0. Estado persistente permanece separado.
+
+| Funcionalidade | Prioridade | Status | Aceitação |
+|---|---|---|---|
+| API de provisionamento incorporado | P1 | Pending | Consumidores instalados selecionados e fontes explícitas usam o mesmo motor sem instalar o app. |
+| Validação seletiva | P1 | Pending | Alterações apenas de documentação dispensam testes de servidor; alterações apenas de código dispensam builds da documentação. |
+| Reutilização por conteúdo | P1 | Pending | Jobs aprovados com entradas idênticas são reutilizáveis por sete dias, inclusive entre PR e merge. |
+| Publicação seletiva | P1 | Pending | Releases preservam aprovação no commit exato; Pages publica documentação alterada independentemente dos testes de servidor. |
+| Matriz de instalação incorporada | P1 | Pending | Instalação somente pelo wheel funciona no Frappe v15/v16 sem registrar o app. |
