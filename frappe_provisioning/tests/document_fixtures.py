@@ -20,6 +20,7 @@ def create_schema(parent, child, *, single=False):
 				{"fieldname": "code", "fieldtype": "Data", "reqd": 1},
 				{"fieldname": "group_key", "fieldtype": "Data"},
 				{"fieldname": "value", "fieldtype": "Int"},
+				{"fieldname": "amount", "fieldtype": "Currency"},
 				{"fieldname": "payload", "fieldtype": "JSON"},
 				{"fieldname": "preserved", "fieldtype": "Data"},
 				{"fieldname": "user", "fieldtype": "Link", "options": "User"},
@@ -51,11 +52,18 @@ def create_schema(parent, child, *, single=False):
 	)
 	if single:
 		for fieldname, fieldtype in (
-			("large_number", "Long Int"),
+			("large_number", "Int"),
 			("duration", "Duration"),
 			("rating", "Rating"),
 		):
-			doc.append("fields", {"fieldname": fieldname, "fieldtype": fieldtype})
+			doc.append(
+				"fields",
+				{
+					"fieldname": fieldname,
+					"fieldtype": fieldtype,
+					"length": 20 if fieldname == "large_number" else 0,
+				},
+			)
 	for model in (row, doc):
 		for df in model.fields:
 			df.label = df.fieldname.replace("_", " ").title()

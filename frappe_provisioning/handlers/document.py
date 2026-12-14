@@ -9,7 +9,7 @@ from frappe_provisioning.engine.handler import Handler
 from frappe_provisioning.engine.json_values import dumps
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.handlers.child_tables import index_rows, reconcile, table_errors
-from frappe_provisioning.handlers.document_fields import FIELD_TYPES, field_errors, write_values
+from frappe_provisioning.handlers.document_fields import FIELD_TYPES, NUMBER_TYPES, field_errors, write_values
 from frappe_provisioning.handlers.document_fields import normalize as normalize
 
 ATTRIBUTES = {"doctype", "identity", "fields", "tables"}
@@ -144,6 +144,8 @@ class DocumentHandler(Handler):
 		if doc is None:
 			return None
 		current = {name: doc.get(name) for name in self.scalar_fields(spec)}
+		if exact := stored_numbers(meta, self.scalar_fields(spec), {"name": doc.name}):
+			current.update({name: value for name, value in exact[0].items() if name != "name"})
 		for name, table in spec.get("tables", {}).items():
 			current[name] = table_values(doc, name, table)
 			self.check_table_keys(meta, name, table, current[name], stored=True)
@@ -257,6 +259,46 @@ def check_field(meta, name, permitted, *, identifiers=False, types=FIELD_TYPES):
 	return df
 
 
+def stored_numbers(meta, names, filters):
+	"""Read already-authorized numeric values as text before driver float conversion."""
+	names = [name for name in names if meta.get_field(name).fieldtype in NUMBER_TYPES]
+	if not names:
+		return []
+	if meta.issingle:
+		table = frappe.qb.DocType("Singles")
+		query = (
+			frappe.qb.from_(table)
+			.select(table.field, table.value)
+			.where((table.doctype == meta.name) & table.field.isin(names))
+		)
+		return [dict(query.run())]
+	from frappe.query_builder.functions import Cast_
+
+	table = frappe.qb.DocType(meta.name)
+	query = frappe.qb.from_(table).select(
+		table.name, *(Cast_(table[name], "varchar").as_(name) for name in names)
+	)
+	for name, value in filters.items():
+		query = query.where(table[name] == value)
+	return query.run(as_dict=True)
+
+
 def table_values(doc, name, table):
+	rows = doc.get(name) or []
+	if not rows:
+		return []
 	fields = list(dict.fromkeys([*table["key"], *(field for row in table["rows"] for field in row)]))
-	return [{field: row.get(field) for field in fields} for row in doc.get(name) or []]
+	child = frappe.get_meta(doc.meta.get_field(name).options)
+	exact = {
+		row["name"]: row
+		for row in stored_numbers(
+			child,
+			fields,
+			{
+				"parent": doc.name,
+				"parenttype": doc.doctype,
+				"parentfield": name,
+			},
+		)
+	}
+	return [{field: exact.get(row.name, {}).get(field, row.get(field)) for field in fields} for row in rows]

@@ -59,7 +59,7 @@ def _structured_value(value: Any) -> tuple:
 			isinstance(value, Decimal) and not value.is_finite()
 		):
 			raise ValueError("structured numbers must be finite")
-		return ("number", Decimal(str(value)))
+		return ("number", Decimal(str(value)) if isinstance(value, float) else value)
 	if isinstance(value, str):
 		return ("string", value)
 	if isinstance(value, list):

@@ -1,4 +1,5 @@
 from copy import deepcopy
+from decimal import Decimal
 from unittest.mock import patch
 
 import frappe
@@ -255,3 +256,12 @@ class TestDocumentTables(ResourceTests, IntegrationTestCase):
 		execute(plan, self.handlers)
 		self.assertEqual([(row.code, row.value) for row in self.doc().rows], [("b", 2), ("a", 3)])
 		self.assertEqual(plan.unstable, [])
+
+	def test_distinct_decimal_row_keys_remain_distinct_after_driver_reads(self):
+		self.apply_spec(self.spec([{"code": "a"}, {"code": "b"}]))
+		for row, value in zip(self.doc().rows, ("100000000000.000001", "100000000000.000002"), strict=True):
+			frappe.db.set_value(CHILD, row.name, "amount", Decimal(value))
+		spec = self.spec([], key=["amount"])
+		self.assertEqual(self.apply_spec(spec).writes, [])
+		keys = [row["amount"] for row in self.handler.read(spec)["rows"]]
+		self.assertNotEqual(keys[0], keys[1])

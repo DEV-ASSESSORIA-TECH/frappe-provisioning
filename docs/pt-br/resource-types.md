@@ -110,13 +110,15 @@ Somente campos de dados existentes, editáveis e não virtuais são aceitos. Cam
 | Tipos de campo | Valores declarados e comparação |
 |---|---|
 | Data, Small Text, Text, Long Text, Text Editor, Markdown Editor, HTML Editor, Code, Select, Link, Dynamic Link, Attach, Attach Image, Signature, Color, Barcode, Autocomplete, Phone, Icon | Textos ou null; sem conversão escalar para texto. |
-| Int, Long Int | Números JSON integrais ou null; armazenamento numérico normalizado. |
+| Int (incluindo tamanho bigint nativo) | Números JSON integrais ou null; armazenamento numérico normalizado. |
 | Float, Currency, Percent, Duration, Rating | Números JSON finitos ou null; armazenamento decimal nativo comparado com precisão Decimal. |
 | Check | Booleano, 0, 1 ou null; null é normalizado para 0. |
 | Date | Data ISO textual ou null. |
 | Datetime | Data e hora ISO textual sem fuso, ou null; separadores `T` e espaço são equivalentes. |
 | Time | Hora ISO textual sem fuso, dentro de um dia, ou null. |
 | JSON | Qualquer valor JSON finito com tipos preservados; texto JSON armazenado é decodificado. A ordem das chaves é irrelevante, a ordem das listas importa e um valor declarado substitui o campo completo. |
+
+A leitura numérica utiliza projeções textuais autorizadas e restritas ao documento para evitar conversão do driver para float antes da comparação Decimal. A gravação continua em insert/save pelo ORM; arredondamentos nativos são reportados como instabilidade.
 
 Nulls numéricos e textos numéricos vazios armazenados são normalizados para zero na comparação. Textos numéricos lidos do armazenamento são interpretados; manifests continuam exigindo números JSON. Arredondamentos, sanitizações e mudanças de controllers ao salvar são reportados pela verificação de estabilidade quando ainda há diferenças.
 

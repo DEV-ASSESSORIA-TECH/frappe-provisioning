@@ -110,13 +110,15 @@ Only existing, writable, nonvirtual data fields are accepted. Unknown fields, co
 | Field types | Declared values and comparison |
 |---|---|
 | Data, Small Text, Text, Long Text, Text Editor, Markdown Editor, HTML Editor, Code, Select, Link, Dynamic Link, Attach, Attach Image, Signature, Color, Barcode, Autocomplete, Phone, Icon | Strings or null; no scalar stringification. |
-| Int, Long Int | Integral JSON numbers or null; numeric storage is normalized. |
+| Int (including native bigint length) | Integral JSON numbers or null; numeric storage is normalized. |
 | Float, Currency, Percent, Duration, Rating | Finite JSON numbers or null; native decimal storage is compared with Decimal precision. |
 | Check | Boolean, 0, 1 or null; null normalizes to 0. |
 | Date | ISO date string or null. |
 | Datetime | Timezone-free ISO datetime string or null; `T` and space separators compare equally. |
 | Time | Timezone-free ISO time string within one day, or null. |
 | JSON | Any finite, typed JSON value; stored JSON text is decoded. Object key order is irrelevant, list order matters, and a declared value replaces the complete field. |
+
+Numeric storage reads use authorized, scoped text projections to avoid driver float conversion before Decimal comparison. Writes still use ORM insert/save; native rounding is reported as instability.
 
 Numeric nulls and empty stored numeric strings normalize to zero for comparison. Numeric strings loaded from storage are parsed; manifests still require JSON numbers. Save-time rounding, sanitization and controller changes are reported by the stability check when values still differ.
 
