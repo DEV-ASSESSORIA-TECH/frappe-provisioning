@@ -54,7 +54,7 @@ Unknown attributes are errors.
 | `managed` | create | update the differing attributes | nothing |
 | `validate` | violation | violation | nothing |
 
-Only attributes present in the spec are compared. Values are compared as text, with `null` equal to `""` and `true` equal to `1`.
+Handlers define [comparison rules](architecture.md#comparison). The shipped handlers compare declared non-identity attributes as text, with `null` equal to `""` and `true` equal to `1`.
 
 ## Validation
 

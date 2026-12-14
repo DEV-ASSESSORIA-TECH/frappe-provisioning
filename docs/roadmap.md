@@ -24,6 +24,8 @@ Status changes accompany behaviour changes. Configured workflows are not evidenc
 | Partial field management | P0 | In review | Plan | Undeclared attributes survive updates. |
 | Declarative resource IDs | P0 | In review | Manifest validation | App-scoped IDs are distinct from handler keys and document names. |
 | Explicit dependencies | P0 | In review | Resource IDs | Stable topological order; missing targets and cycles fail before handler reads. |
+| Handler-defined comparison | P0 | In review | Plan | Planning and stability checks use the same comparison hook; existing scalar equivalences remain unchanged. |
+| Structured JSON comparison | P0 | In review | Handler-defined comparison | Nested JSON respects types, object keys, ordered lists and missing/null distinctions; only selected top-level fields are compared. |
 | Schema-aware planning and execution | P0 | Pending | Dependencies | Schema changes are available to dependent validation; implicit DDL commits are accounted for. |
 | Published JSON Schema | P1 | Pending | Manifest format | Editors validate structural errors against a versioned schema. |
 | Resource value references | P1 | Pending | IDs, dependencies, document identity | Generated identifiers resolve without introducing hidden ordering. |
@@ -57,13 +59,13 @@ Status changes accompany behaviour changes. Configured workflows are not evidenc
 | `custom_field` | P0 | In review | ORM, schema updates | Native create/update, metadata refresh and idempotence pass integration tests. |
 | `property_setter` for DocType and DocField | P0 | In review | ORM | Native validation, inferred property types and idempotence pass integration tests. |
 | `property_setter` for links, actions and states | P1 | Pending | Row identity | Explicit `row_name` targets the intended row. |
-| `document` | P0 | Pending | Document identity, dependencies, structured comparison | Allowed DocTypes use ORM insert/save, native permissions, validations and hooks. |
+| `document` | P0 | Pending | Document identity, dependencies, Frappe field normalization | Allowed DocTypes use ORM insert/save, native permissions, validations and hooks. |
 | Document lookup by name or identifier fields | P0 | Pending | Document metadata | Explicit name, unique field or composite identifiers match at most one record; ambiguity fails. |
-| Structured comparison | P0 | Pending | Field metadata | Nested values compare by type and declared fields, without scalar stringification. |
-| Child-table `replace` | P0 | Pending | Document, structured comparison | Explicit opt-in replaces the complete table; omission never removes rows. |
+| Frappe field normalization | P0 | Pending | Field metadata, structured JSON comparison | Native field types normalize to comparable values without conflating JSON types or applying child-table strategies implicitly. |
+| Child-table `replace` | P0 | Pending | Document, Frappe field normalization | Explicit opt-in replaces the complete table; omission never removes rows. |
 | Child-table `merge` | P0 | Pending | Document, row identity | Declared keys add/update rows; undeclared rows and fields survive. |
 | Child-table `append` | P0 | Pending | Document, row identity | Missing keys are added; existing rows are unchanged. |
-| `singleton` | P0 | Pending | Document, structured comparison | Singles use native document APIs and preserve undeclared fields. |
+| `singleton` | P0 | Pending | Document, Frappe field normalization | Singles use native document APIs and preserve undeclared fields. |
 | `role_permission` | P1 | Pending | Dependencies, native permission APIs | Custom DocPerm changes apply idempotently with native validation and cache refresh. |
 | `site_config` | P1 | Pending | Explicit non-sensitive key policy | Allowed non-sensitive settings update idempotently; secrets are rejected. |
 | `file` | P2 | Pending | Application asset validation | App-distributed static files provision idempotently through native file APIs. |
@@ -84,3 +86,30 @@ Status changes accompany behaviour changes. Configured workflows are not evidenc
 | Manual English and pt-BR documentation | P1 | In review | Documentation build | English retains its root URL; complete pt-BR translation has a language selector, page coverage and strict validation. |
 | GitHub Pages publication | P1 | In review | Documentation build, CI, repository settings | Publication follows successful main CI; deployed pages and referenced assets pass HTTP checks. |
 | Repository activation | P1 | In review | Admin settings and credentials | Pages, strict Required checks and the release App are active without committed secrets. |
+
+## Proposed document contract
+
+Status: Pending. This proposal does not register a `document` handler or enable document writes.
+
+```json
+{
+  "type": "document",
+  "id": "reviewer_role",
+  "policy": "managed",
+  "spec": {
+    "doctype": "Role",
+    "identity": {"fields": {"role_name": "Document Reviewer"}},
+    "fields": {"desk_access": 1}
+  }
+}
+```
+
+- **Identity:** exactly one of `{"name": "..."}` or a nonempty `{"fields": {...}}`. Multiple identifier fields form a composite lookup. Zero matches means missing, one means found, and multiple matches cause an ambiguity error.
+- **Creation:** identifier fields join the declared fields; conflicting values are errors. Explicit names use native naming rules. Existing identity fields are not silently updated.
+- **Admission and permissions:** DocTypes require an explicit admission policy configured through hooks. Native permission checks, validations and lifecycle hooks apply, without permission elevation. Creation and updates use ORM insert/save.
+- **Managed fields:** `fields` contains only declared ordinary fields. Control metadata and identifiers are separate. Undeclared document fields survive; a declared JSON field is a complete value after metadata-aware normalization.
+- **Child tables:** generic JSON list comparison does not implement child-table provisioning. Explicit replace/merge/append strategies and row identity remain separate pending work; no implicitly destructive strategy.
+- **Schema validation:** structural validation and site-schema validation need separate phases so dependent custom fields can be considered without mutating the site during plan. The execution and rollback contract must account for implicit schema commits.
+- **Dependencies:** declaration IDs guarantee order only. They neither replace document identity nor resolve generated values.
+
+Acceptance requires tests for lookup ambiguity, native permissions and validation failures, identity conflicts, partial updates and idempotence on both supported Frappe majors. Hook names, admitted DocTypes, supported field types and schema-validation phases require implementation review before this contract becomes public manifest support.

@@ -17,6 +17,8 @@ Termos usados no código, nos testes e na documentação. No código, utilizar o
 | Source — origem | Local da declaração: aplicação, caminho do manifest e posição (`app:path#index`). |
 | Handler | Código que lê, cria, atualiza e exclui recursos de um tipo. |
 | Policy — política | Regra que determina a ação do handler quando o recurso já existe no site. |
+| Comparison — comparação | Regras de igualdade definidas pelo handler que produzem diferenças entre campos declarados e atuais. |
+| Missing — ausente | Campo ausente, distinto de null explícito na comparação estruturada. |
 | Change — alteração | Ação e diferenças que um plano apresenta para um recurso. |
 | Action — ação | `create`, `update`, `unchanged` ou `violation`. |
 | Violation — violação | Recurso cuja política permite somente verificar e que não corresponde ao site. |

@@ -1,5 +1,7 @@
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from frappe_provisioning.engine.comparison import diff
+
 if TYPE_CHECKING:
 	from frappe_provisioning.engine.planner import Change
 
@@ -47,6 +49,10 @@ class Handler:
 	def read(self, spec: dict[str, Any]) -> dict[str, Any] | None:
 		"""Return the current value of every compared attribute, or None if the resource does not exist."""
 		raise NotImplementedError
+
+	def compare(self, spec: dict[str, Any], current: dict[str, Any]) -> dict[str, tuple[Any, Any]]:
+		"""Return field -> (current, desired) differences; defaults to scalar compatibility."""
+		return diff(spec, current, self.compared_fields(spec))
 
 	def create(self, spec: dict[str, Any]) -> None:
 		raise NotImplementedError

@@ -24,6 +24,8 @@ Alterações de estado acompanham alterações de comportamento. Um workflow con
 | Gerenciamento parcial de campos | P0 | Em revisão | Plano | Atributos não declarados são preservados nas atualizações. |
 | IDs declarativos de recursos | P0 | Em revisão | Validação dos manifests | IDs têm escopo por aplicação e são distintos das chaves de handlers e dos nomes de documentos. |
 | Dependências explícitas | P0 | Em revisão | IDs de recursos | Ordenação topológica estável; alvos ausentes e ciclos causam erro antes das leituras dos handlers. |
+| Comparação definida pelo handler | P0 | Em revisão | Plano | Planejamento e estabilidade usam o mesmo método de comparação; equivalências escalares existentes são preservadas. |
+| Comparação estruturada de JSON | P0 | Em revisão | Comparação definida pelo handler | JSON aninhado respeita tipos, chaves de objetos, listas ordenadas e a distinção ausente/null; somente campos de primeiro nível selecionados são comparados. |
 | Planejamento e execução considerando schema | P0 | Pendente | Dependências | Alterações de schema ficam disponíveis à validação dependente; commits implícitos de DDL são considerados. |
 | JSON Schema publicado | P1 | Pendente | Formato dos manifests | Editores validam a estrutura contra um schema versionado. |
 | Referências a valores de recursos | P1 | Pendente | IDs, dependências, identidade de documentos | Identificadores gerados são resolvidos sem ordem implícita. |
@@ -57,13 +59,13 @@ Alterações de estado acompanham alterações de comportamento. Um workflow con
 | `custom_field` | P0 | Em revisão | ORM, atualização de schema | Criação e atualização nativas, atualização de metadados e idempotência passam nos testes de integração. |
 | `property_setter` para DocType e DocField | P0 | Em revisão | ORM | Validação nativa, inferência de tipo e idempotência passam nos testes de integração. |
 | `property_setter` para links, ações e estados | P1 | Pendente | Identidade da linha | `row_name` explícito identifica a linha correta. |
-| `document` | P0 | Pendente | Identidade, dependências, comparação estruturada | DocTypes permitidos usam insert/save pelo ORM, permissões, validações e hooks nativos. |
+| `document` | P0 | Pendente | Identidade, dependências, normalização de campos Frappe | DocTypes permitidos usam insert/save pelo ORM, permissões, validações e hooks nativos. |
 | Busca de documentos por nome ou campos identificadores | P0 | Pendente | Metadados do documento | Nome, campo único ou combinação de identificadores localizam no máximo um registro; ambiguidades causam erro. |
-| Comparação estruturada | P0 | Pendente | Metadados dos campos | Valores aninhados são comparados por tipo e atributos declarados, sem conversão escalar para texto. |
-| `replace` em tabelas filhas | P0 | Pendente | Document, comparação estruturada | Opção explícita substitui a tabela completa; omitir a tabela não remove linhas. |
+| Normalização de campos Frappe | P0 | Pendente | Metadados dos campos, comparação estruturada de JSON | Tipos nativos são normalizados para comparação sem confundir tipos JSON ou aplicar estratégias de tabelas filhas implicitamente. |
+| `replace` em tabelas filhas | P0 | Pendente | Document, normalização de campos Frappe | Opção explícita substitui a tabela completa; omitir a tabela não remove linhas. |
 | `merge` em tabelas filhas | P0 | Pendente | Document, identidade das linhas | Chaves declaradas adicionam ou atualizam linhas; linhas e atributos não declarados são preservados. |
 | `append` em tabelas filhas | P0 | Pendente | Document, identidade das linhas | Chaves ausentes são adicionadas; linhas existentes não são alteradas. |
-| `singleton` | P0 | Pendente | Document, comparação estruturada | Singles utilizam APIs nativas de documentos e preservam atributos não declarados. |
+| `singleton` | P0 | Pendente | Document, normalização de campos Frappe | Singles utilizam APIs nativas de documentos e preservam atributos não declarados. |
 | `role_permission` | P1 | Pendente | Dependências, APIs nativas de permissões | Alterações em Custom DocPerm são idempotentes, com validação nativa e atualização de cache. |
 | `site_config` | P1 | Pendente | Política explícita de chaves não sensíveis | Configurações permitidas são atualizadas idempotentemente; segredos são rejeitados. |
 | `file` | P2 | Pendente | Validação de assets da aplicação | Arquivos estáticos distribuídos pela aplicação são provisionados idempotentemente por APIs nativas de arquivos. |
@@ -84,3 +86,30 @@ Alterações de estado acompanham alterações de comportamento. Um workflow con
 | Documentação manual em inglês e pt-BR | P1 | Em revisão | Build da documentação | Inglês permanece na URL principal; tradução completa em pt-BR tem seletor, cobertura de páginas e validação estrita. |
 | Publicação no GitHub Pages | P1 | Em revisão | Build, CI, configurações | Publicação ocorre após CI bem-sucedida; páginas e assets vinculados são verificados por HTTP. |
 | Ativação do repositório | P1 | Em revisão | Configurações administrativas e credenciais | Pages, Required checks e App de releases estão ativos sem segredos no controle de versão. |
+
+## Contrato proposto de document
+
+Estado: Pendente. Esta proposta não registra um handler `document` nem habilita gravação de documentos.
+
+```json
+{
+  "type": "document",
+  "id": "reviewer_role",
+  "policy": "managed",
+  "spec": {
+    "doctype": "Role",
+    "identity": {"fields": {"role_name": "Document Reviewer"}},
+    "fields": {"desk_access": 1}
+  }
+}
+```
+
+- **Identidade:** exatamente uma das opções `{"name": "..."}` ou `{"fields": {...}}` não vazia. Vários campos identificadores formam uma busca composta. Nenhum resultado significa ausente; um significa encontrado; vários causam erro de ambiguidade.
+- **Criação:** campos identificadores são combinados com os campos declarados; valores conflitantes causam erro. Nomes explícitos seguem as regras nativas. Campos de identidade existentes não são atualizados silenciosamente.
+- **Admissão e permissões:** DocTypes exigem política explícita de admissão configurada por hooks. Permissões, validações e hooks de ciclo de vida nativos são respeitados, sem elevar permissões. Criação e atualização utilizam insert/save pelo ORM.
+- **Campos gerenciados:** `fields` contém somente campos comuns declarados. Metadados de controle e identificadores ficam separados. Campos não declarados são preservados; um campo JSON declarado representa um valor completo após normalização conforme os metadados.
+- **Tabelas filhas:** a comparação genérica de listas JSON não implementa provisionamento de tabelas filhas. Estratégias explícitas replace/merge/append e identidade das linhas permanecem pendentes; nenhuma estratégia é implicitamente destrutiva.
+- **Validação de schema:** validação estrutural e validação contra o schema do site precisam de fases separadas para considerar campos personalizados dependentes sem alterar o site durante o plano. O contrato de execução e rollback precisa considerar commits implícitos de schema.
+- **Dependências:** IDs das declarações garantem somente a ordem. Não substituem a identidade dos documentos nem resolvem valores gerados.
+
+O aceite exige testes de ambiguidade, permissões nativas, falhas de validação, conflitos de identidade, atualizações parciais e idempotência nas duas majors suportadas. Nomes dos hooks, DocTypes admitidos, tipos de campos suportados e fases de validação de schema exigem revisão de implementação antes de o contrato se tornar suporte público nos manifests.

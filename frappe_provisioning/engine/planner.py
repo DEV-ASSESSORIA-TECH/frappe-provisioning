@@ -2,6 +2,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from frappe_provisioning.engine import policies
+from frappe_provisioning.engine.comparison import diff as diff
+from frappe_provisioning.engine.comparison import normalize as normalize
 from frappe_provisioning.engine.dependencies import order_resources
 from frappe_provisioning.engine.handler import Handler
 from frappe_provisioning.engine.resource import Resource
@@ -45,26 +47,6 @@ def build_plan(resources: list[Resource], handlers: dict[str, Handler]) -> Plan:
 def plan_resource(resource: Resource, handler: Handler) -> Change:
 	current = handler.read(resource.spec)
 	exists = current is not None
-	differences = diff(resource.spec, current, handler.compared_fields(resource.spec)) if exists else {}
+	differences = handler.compare(resource.spec, current) if exists else {}
 	action = policies.POLICIES[resource.policy](exists, differences)
 	return Change(resource, action, exists, differences)
-
-
-def diff(spec: dict[str, Any], current: dict[str, Any], fields: list[str]) -> dict[str, tuple[Any, Any]]:
-	return {
-		name: (current.get(name), spec[name])
-		for name in fields
-		if normalize(current.get(name)) != normalize(spec[name])
-	}
-
-
-def normalize(value: Any) -> str:
-	"""Comparable form of a value: the database returns `0`, `"0"` or `None` for what a manifest writes as
-	`false`, `0` or `""`."""
-	if value is None:
-		return ""
-	if isinstance(value, bool):
-		value = int(value)
-	if isinstance(value, float) and value.is_integer():
-		value = int(value)
-	return str(value)

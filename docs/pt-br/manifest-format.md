@@ -54,7 +54,7 @@ Atributos desconhecidos causam erro.
 | `managed` | cria | atualiza os atributos diferentes | nenhuma ação |
 | `validate` | violação | violação | nenhuma ação |
 
-Somente atributos presentes na spec são comparados. Valores são comparados como texto, com `null` equivalente a `""` e `true` equivalente a `1`.
+Os handlers definem as [regras de comparação](architecture.md#comparacao). Os handlers incluídos comparam atributos declarados fora da identidade como texto, com `null` equivalente a `""` e `true` equivalente a `1`.
 
 ## Validação
 

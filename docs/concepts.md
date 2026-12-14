@@ -17,6 +17,8 @@ Terms used in code, tests and documentation. Use these words and no synonyms. Ad
 | Source | Where a resource is declared: app, manifest path and position (`app:path#index`). |
 | Handler | The code that reads, creates, updates and deletes the resources of one resource type. |
 | Policy | The rule that decides what a handler does with a resource that already exists on the site. |
+| Comparison | Handler-defined equality rules that produce differences between declared and current fields. |
+| Missing | An absent field, distinct from an explicit null in structured comparison. |
 | Change | What a plan does with one resource: an action and the differences found. |
 | Action | `create`, `update`, `unchanged` or `violation`. |
 | Violation | A resource whose policy only allows checking, and which does not match the site. |

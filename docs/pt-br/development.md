@@ -79,7 +79,7 @@ A documentação descreve o estado atual do projeto.
 ## Verificações independentes
 
 ```bash
-python -m unittest frappe_provisioning.tests.test_engine frappe_provisioning.tests.test_dependencies
+python -m unittest frappe_provisioning.tests.test_engine frappe_provisioning.tests.test_dependencies frappe_provisioning.tests.test_comparison
 python -m pip install -r requirements/ci.txt
 pre-commit run --all-files
 python -m build

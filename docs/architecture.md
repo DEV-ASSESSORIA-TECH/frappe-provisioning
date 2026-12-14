@@ -7,7 +7,7 @@ hooks of installed apps
   ├─ provisioning_handlers ──▶ registry ──▶ one handler per resource type
   └─ provisioning_manifests ─▶ manifest ──▶ resources (validated, keyed)
                                                │
-                                     planner ◀─┘  handler.read + policy
+                                     planner ◀─┘  handler.read + handler.compare + policy
                                         │
                                        plan ──▶ executor ──▶ handler.create / handler.update
 ```
@@ -17,6 +17,7 @@ hooks of installed apps
 | Module | Responsibility |
 |---|---|
 | `engine/resource.py` | `Resource`, `Source`, `ProvisioningError`. |
+| `engine/comparison.py` | Scalar compatibility and opt-in structured JSON comparison. |
 | `engine/handler.py` | `Handler` base class. |
 | `engine/registry.py` | Builds the handlers from the `provisioning_handlers` hook. |
 | `engine/manifest.py` | Finds, parses and validates manifests. |
@@ -60,6 +61,7 @@ A handler subclasses `frappe_provisioning.engine.handler.Handler`:
 | `validate(spec)` | Errors in the spec. |
 | `key(spec)` | Identity of the resource. |
 | `read(spec)` | Current values of the compared attributes, or `None` if missing. |
+| `compare(spec, current)` | Field → (current, desired) differences; called for existing resources during planning and stability checks. |
 | `create(spec)` | Create the resource. |
 | `update(spec, changes)` | Write the differing attributes. |
 | `apply_changes(changes)` | Write a contiguous batch of this type. Dependencies can split a type into multiple calls. The base calls `create` and `update`. |
@@ -73,3 +75,18 @@ provisioning_handlers = {"my_type": "my_app.provisioning.MyTypeHandler"}
 A resource type registered by two apps, or a path that cannot be imported, is an error.
 
 `frappe_provisioning.engine.handler.non_scalar_errors(spec)` reports attributes that are not a string, number, boolean or null.
+
+## Comparison
+
+The base `Handler.compare(spec, current)` compares `compared_fields(spec)` using scalar normalization: null and an absent field equal an empty string, booleans equal 0/1, and integral floats equal integers before conversion to text. The shipped handlers retain these rules.
+
+A handler can override `compare` and use `structured_diff(spec, current, fields)` from `engine.comparison`:
+
+- Only selected top-level fields are compared; undeclared fields are ignored.
+- Each selected JSON value is complete. Object key order is irrelevant; the complete key set matters. Lists retain order and length. There is no implicit deep merge.
+- Numbers 1 and 1.0 are equal. Strings, numbers and booleans are distinct.
+- An absent current field uses the `MISSING` sentinel, displayed as `<missing>`. Absence, null and an empty string differ.
+- Inputs must contain JSON values with string object keys and finite numbers. Native values such as dates or decimals require normalization by the handler.
+- Differences retain whole field values as `field: (current, desired)`; the base executor sends desired values to `update`. Nested paths are not patches.
+
+Comparison changes no input and performs no writes. The same handler method governs planning and post-write stability.

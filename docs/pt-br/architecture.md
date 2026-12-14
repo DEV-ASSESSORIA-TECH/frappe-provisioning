@@ -7,7 +7,7 @@ hooks of installed apps
   ├─ provisioning_handlers ──▶ registry ──▶ one handler per resource type
   └─ provisioning_manifests ─▶ manifest ──▶ resources (validated, keyed)
                                                │
-                                     planner ◀─┘  handler.read + policy
+                                     planner ◀─┘  handler.read + handler.compare + policy
                                         │
                                        plan ──▶ executor ──▶ handler.create / handler.update
 ```
@@ -17,6 +17,7 @@ hooks of installed apps
 | Módulo | Responsabilidade |
 |---|---|
 | `engine/resource.py` | `Resource`, `Source`, `ProvisioningError`. |
+| `engine/comparison.py` | Compatibilidade escalar e comparação estruturada de JSON opcional. |
 | `engine/handler.py` | Classe base `Handler`. |
 | `engine/registry.py` | Instancia handlers a partir do hook `provisioning_handlers`. |
 | `engine/manifest.py` | Localiza, interpreta e valida manifests. |
@@ -60,6 +61,7 @@ Um handler herda de `frappe_provisioning.engine.handler.Handler`:
 | `validate(spec)` | Erros na spec. |
 | `key(spec)` | Identidade do recurso. |
 | `read(spec)` | Valores atuais dos atributos comparados ou `None` se o recurso não existir. |
+| `compare(spec, current)` | Diferenças no formato campo → (atual, desejado); chamado para recursos existentes no planejamento e na verificação de estabilidade. |
 | `create(spec)` | Cria o recurso. |
 | `update(spec, changes)` | Grava os atributos diferentes. |
 | `apply_changes(changes)` | Grava um lote contíguo do tipo. Dependências podem dividir o tipo em várias chamadas. A implementação base chama `create` e `update`. |
@@ -73,3 +75,18 @@ provisioning_handlers = {"my_type": "my_app.provisioning.MyTypeHandler"}
 Um tipo registrado por duas aplicações ou um caminho que não pode ser importado causa erro.
 
 `frappe_provisioning.engine.handler.non_scalar_errors(spec)` identifica atributos que não são texto, número, booleano ou null.
+
+## Comparação
+
+A implementação base de `Handler.compare(spec, current)` compara `compared_fields(spec)` com normalização escalar: null e campo ausente equivalem a texto vazio, booleanos equivalem a 0/1 e números decimais integrais equivalem a inteiros antes da conversão para texto. Os handlers incluídos preservam essas regras.
+
+Um handler pode sobrescrever `compare` e utilizar `structured_diff(spec, current, fields)` de `engine.comparison`:
+
+- Somente campos de primeiro nível selecionados são comparados; campos não declarados são ignorados.
+- Cada valor JSON selecionado é completo. A ordem das chaves dos objetos é irrelevante; o conjunto completo de chaves importa. Listas preservam ordem e tamanho. Não há mesclagem profunda implícita.
+- Os números 1 e 1.0 são iguais. Textos, números e booleanos são distintos.
+- Um campo atual ausente utiliza o sentinela `MISSING`, exibido como `<missing>`. Ausência, null e texto vazio são diferentes.
+- As entradas devem conter valores JSON com chaves textuais e números finitos. Valores nativos como datas ou decimais exigem normalização pelo handler.
+- As diferenças preservam valores completos como `campo: (atual, desejado)`; o executor base envia os valores desejados para `update`. Caminhos aninhados não representam patches.
+
+A comparação não modifica entradas nem grava dados. O mesmo método do handler orienta o planejamento e a verificação posterior de estabilidade.
