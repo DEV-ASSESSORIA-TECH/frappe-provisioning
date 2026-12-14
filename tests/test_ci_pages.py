@@ -47,6 +47,13 @@ class TestPagesContentGate(TestCase):
 		self.assertFalse(publication_needed(self.api, "main", "old"))
 		self.assertFalse(publication_needed(self.api, "old", "old"))
 
+	def test_failed_or_inactive_latest_state_requires_publication_even_after_success(self):
+		self.api.deployments = [{"id": 1, "sha": "main"}]
+		for state in ("failure", "error", "inactive"):
+			self.api.statuses = [{"state": state}, {"state": "success"}]
+			with self.subTest(state=state):
+				self.assertTrue(publication_needed(self.api, "main", "new"))
+
 	def test_guard_accepts_code_only_advance_and_rejects_new_docs(self):
 		self.api.hashes["old"] = "new"
 		guard(self.api, "old")

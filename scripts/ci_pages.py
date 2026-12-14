@@ -16,8 +16,10 @@ def publication_needed(api, sha, fingerprint):
 		deployments = api.get(f"/deployments?environment=github-pages&per_page=100&page={page}")
 		for deployment in deployments:
 			statuses = api.get(f"/deployments/{deployment['id']}/statuses?per_page=100")
-			if not any(status["state"] == "success" for status in statuses):
+			if not statuses:
 				continue
+			if statuses[0]["state"] != "success":
+				return True
 			_, hashes = api.content(deployment["sha"])
 			return hashes["docs"] != fingerprint
 		if len(deployments) < 100:

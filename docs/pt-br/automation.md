@@ -73,3 +73,5 @@ Bases de diff indisponíveis forçam validação nova de todos os grupos, sem in
 Evidências registram o ID e a tentativa executada de cada job da matriz. Reexecuções parciais preservam jobs aprovados de tentativas anteriores sem renovar seus prazos; execuções novas com falha substituem sucessos antigos.
 
 A busca usa nomes de artefatos com o fingerprint do grupo e no máximo três candidatos por grupo. O limite é 30 segundos e 40 requisições; evidência indisponível exige checks novos e informa o motivo do fallback.
+
+Apenas o estado mais recente do deployment comprova sucesso; falhas e deployments inativos exigem publicação nova mesmo quando o histórico contém sucesso. A preparação solicita leitura de Deployments, inclusive em repositórios privados.

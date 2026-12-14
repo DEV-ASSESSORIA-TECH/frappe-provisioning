@@ -73,3 +73,5 @@ Unavailable diff bases force fresh validation of all groups instead of failing p
 Evidence records each matrix job ID and its executed attempt. Partial reruns retain successful jobs from earlier attempts without renewing their timestamps; newer failed executions supersede older successes.
 
 Evidence lookup uses artifact names containing the group fingerprint, with at most three candidates per group. A lookup has a 30-second, 40-request budget; unavailable evidence runs fresh checks and reports the fallback reason.
+
+Only the latest deployment status establishes success; failed or inactive deployments require a new publication even when their history contains success. The preparation job requests Deployments read permission, including for private repositories.

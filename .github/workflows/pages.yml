@@ -25,6 +25,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      deployments: read
     outputs:
       source_sha: ${{ steps.ci.outputs.source_sha }}
       publish: ${{ steps.ci.outputs.publish }}
