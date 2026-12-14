@@ -20,17 +20,17 @@ JOBS = {
 
 
 def git(*args):
-	return subprocess.check_output(["git", *args])
+	return subprocess.check_output(["git", *args], stderr=subprocess.PIPE)
 
 
 def domains(path):
-	if path.startswith("docs/") or ("/" not in path and path.endswith(".md")):
+	if path.startswith(("docs/", "tests/docs/")):
+		return {"docs", "linters"} if path.endswith(".py") else {"docs"}
+	if "/" not in path and path.endswith(".md"):
 		return {"docs"}
 	if path.startswith("frappe_provisioning/"):
 		return {"linters", "unit", "server", "package", "automation"}
 	if path in {"zensical.toml", "zensical.pt-br.toml", "requirements/docs.txt"}:
-		return {"docs"}
-	if path.startswith("tests/docs/"):
 		return {"docs"}
 	if path in {"scripts/check_site.py", "scripts/check_ci.py", "scripts/check_docs.py"}:
 		return {"linters", "automation", "docs"}
@@ -90,12 +90,19 @@ def changes(base, sha="HEAD", pull_request=False):
 
 def make_plan(base=None, *, force=False, event="push"):
 	current = identity()
-	changed = changes(base, pull_request=event == "pull_request")
+	base_unavailable = False
+	try:
+		changed = changes(base, pull_request=event == "pull_request")
+	except subprocess.CalledProcessError:
+		changed = [row[0] for row in inventory()]
+		base_unavailable = True
+	force = force or base_unavailable
 	affected = set().union(*(domains(path) for path in changed)) if changed else set()
 	return {
 		"version": VERSION,
 		**current,
 		"event": event,
+		"base_unavailable": base_unavailable,
 		"changed": changed,
 		"groups": {
 			group: {
@@ -142,6 +149,9 @@ if __name__ == "__main__":
 		reuse(
 			plan,
 			GitHub(os.environ["GITHUB_REPOSITORY"], os.environ.get("GH_TOKEN", "")),
-			force=args.force or os.environ.get("FORCE_FULL") == "true" or plan["event"] == "schedule",
+			force=args.force
+			or os.environ.get("FORCE_FULL") == "true"
+			or plan["event"] == "schedule"
+			or plan["base_unavailable"],
 		)
 	emit(plan)

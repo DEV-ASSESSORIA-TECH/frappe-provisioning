@@ -105,3 +105,22 @@ class TestContentPlan(TestCase):
 		self.assertNotEqual(before["tree"], after["tree"])
 		for group in GROUPS:
 			self.assertEqual(before["fingerprints"][group] == after["fingerprints"][group], group != "docs")
+
+	def test_missing_push_or_merge_base_forces_full_validation(self):
+		for event in ("push", "pull_request"):
+			with self.subTest(event=event):
+				plan = make_plan("1" * 40, event=event)
+				self.assertTrue(plan["base_unavailable"])
+				self.assertTrue(all(group["run"] for group in plan["groups"].values()))
+
+	def test_documentation_python_invalidates_lint_without_server_tests(self):
+		self.assertEqual(domains("tests/docs/test_links.py"), {"linters", "docs"})
+		before = identity()
+		self.write("tests/docs/test_links.py", "import unused\n")
+		self.commit()
+		after = identity()
+		for group in GROUPS:
+			self.assertEqual(
+				before["fingerprints"][group] == after["fingerprints"][group],
+				group not in {"docs", "linters"},
+			)

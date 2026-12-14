@@ -67,3 +67,5 @@ Flit reads the version from `frappe_provisioning/__init__.py`. Before 1.0, featu
 CI uses read-only Contents/Actions access; PR code and artifacts are never executed in privileged publication jobs. Local validation cannot confirm GitHub PR-to-merge behavior without remote runs; verification status belongs in the [roadmap](roadmap.md#compatibility-and-infrastructure).
 
 Artifact and log redirects strip credentials when changing origin. HTTPS downloads cannot downgrade to HTTP.
+
+Unavailable diff bases force fresh validation of all groups instead of failing planning. Python files under documentation and its tests invalidate Python lint as well as documentation checks; prose-only edits do not invalidate server tests.

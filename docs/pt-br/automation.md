@@ -67,3 +67,5 @@ Flit lê a versão de `frappe_provisioning/__init__.py`. Antes da 1.0, funcional
 CI usa Contents/Actions somente para leitura; código e artefatos de PR não executam em jobs privilegiados de publicação. Validação local não confirma comportamento PR → merge sem execuções remotas; o estado de verificação pertence ao [roadmap](roadmap.md#compatibilidade-e-infraestrutura).
 
 Redirecionamentos de artefatos e logs removem credenciais ao mudar de origem. Downloads HTTPS não podem mudar para HTTP.
+
+Bases de diff indisponíveis forçam validação nova de todos os grupos, sem interromper o planejamento. Arquivos Python da documentação e seus testes invalidam lint Python e checks de documentação; alterações apenas de texto não invalidam testes de servidor.
