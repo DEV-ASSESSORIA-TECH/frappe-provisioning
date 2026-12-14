@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -11,59 +12,79 @@ RESOURCE_ATTRIBUTES = {"type", "policy", "spec", "id", "depends_on"}
 MANIFEST_ATTRIBUTES = {"policy", "resources"}
 
 
-def get_manifest_files() -> list[tuple[str, Path]]:
-	"""Return (app, file) for every manifest declared through the `provisioning_manifests` hook.
+@dataclass(frozen=True)
+class ManifestSource:
+	"""A consumer namespace, permitted package root and relative manifest paths."""
 
-	Each hook entry is a path relative to the app's package directory: a JSON file, or a directory
-	whose `*.json` files are read in name order. Apps are read in installation order.
-	"""
-	import frappe
+	app: str
+	root: Path
+	paths: tuple[str, ...]
 
+	def __post_init__(self):
+		if not isinstance(self.app, str) or not self.app.strip():
+			raise ProvisioningError("manifest source app must be a non-empty string")
+		if not isinstance(self.paths, (list, tuple)):
+			raise ProvisioningError("manifest source paths must be a list or tuple")
+		object.__setattr__(self, "root", Path(self.root).resolve())
+		object.__setattr__(self, "paths", tuple(self.paths))
+
+
+def source_files(source: ManifestSource) -> list[Path]:
 	files = []
-	for app in frappe.get_installed_apps():
-		app_path = Path(frappe.get_app_path(app)).resolve()
-		for entry in frappe.get_hooks("provisioning_manifests", app_name=app) or []:
-			if not isinstance(entry, str):
-				raise ProvisioningError(f"manifest path {entry!r} declared by '{app}' must be a string")
-			path = (app_path / entry).resolve()
-			if not path.is_relative_to(app_path):
-				raise ProvisioningError(f"manifest path '{entry}' declared by '{app}' is outside the app")
-			if path.is_dir():
-				for file in sorted(path.glob("*.json")):
-					checked_file(file, app_path, app)
-					files.append((app, file))
-			elif path.is_file():
-				files.append((app, path))
-			else:
-				raise ProvisioningError(f"manifest path '{entry}' declared by '{app}' does not exist")
+	for entry in source.paths:
+		if not isinstance(entry, str):
+			raise ProvisioningError(f"manifest path {entry!r} declared by '{source.app}' must be a string")
+		path = (source.root / entry).resolve()
+		if not path.is_relative_to(source.root):
+			raise ProvisioningError(f"manifest path '{entry}' declared by '{source.app}' is outside the app")
+		if path.is_dir():
+			for file in sorted(path.glob("*.json")):
+				checked_file(file, source.root, source.app)
+				files.append(file)
+		elif path.is_file():
+			files.append(path)
+		else:
+			raise ProvisioningError(f"manifest path '{entry}' declared by '{source.app}' does not exist")
 	return files
 
 
+def get_manifest_files() -> list[tuple[str, Path]]:
+	"""Discover manifests through the hooks of all installed apps."""
+	from frappe_provisioning.engine.discovery import manifest_sources
+
+	return [(source.app, file) for source in manifest_sources() for file in source_files(source)]
+
+
 def load_resources(handlers: dict[str, Handler]) -> list[Resource]:
-	"""Read, validate and identify every declared resource. Raise with all errors found."""
+	"""Load all installed-app manifests; retained for existing integrations."""
 	import frappe
 
+	files = [(app, Path(frappe.get_app_path(app)).resolve(), file) for app, file in get_manifest_files()]
+	return load_files(files, handlers)
+
+
+def load_manifest_sources(sources, handlers: dict[str, Handler]) -> list[Resource]:
+	files = [(source.app, source.root, file) for source in sources for file in source_files(source)]
+	return load_files(files, handlers)
+
+
+def load_files(files, handlers: dict[str, Handler]) -> list[Resource]:
 	resources = []
 	errors = []
-
-	for app, file in get_manifest_files():
-		app_path = Path(frappe.get_app_path(app)).resolve()
-		resolved = checked_file(file, app_path, app)
-		relative_path = file.relative_to(app_path).as_posix()
+	for app, root, file in files:
+		resolved = checked_file(file, root, app)
+		relative_path = file.relative_to(root).as_posix()
 		try:
 			content = loads(resolved.read_text(encoding="utf-8"))
-		except ValueError as e:
-			errors.append(f"{app}:{relative_path}: invalid JSON: {e}")
+		except ValueError as error:
+			errors.append(f"{app}:{relative_path}: invalid JSON: {error}")
 			continue
 		parsed, file_errors = parse_manifest(content, app, relative_path, handlers)
 		resources.extend(parsed)
 		errors.extend(file_errors)
-
 	errors.extend(find_duplicates(resources))
-
 	if errors:
 		raise ProvisioningError("invalid manifests:\n" + "\n".join(f"- {error}" for error in errors))
-
 	return resources
 
 

@@ -99,3 +99,5 @@ A handler can override `compare` and use `structured_diff(spec, current, fields)
 - Differences retain whole field values as `field: (current, desired)`; the base executor sends desired values to `update`. Nested paths are not patches.
 
 Schema checks validate types and row keys without building table operations. Full table reconciliation runs for planning, apply-time rereading and post-write verification. Comparison changes no input and performs no writes. The same handler method governs planning and post-write stability.
+
+Installed-app discovery adapts hooks to explicit manifest sources and handler declarations. The source loader reads files within each permitted root and shares validation, decimal parsing and duplicate detection with the legacy installed-app loader. Registry construction accepts declarations independently of Frappe discovery.

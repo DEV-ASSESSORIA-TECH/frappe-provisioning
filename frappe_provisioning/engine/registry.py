@@ -1,3 +1,5 @@
+import importlib
+
 from frappe_provisioning.engine.handler import Handler
 from frappe_provisioning.engine.resource import ProvisioningError
 
@@ -5,12 +7,17 @@ from frappe_provisioning.engine.resource import ProvisioningError
 def get_handlers() -> dict[str, Handler]:
 	"""Return one handler instance per resource type, from the `provisioning_handlers` hook of installed apps."""
 
-	import frappe
+	from frappe_provisioning.engine.discovery import handler_declarations
+
+	return build_handlers(handler_declarations())
+
+
+def build_handlers(declarations) -> dict[str, Handler]:
+	"""Build a registry from (consumer, resource-type mapping) declarations."""
 
 	paths: dict[str, tuple[str, str]] = {}
 
-	for app in frappe.get_installed_apps():
-		declared = frappe.get_hooks("provisioning_handlers", app_name=app) or {}
+	for app, declared in declarations:
 		for resource_type, values in declared.items():
 			for path in values if isinstance(values, list) else [values]:
 				if resource_type in paths and paths[resource_type][1] != path:
@@ -23,7 +30,8 @@ def get_handlers() -> dict[str, Handler]:
 	handlers = {}
 	for resource_type, (app, path) in paths.items():
 		try:
-			handler_class = frappe.get_attr(path)
+			module, name = path.rsplit(".", 1)
+			handler_class = getattr(importlib.import_module(module), name)
 		except Exception as e:
 			raise ProvisioningError(f"cannot load '{path}' registered by '{app}': {e}") from e
 		if not (isinstance(handler_class, type) and issubclass(handler_class, Handler)):

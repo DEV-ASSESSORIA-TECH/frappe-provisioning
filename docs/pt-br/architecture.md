@@ -99,3 +99,5 @@ Um handler pode sobrescrever `compare` e utilizar `structured_diff(spec, current
 - As diferenças preservam valores completos como `campo: (atual, desejado)`; o executor base envia os valores desejados para `update`. Caminhos aninhados não representam patches.
 
 A validação de schema verifica tipos e chaves das linhas sem construir operações de tabela. A reconciliação completa ocorre no planejamento, na releitura durante a aplicação e na verificação posterior. A comparação não modifica entradas nem grava dados. O mesmo método do handler orienta o planejamento e a verificação posterior de estabilidade.
+
+A descoberta de apps instalados adapta hooks para fontes explícitas de manifests e declarações de handlers. O carregador lê arquivos dentro de cada raiz permitida e compartilha validação, precisão decimal e detecção de duplicatas com o carregador legado. A construção do registro recebe declarações independentemente da descoberta Frappe.
