@@ -1,6 +1,8 @@
 from copy import deepcopy
+from decimal import Decimal
 from unittest import TestCase
 
+from frappe_provisioning.engine.json_values import dumps, loads
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.handlers.child_tables import reconcile, table_errors
 from frappe_provisioning.handlers.document_fields import normalize
@@ -128,3 +130,30 @@ class TestStoredNumbers(TestCase):
 				for value in ("bad", "NaN", "Infinity"):
 					with self.assertRaises(ProvisioningError):
 						normalize(kind, value, stored=True)
+
+
+class TestExactDecimals(TestCase):
+	def test_json_roundtrip_preserves_numbers_and_escapes(self):
+		value = loads('{"amount":100000000000.000001,"json":[0.1,true,null,"quote\\""]}')
+		self.assertEqual(value["amount"], Decimal("100000000000.000001"))
+		self.assertEqual(loads(dumps(value)), value)
+		self.assertIn("100000000000.000001", dumps(value))
+		for text in ("NaN", "Infinity", "-Infinity"):
+			with self.assertRaises(ValueError):
+				loads(text)
+
+	def test_decimal_drift_and_distinct_row_keys_are_preserved(self):
+		first = Decimal("100000000000.000001")
+		second = Decimal("100000000000.000002")
+		self.assertNotEqual(normalize("Currency", first), normalize("Currency", second))
+		self.assertNotEqual(normalize("Currency", first), normalize("Currency", 100000000000))
+		result = reconcile(table(key=["value"]), [{"value": first}, {"value": second}], {"value": "Currency"})
+		self.assertFalse(result.changed)
+		spec = table(rows=[{"code": "a", "value": second}])
+		result = reconcile(spec, [{"code": "a", "value": first}], {"code": "Data", "value": "Currency"})
+		self.assertTrue(result.changed)
+
+	def test_json_decimal_numbers_compare_by_numeric_value(self):
+		spec = table(rows=[{"code": "a", "payload": loads('{"value":0.1}')}])
+		current = [{"code": "a", "payload": '{"value":0.1}'}]
+		self.assertFalse(reconcile(spec, current, {"code": "Data", "payload": "JSON"}).changed)

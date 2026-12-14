@@ -1,9 +1,9 @@
-import json
 from pathlib import Path
 from typing import Any
 
 from frappe_provisioning.engine.dependencies import declaration_errors
 from frappe_provisioning.engine.handler import Handler
+from frappe_provisioning.engine.json_values import loads
 from frappe_provisioning.engine.policies import POLICIES
 from frappe_provisioning.engine.resource import ProvisioningError, Resource, Source
 
@@ -47,7 +47,7 @@ def load_resources(handlers: dict[str, Handler]) -> list[Resource]:
 	for app, file in get_manifest_files():
 		relative_path = file.relative_to(Path(frappe.get_app_path(app)).resolve()).as_posix()
 		try:
-			content = json.loads(file.read_text(encoding="utf-8"))
+			content = loads(file.read_text(encoding="utf-8"))
 		except ValueError as e:
 			errors.append(f"{app}:{relative_path}: invalid JSON: {e}")
 			continue

@@ -1,4 +1,3 @@
-import json
 from copy import deepcopy
 from typing import Any, ClassVar
 
@@ -7,6 +6,7 @@ from frappe.model import get_permitted_fields
 
 from frappe_provisioning.engine.comparison import MISSING, structured_diff
 from frappe_provisioning.engine.handler import Handler
+from frappe_provisioning.engine.json_values import dumps
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.handlers.child_tables import reconcile, table_errors
 from frappe_provisioning.handlers.document_fields import FIELD_TYPES, field_errors, write_values
@@ -55,7 +55,15 @@ class DocumentHandler(Handler):
 		return errors
 
 	def key(self, spec: dict[str, Any]) -> str:
-		return json.dumps([spec["doctype"], spec["identity"]], sort_keys=True, separators=(",", ":"))
+		return dumps(
+			[
+				spec["doctype"],
+				{
+					key: dict(sorted(value.items())) if isinstance(value, dict) else value
+					for key, value in sorted(spec["identity"].items())
+				},
+			]
+		)
 
 	def schema(self, spec):
 		errors = self.validate(spec)

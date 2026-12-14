@@ -468,3 +468,20 @@ class TestDocumentHandler(IntegrationTestCase):
 			self.assertIn("app:aliases.json#0", str(raised.exception))
 			self.assertIn("app:aliases.json#1", str(raised.exception))
 			self.assertEqual(frappe.db.get_value(DOCTYPE, name, "category"), "before")
+
+	def test_stored_decimal_fraction_is_not_hidden_by_float_rounding(self):
+		self.apply_spec(document_spec(amount=100000000000))
+		frappe.db.set_value(DOCTYPE, {"external_key": "review"}, "amount", Decimal("100000000000.000001"))
+		resources, errors = parse_manifest(
+			{
+				"policy": "managed",
+				"resources": [{"type": "document", "spec": document_spec(amount=100000000000)}],
+			},
+			"app",
+			"decimal.json",
+			self.handlers,
+		)
+		self.assertEqual(errors, [])
+		plan = build_plan(resources, self.handlers)
+		self.assertEqual(plan.changes[0].action, "update")
+		self.assertIn("amount", plan.changes[0].differences)

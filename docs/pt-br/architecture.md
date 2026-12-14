@@ -95,7 +95,7 @@ Um handler pode sobrescrever `compare` e utilizar `structured_diff(spec, current
 - Cada valor JSON selecionado é completo. A ordem das chaves dos objetos é irrelevante; o conjunto completo de chaves importa. Listas preservam ordem e tamanho. Não há mesclagem profunda implícita.
 - Os números 1 e 1.0 são iguais. Textos, números e booleanos são distintos.
 - Um campo atual ausente utiliza o sentinela `MISSING`, exibido como `<missing>`. Ausência, null e texto vazio são diferentes.
-- As entradas devem conter valores JSON com chaves textuais e números finitos. Valores nativos como datas ou decimais exigem normalização pelo handler.
+- As entradas devem conter valores JSON com chaves textuais e números finitos. Literais decimais JSON preservam a precisão Decimal; datas exigem normalização pelo handler.
 - As diferenças preservam valores completos como `campo: (atual, desejado)`; o executor base envia os valores desejados para `update`. Caminhos aninhados não representam patches.
 
 A comparação não modifica entradas nem grava dados. O mesmo método do handler orienta o planejamento e a verificação posterior de estabilidade.

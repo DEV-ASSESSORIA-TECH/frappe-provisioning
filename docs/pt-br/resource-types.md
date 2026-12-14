@@ -111,7 +111,7 @@ Somente campos de dados existentes, editáveis e não virtuais são aceitos. Cam
 |---|---|
 | Data, Small Text, Text, Long Text, Text Editor, Markdown Editor, HTML Editor, Code, Select, Link, Dynamic Link, Attach, Attach Image, Signature, Color, Barcode, Autocomplete, Phone, Icon | Textos ou null; sem conversão escalar para texto. |
 | Int, Long Int | Números JSON integrais ou null; armazenamento numérico normalizado. |
-| Float, Currency, Percent, Duration, Rating | Números JSON finitos ou null; armazenamento decimal nativo normalizado para números. |
+| Float, Currency, Percent, Duration, Rating | Números JSON finitos ou null; armazenamento decimal nativo comparado com precisão Decimal. |
 | Check | Booleano, 0, 1 ou null; null é normalizado para 0. |
 | Date | Data ISO textual ou null. |
 | Datetime | Data e hora ISO textual sem fuso, ou null; separadores `T` e espaço são equivalentes. |

@@ -95,7 +95,7 @@ A handler can override `compare` and use `structured_diff(spec, current, fields)
 - Each selected JSON value is complete. Object key order is irrelevant; the complete key set matters. Lists retain order and length. There is no implicit deep merge.
 - Numbers 1 and 1.0 are equal. Strings, numbers and booleans are distinct.
 - An absent current field uses the `MISSING` sentinel, displayed as `<missing>`. Absence, null and an empty string differ.
-- Inputs must contain JSON values with string object keys and finite numbers. Native values such as dates or decimals require normalization by the handler.
+- Inputs must contain JSON values with string object keys and finite numbers. JSON decimal literals retain Decimal precision; dates require normalization by the handler.
 - Differences retain whole field values as `field: (current, desired)`; the base executor sends desired values to `update`. Nested paths are not patches.
 
 Comparison changes no input and performs no writes. The same handler method governs planning and post-write stability.

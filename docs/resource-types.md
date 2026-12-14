@@ -111,7 +111,7 @@ Only existing, writable, nonvirtual data fields are accepted. Unknown fields, co
 |---|---|
 | Data, Small Text, Text, Long Text, Text Editor, Markdown Editor, HTML Editor, Code, Select, Link, Dynamic Link, Attach, Attach Image, Signature, Color, Barcode, Autocomplete, Phone, Icon | Strings or null; no scalar stringification. |
 | Int, Long Int | Integral JSON numbers or null; numeric storage is normalized. |
-| Float, Currency, Percent, Duration, Rating | Finite JSON numbers or null; native decimal storage is normalized to numbers. |
+| Float, Currency, Percent, Duration, Rating | Finite JSON numbers or null; native decimal storage is compared with Decimal precision. |
 | Check | Boolean, 0, 1 or null; null normalizes to 0. |
 | Date | ISO date string or null. |
 | Datetime | Timezone-free ISO datetime string or null; `T` and space separators compare equally. |

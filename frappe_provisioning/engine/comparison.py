@@ -1,5 +1,6 @@
 """Scalar compatibility and structured JSON comparison for handlers."""
 
+from decimal import Decimal
 from enum import Enum
 from math import isfinite
 from typing import Any
@@ -30,7 +31,7 @@ def normalize(value: Any) -> str:
 		return ""
 	if isinstance(value, bool):
 		value = int(value)
-	if isinstance(value, float) and value.is_integer():
+	if isinstance(value, (float, Decimal)) and value == int(value):
 		value = int(value)
 	return str(value)
 
@@ -53,10 +54,12 @@ def _structured_value(value: Any) -> tuple:
 		return ("null",)
 	if isinstance(value, bool):
 		return ("boolean", value)
-	if isinstance(value, (int, float)):
-		if isinstance(value, float) and not isfinite(value):
+	if isinstance(value, (int, float, Decimal)):
+		if (isinstance(value, float) and not isfinite(value)) or (
+			isinstance(value, Decimal) and not value.is_finite()
+		):
 			raise ValueError("structured numbers must be finite")
-		return ("number", value)
+		return ("number", Decimal(str(value)))
 	if isinstance(value, str):
 		return ("string", value)
 	if isinstance(value, list):

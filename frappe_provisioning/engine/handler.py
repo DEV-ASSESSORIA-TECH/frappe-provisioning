@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from frappe_provisioning.engine.comparison import diff
@@ -5,7 +6,7 @@ from frappe_provisioning.engine.comparison import diff
 if TYPE_CHECKING:
 	from frappe_provisioning.engine.planner import Change
 
-SCALAR_TYPES = (str, int, float, bool, type(None))
+SCALAR_TYPES = (str, int, float, Decimal, bool, type(None))
 
 
 class Handler:

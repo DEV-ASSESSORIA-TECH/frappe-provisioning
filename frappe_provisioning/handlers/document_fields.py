@@ -1,10 +1,9 @@
-import json
 from copy import deepcopy
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
-from math import isfinite
 
 from frappe_provisioning.engine.comparison import structured_diff
+from frappe_provisioning.engine.json_values import dumps, loads
 from frappe_provisioning.engine.resource import ProvisioningError
 
 TEXT_TYPES = {
@@ -69,7 +68,7 @@ def normalize(fieldtype, value, *, stored=False):
 	try:
 		if fieldtype == "JSON":
 			if stored and isinstance(value, str):
-				value = json.loads(value)
+				value = loads(value)
 			structured_diff({"value": value}, {}, ["value"])
 			return value
 		if fieldtype == "Check":
@@ -92,9 +91,7 @@ def normalize(fieldtype, value, *, stored=False):
 				if number != number.to_integral_value():
 					raise ValueError("expected an integer")
 				return int(number)
-			if not isfinite(float(number)):
-				raise ValueError("expected a finite number")
-			return float(number)
+			return number
 		if value is None:
 			return None
 		if fieldtype in TEXT_TYPES:
@@ -126,8 +123,6 @@ def normalize(fieldtype, value, *, stored=False):
 
 def write_values(meta, values):
 	return {
-		name: json.dumps(value, allow_nan=False)
-		if meta.get_field(name).fieldtype == "JSON"
-		else deepcopy(value)
+		name: dumps(value) if meta.get_field(name).fieldtype == "JSON" else deepcopy(value)
 		for name, value in values.items()
 	}

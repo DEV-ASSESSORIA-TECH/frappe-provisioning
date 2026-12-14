@@ -86,7 +86,7 @@ class TestStructuredComparison(TestCase):
 		self.assertEqual((spec, current), expected)
 
 	def test_non_json_values_are_rejected_on_either_side(self):
-		invalid = [(), set(), b"bytes", object(), Decimal("1.0"), date(2026, 1, 1), {1: "value"}]
+		invalid = [(), set(), b"bytes", object(), date(2026, 1, 1), {1: "value"}]
 		for value in invalid:
 			for declared, actual in ((value, None), (None, value)):
 				with self.subTest(declared=declared, actual=actual), self.assertRaises(TypeError):
