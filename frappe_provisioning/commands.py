@@ -20,8 +20,8 @@ def plan(context):
 	Exits with status 1 when the plan has violations."""
 	site = get_site(context)
 	frappe.init(site)
-	frappe.connect()
 	try:
+		frappe.connect()
 		result = engine.plan()
 	except ProvisioningError as e:
 		raise click.ClickException(str(e)) from e
@@ -41,15 +41,19 @@ def apply(context):
 	Exits with status 1 when a resource is unstable: the site changed a declared value on save."""
 	site = get_site(context)
 	frappe.init(site)
-	frappe.connect()
+	connected = False
 	try:
+		frappe.connect()
+		connected = True
 		result = engine.apply()
 		frappe.db.commit()
 	except ProvisioningError as e:
-		frappe.db.rollback()
+		if connected:
+			frappe.db.rollback()
 		raise click.ClickException(str(e)) from e
 	except Exception:
-		frappe.db.rollback()
+		if connected:
+			frappe.db.rollback()
 		raise
 	finally:
 		frappe.destroy()

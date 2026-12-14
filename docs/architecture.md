@@ -44,6 +44,7 @@ plan = engine.apply()  # plans and applies; the caller commits
 - **Violations block.** A plan with any violation applies nothing.
 - **Transactions.** The engine never commits. The caller commits or rolls back; `bench provisioning apply` commits on success and rolls back on error. Schema changes made by a failed apply stay, because they commit on MariaDB.
 - **Stability check.** After writing, the executor compares written resources again in the validated order, without rebuilding a partial dependency graph. A resource that still differs is *unstable*: the site changed a declared value on save (for example, Frappe turns `translatable` off for numeric fields). Unstable resources are reported and make `bench provisioning apply` exit with status 1; their manifest must be fixed.
+- **Connections.** The CLI closes its context even when connection setup fails; rollback runs only after a successful connection.
 - **Idempotence.** Applying a stable plan, then planning again, gives a plan with no writes.
 
 ## Handlers
