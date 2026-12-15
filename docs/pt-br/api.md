@@ -34,6 +34,25 @@ provisioner = Provisioner(
 
 Handlers de documentos aceitam `admitted_doctypes=` e oferecem `set_admitted_doctypes()` para configuração pelas fábricas. O construtor legado sem argumentos mantém admissão por hooks. Fábricas configuram instâncias novas, incluindo subclasses com construtores sem argumentos.
 
+## Exportação explícita
+
+`export_resources(selection, policy=..., handlers=...)` retorna um manifest em memória, sem gravar arquivos, dados ou transações. A política é obrigatória: `managed`, `default` ou `validate`. O registro explícito de handlers evita descoberta global.
+
+A seleção contém `resources`. Cada entrada informa `type`, `selector` e `fields`; `id` e `depends_on` locais são opcionais. Dependências inválidas falham antes das leituras. A saída preserva a ordem da seleção; dependências explícitas governam sua aplicação.
+
+```python
+from frappe_provisioning.api import export_resources
+
+selection = {"resources": [{
+    "type": "document",
+    "selector": {"doctype": "ToDo", "identity": {"name": "review-task"}},
+    "fields": ["description"],
+}]}
+manifest = export_resources(selection, policy="managed", handlers=handlers)
+```
+
+Um handler pode implementar `export(selector, fields=..., tables=...)` e retornar a spec. A implementação padrão rejeita exportação sem afetar plan/apply. Campos e valores de credenciais são rejeitados; texto, código e JSON arbitrários exigem revisão humana antes de compartilhar ou versionar.
+
 ## Coordenação
 
 Comandos Bench do app e `engine.plan()` / `engine.apply()` coordenam todos os consumidores instalados. Consumidores incorporados escolhem acionamento e escopo. Um conjunto de recursos deve ter um coordenador; instalar o app não executa provisionamento automaticamente. Chamadas explícitas sobrepostas permanecem responsabilidade do chamador.

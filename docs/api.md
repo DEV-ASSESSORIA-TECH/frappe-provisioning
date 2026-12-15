@@ -34,6 +34,25 @@ provisioner = Provisioner(
 
 Document handlers accept `admitted_doctypes=` and expose `set_admitted_doctypes()` for factory configuration. A legacy no-argument constructor retains hook-based admission. Factories configure fresh instances, including subclasses with no-argument constructors.
 
+## Explicit export
+
+`export_resources(selection, policy=..., handlers=...)` returns an in-memory manifest without writing files, site data or transactions. The policy is required: `managed`, `default` or `validate`. Explicit handlers avoid global discovery.
+
+Selections contain `resources`. Each entry specifies `type`, `selector` and `fields`; local `id` and `depends_on` are optional. Invalid dependencies fail before reads. Output preserves selection order; explicit dependencies govern application.
+
+```python
+from frappe_provisioning.api import export_resources
+
+selection = {"resources": [{
+    "type": "document",
+    "selector": {"doctype": "ToDo", "identity": {"name": "review-task"}},
+    "fields": ["description"],
+}]}
+manifest = export_resources(selection, policy="managed", handlers=handlers)
+```
+
+A handler can implement `export(selector, fields=..., tables=...)` and return its spec. The default implementation rejects export without affecting plan/apply. Credential fields and values are rejected; arbitrary text, code and JSON require human review before sharing or versioning.
+
 ## Coordination
 
 The app's Bench commands and `engine.plan()` / `engine.apply()` coordinate every installed consumer. Embedded consumers choose their own invocation and scope. Choose one coordinator for a resource set; installing the app does not automatically execute provisioning. Overlapping explicit calls remain the caller's responsibility.

@@ -107,6 +107,12 @@ class Handler:
 					{name: declared for name, (_, declared) in change.differences.items()},
 				)
 
+	def export(self, selector, *, fields, tables=None):
+		"""Return a selected spec; optional for existing external handlers."""
+		from frappe_provisioning.engine.resource import ProvisioningError
+
+		raise ProvisioningError(f"export is not supported for resource type '{self.resource_type}'")
+
 	def compared_fields(self, spec: dict[str, Any]) -> list[str]:
 		"""Return the spec attributes compared with the site."""
 		return [name for name in spec if name not in self.identity_fields]
