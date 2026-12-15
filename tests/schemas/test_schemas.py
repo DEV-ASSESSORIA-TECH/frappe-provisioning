@@ -35,6 +35,7 @@ class TestSchemas(TestCase):
 
 	def test_manifest_native_and_external_envelopes(self):
 		specs = [
+			("custom_field", {"dt": "ToDo", "fieldname": "custom_note", "label": "Partial update"}),
 			("custom_field", {"dt": "ToDo", "fieldname": "custom_note", "fieldtype": "Data"}),
 			("property_setter", {"doc_type": "ToDo", "property": "search_fields", "value": "description"}),
 			(

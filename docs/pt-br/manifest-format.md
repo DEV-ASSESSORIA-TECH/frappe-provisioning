@@ -166,3 +166,5 @@ Escolha um dos [tipos de recurso](resource-types.md) para preencher `spec` ou ad
 ## JSON schemas offline
 
 Manifests e seleções de exportação aceitam uma string `$schema` opcional para editores. É uma anotação: o motor nunca faz download nem validação remota. Consulte a [API de schemas](api.md#json-schemas-offline).
+
+Manifests de Custom Field podem omitir `fieldtype` para usar defaults existentes e atualizações parciais; a seleção de exportação continua exigindo esse atributo para reconstrução portátil.

@@ -88,8 +88,7 @@
                   },
                   "required": [
                     "dt",
-                    "fieldname",
-                    "fieldtype"
+                    "fieldname"
                   ],
                   "additionalProperties": {
                     "type": [
