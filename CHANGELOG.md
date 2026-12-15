@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.3.0](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.2.0...v0.3.0) (2026-12-15)
+
+
+### Features
+
+* **engine:** plan dependent documents against projected schema ([d016208](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/d016208a513b7f381542252ac5fb131d47497e6a))
+* **engine:** plan dependent documents against projected schema ([7f1b44d](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/7f1b44d251ca783917f81ca80fd78389ab15d4d6))
+
+
+### Bug Fixes
+
+* **engine:** coerce projected custom field flags through native storage ([89a0e72](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/89a0e726e8e4b828381b84ee96f9caf86c10d917))
+* **engine:** report reread writes and harden schema planning ([6c21a87](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/6c21a87d26b1a0b96afcebd35baddb00c73aafff))
+* **engine:** retain partial execution state and clarify rollback limits ([25657d3](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/25657d357c8cd798f6418f354a03701ce0af35fb))
+* **engine:** verify managed and validation resources after apply ([9c22405](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/9c22405bef6032fb7cb6b67c5a53e0ce87c84f7d))
+* **handlers:** alter tables for Property Setter storage changes ([531604f](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/531604f9b3267029fd045237ad71af2585b47000))
+* **handlers:** enforce native permissions when reading schema resources ([35131c8](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/35131c80da76bb35faa3bf91d4d98acae3b0d31e))
+* **handlers:** validate property setter properties and planned targets ([f1ea2b5](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/f1ea2b597317921a0f5fb9e8b08236d2bd3e0f8b))
+* harden provisioning reads and execution diagnostics ([89661d6](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/89661d68b9f79be9ef0521f874130829514998b6))
+
+
+### Performance Improvements
+
+* **engine:** share dependency ancestry without transitive copies ([8cf6d26](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/8cf6d26cb82225de9c00c3de1bf78f252a5207a5))
+
+
+### Documentation
+
+* **roadmap:** define provisioning safety acceptance criteria ([ec92095](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/ec9209582a123de846daa721b49a100b23ba70fb))
+
 ## [0.2.0](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.1.0...v0.2.0) (2026-12-14)
 
 
