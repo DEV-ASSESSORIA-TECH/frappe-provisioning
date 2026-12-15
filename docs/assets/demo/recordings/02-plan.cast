@@ -1,0 +1,5 @@
+{"version": 2, "width": 110, "height": 32, "timestamp": 1797350254, "env": {"SHELL": null, "TERM": "xterm-256color"}, "title": "02-plan"}
+[0.003972, "o", "\r\n$ bench --site demo.localhost provisioning plan\r\n"]
+[0.578748, "o", "+ create custom_field ToDo-custom_review_note [demo_app:review-note] (demo_app:manifests/demo.json#0)\r\n+ create document [\"ToDo\",{\"name\":\"provisioning-demo-managed\"}] [demo_app:managed] (demo_app:manifests/demo.json#1)\r\nPlan: 2 to create, 0 to update, 0 unchanged, 0 violations.\r\n"]
+[0.671513, "o", "\r\n$ bench --site demo.localhost execute demo_app.demo.state\r\n"]
+[1.199686, "o", "{\r\n  \"custom_field_exists\": false,\r\n  \"blocked_field_exists\": false,\r\n  \"documents\": []\r\n}\r\n"]

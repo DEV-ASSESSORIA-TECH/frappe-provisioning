@@ -1,0 +1,201 @@
+{
+  "release": "v0.3.0",
+  "commit": "6c83fef731fb399cad4b01e39857ef9cd9e51ecc",
+  "frappe": "16.65.0",
+  "site": "disposable sites only",
+  "editing": "Saved real CLI output excerpts animated in TerminalGIF; command typing, output animation and pauses are presentation edits. A dark surround, numbered chapter headings, feature subtitles and a progress bar are added after download. Terminal text and animation timings remain unchanged.",
+  "dimensions": [
+    1080,
+    660
+  ],
+  "duration_seconds": 59.6,
+  "scenes": [
+    {
+      "id": "01-declare",
+      "step": 1,
+      "title": "Declare the configuration.",
+      "subtitle": "A Custom Field from the consumer manifest. Only declared attributes are managed.",
+      "tab": "demo_app/manifests/demo.json · resource excerpt",
+      "kind": "json",
+      "text": "{\n  \"id\": \"review-note\",\n  \"type\": \"custom_field\",\n  \"spec\": {\n    \"dt\": \"ToDo\",\n    \"fieldname\": \"custom_review_note\",\n    \"fieldtype\": \"Small Text\",\n    \"label\": \"Review Note\"\n  }\n}",
+      "seconds": 4.73,
+      "source": "01-manifest"
+    },
+    {
+      "id": "02-plan",
+      "step": 2,
+      "title": "See changes before writing.",
+      "subtitle": "The Custom Field and its dependent document are planned together.",
+      "tab": "bench · plan",
+      "kind": "terminal",
+      "text": "$ bench --site demo.localhost provisioning plan\n+ create custom_field ToDo-custom_review_note [demo_app:review-note] (demo_app:manifests/demo.json#0)\n+ create document [\"ToDo\",{\"name\":\"provisioning-demo-managed\"}] [demo_app:managed] (demo_app:manifests/demo.json#1)\nPlan: 2 to create, 0 to update, 0 unchanged, 0 violations.",
+      "seconds": 7.14,
+      "source": "02-plan"
+    },
+    {
+      "id": "03-apply",
+      "step": 3,
+      "title": "Apply once. Reconcile any time.",
+      "subtitle": "The first apply creates the resources. The next plan and apply have no writes.",
+      "tab": "bench · apply → plan → apply",
+      "kind": "terminal",
+      "text": "$ bench --site demo.localhost provisioning apply\nPlan: 2 to create, 0 to update, 0 unchanged, 0 violations.\n\n$ bench --site demo.localhost provisioning plan\nPlan: 0 to create, 0 to update, 2 unchanged, 0 violations.\n\n$ bench --site demo.localhost provisioning apply\nPlan: 0 to create, 0 to update, 2 unchanged, 0 violations.",
+      "seconds": 7.88,
+      "source": [
+        "03-apply",
+        "04-idempotence"
+      ]
+    },
+    {
+      "id": "04-policies-plan",
+      "step": 4,
+      "title": "Choose what stays in sync.",
+      "subtitle": "After a native edit, managed restores the declared value. Default preserves it.",
+      "tab": "bench · policy reconciliation",
+      "kind": "terminal",
+      "text": "$ bench --site demo.localhost provisioning plan\n~ update document [\"ToDo\",{\"name\":\"provisioning-demo-managed\"}] [demo_app:managed] (demo_app:manifests/demo.json#1)\n    custom_review_note: 'edited in Frappe' -> 'ready'\nPlan: 0 to create, 1 to update, 2 unchanged, 0 violations.\n\n$ bench --site demo.localhost provisioning apply\n+ create document [\"ToDo\",{\"name\":\"provisioning-demo-default\"}] [demo_app:default] (demo_app:manifests/demo.json#2)\nPlan: 1 to create, 0 to update, 2 unchanged, 0 violations.",
+      "seconds": 10.34,
+      "source": "05-policies"
+    },
+    {
+      "id": "04-policies-state",
+      "step": 4,
+      "title": "Managed restores. Default preserves.",
+      "subtitle": "The actual site values after apply, read through the Frappe API.",
+      "tab": "bench · resulting documents (excerpt)",
+      "kind": "terminal",
+      "text": "$ bench --site demo.localhost execute demo_app.demo.state\n  \"documents\": [\n    {\n      \"name\": \"provisioning-demo-managed\",\n      \"note\": \"ready\"\n    },\n    {\n      \"name\": \"provisioning-demo-default\",\n      \"note\": \"edited in Frappe\"\n    }\n  ]\n}",
+      "seconds": 5.86,
+      "source": "05-policies"
+    },
+    {
+      "id": "05-validate",
+      "step": 5,
+      "title": "Block writes when validation fails.",
+      "subtitle": "A validate violation prevents the pending Custom Field from being applied.",
+      "tab": "bench · expected rejection",
+      "kind": "terminal",
+      "text": "$ bench --site demo.localhost provisioning apply\nExecution failed during preflight.\nCompleted writes (not confirmed commits): 0.\nRollback affects only the open transaction; earlier commits cannot be undone.\nError: plan has violations; nothing was applied:\n- document [\"ToDo\",{\"name\":\"provisioning-demo-managed\"}] [demo_app:managed] (demo_app:manifests/demo.json#2)\n\nExpected rejection exit codes: plan=1 apply=1",
+      "seconds": 8.53,
+      "source": "06-validation"
+    },
+    {
+      "id": "06-child-tables",
+      "step": 6,
+      "title": "Reconcile child tables explicitly.",
+      "subtitle": "This merge updates row A, adds C and preserves B. Replace and append are also supported.",
+      "tab": "bench · singleton with child-table merge",
+      "kind": "terminal",
+      "text": "$ bench --site demo.localhost provisioning apply\n~ update singleton Provisioning Demo Settings (demo_app:manifests/demo.json#0)\n    mode: 'initial' -> 'demo'\n    rows: {'keys': [{'code': 'A'}, {'code': 'B'}]} -> {'strategy': 'merge', 'add': [{'key': {'code': 'C'}, 'fields': {'code': 'C', 'value': 3}}], 'update': [{'key': {'code': 'A'}, 'fields': {'value': (1, 10)}}], 'remove': []}\nPlan: 0 to create, 1 to update, 0 unchanged, 0 violations.",
+      "seconds": 9.02,
+      "source": "08-singleton-merge"
+    },
+    {
+      "id": "07-library",
+      "step": 7,
+      "title": "Use the library inside your app.",
+      "subtitle": "The wheel is installed. Provisioning is not registered in the Bench or on the site.",
+      "tab": "bench · embedded consumer (output excerpt)",
+      "kind": "terminal",
+      "text": "$ bench --site embedded_site execute demo_app.demo.embedded\n{\n  \"version\": \"0.3.0\",\n  \"app_installed_on_site\": false,\n  \"app_registered_in_bench\": false,\n  \"wheel_import\": true\n}\n\nExecution: completed\nPlan: 0 to create, 0 to update, 2 unchanged, 0 violations.",
+      "seconds": 6.1,
+      "source": "11-embedded-wheel"
+    }
+  ],
+  "sources": [
+    {
+      "file": "recordings/01-manifest.cast",
+      "sha256": "9d82e9ccf845ff1c52e62bafce6e3119307939d99287602fb2fe66ae3b7469d1"
+    },
+    {
+      "file": "recordings/02-plan.cast",
+      "sha256": "64b8cb7105fcf077cafdf45ce4f39e3be1b2684c2fbda744b9a199b443fcf038"
+    },
+    {
+      "file": "recordings/03-apply.cast",
+      "sha256": "2d01e5371b8b11549fdf91f240e0ac278ab86fd4532840e0a95aeaf0eb209377"
+    },
+    {
+      "file": "recordings/04-idempotence.cast",
+      "sha256": "778c3756a4477ad8a3ac7547b50b83a30c7e4985f048a55306edd3e48ff94d91"
+    },
+    {
+      "file": "recordings/05-policies.cast",
+      "sha256": "13fd4ac85f4c42fdec1f0950b930fe85a278dab9870e5f74aae358af16098905"
+    },
+    {
+      "file": "recordings/06-validation.cast",
+      "sha256": "d1a56f3facfcf891d50af6ac9811cb0a299bb700097926b2e3129e1bcfac8601"
+    },
+    {
+      "file": "recordings/08-singleton-merge.cast",
+      "sha256": "b172fe36b0f16770d676175708a14de814ab1f9c7604d1b5543b4a3e4e34aaf6"
+    },
+    {
+      "file": "recordings/11-embedded-wheel.cast",
+      "sha256": "f243dc9dfe2f77f26671f1c71ca3cab44da4c24d5fead9940ee4f2480424691a"
+    }
+  ],
+  "gif_sha256": "59a77ab147de98ad80c925e21737334e033254d68ef9c79c2c4b55a2ebf28f25",
+  "generator": "https://www.terminalgif.com/",
+  "native_exports": [
+    {
+      "scene": "01-declare",
+      "frames": 82,
+      "duration_ms": 4730,
+      "native_export_sha256": "a45120d7d1e2e63a33bb6697a848bd34c03554c38f7936bd394401b139ed40c2"
+    },
+    {
+      "scene": "02-plan",
+      "frames": 140,
+      "duration_ms": 7140,
+      "native_export_sha256": "18a402741906bdfac1a38870b158ef498a6de2f322de7a3ebe1e30667491c9ae"
+    },
+    {
+      "scene": "03-apply",
+      "frames": 147,
+      "duration_ms": 7880,
+      "native_export_sha256": "9632785fc82c480f49dfb163b1fee4908717db1e0ebd8f5e07c58b812c7eb4b8"
+    },
+    {
+      "scene": "04-policies-plan",
+      "frames": 218,
+      "duration_ms": 10340,
+      "native_export_sha256": "9d3ed990eac5755b78a2be7b44c012e69c820cf774dd7e0c770ac59f79c1088a"
+    },
+    {
+      "scene": "04-policies-state",
+      "frames": 107,
+      "duration_ms": 5860,
+      "native_export_sha256": "6d5d361ee7f4c2ce8cc7899fddc78b3e4c719c395d7ca5b43a31c99c09ada93d"
+    },
+    {
+      "scene": "05-validate",
+      "frames": 177,
+      "duration_ms": 8530,
+      "native_export_sha256": "51a47043eb99144dd440b2cd0bd0aa995614ed4cf662d11b376e2b9edc661075"
+    },
+    {
+      "scene": "06-child-tables",
+      "frames": 190,
+      "duration_ms": 9020,
+      "native_export_sha256": "2535e21b89511ad8a01a670cbd730b52c2c7f8393395a3266db7bdd27961170d"
+    },
+    {
+      "scene": "07-library",
+      "frames": 117,
+      "duration_ms": 6100,
+      "native_export_sha256": "5323e697df10808695c8fba403a98e7e9352cbba3eff8d3f3fadc33959cde688"
+    }
+  ],
+  "projects": [
+    "terminalgif/01-declare.json",
+    "terminalgif/02-plan.json",
+    "terminalgif/03-apply.json",
+    "terminalgif/04-policies-plan.json",
+    "terminalgif/04-policies-state.json",
+    "terminalgif/05-validate.json",
+    "terminalgif/06-child-tables.json",
+    "terminalgif/07-library.json"
+  ]
+}

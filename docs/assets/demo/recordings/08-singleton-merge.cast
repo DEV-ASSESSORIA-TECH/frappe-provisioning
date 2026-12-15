@@ -1,0 +1,8 @@
+{"version": 2, "width": 110, "height": 32, "timestamp": 1797350271, "env": {"SHELL": null, "TERM": "xterm-256color"}, "title": "08-singleton-merge"}
+[0.003905, "o", "\r\n$ bench --site demo.localhost execute demo_app.demo.seed_settings\r\n"]
+[0.88408, "o", "\r\n$ bench --site demo.localhost provisioning plan\r\n"]
+[1.430253, "o", "~ update singleton Provisioning Demo Settings (demo_app:manifests/demo.json#0)\r\n    mode: 'initial' -> 'demo'\r\n    rows: {'keys': [{'code': 'A'}, {'code': 'B'}]} -> {'strategy': 'merge', 'add': [{'key': {'code': 'C'}, 'fields': {'code': 'C', 'value': 3}}], 'update': [{'key': {'code': 'A'}, 'fields': {'value': (1, 10)}}], 'remove': []}\r\nPlan: 0 to create, 1 to update, 0 unchanged, 0 violations.\r\n"]
+[1.526926, "o", "\r\n$ bench --site demo.localhost provisioning apply\r\n"]
+[2.263895, "o", "~ update singleton Provisioning Demo Settings (demo_app:manifests/demo.json#0)\r\n    mode: 'initial' -> 'demo'\r\n    rows: {'keys': [{'code': 'A'}, {'code': 'B'}]} -> {'strategy': 'merge', 'add': [{'key': {'code': 'C'}, 'fields': {'code': 'C', 'value': 3}}], 'update': [{'key': {'code': 'A'}, 'fields': {'value': (1, 10)}}], 'remove': []}\r\nPlan: 0 to create, 1 to update, 0 unchanged, 0 violations.\r\n"]
+[2.418805, "o", "\r\n$ bench --site demo.localhost execute demo_app.demo.settings\r\n"]
+[2.984758, "o", "{\r\n  \"mode\": \"demo\",\r\n  \"rows\": [\r\n    {\r\n      \"code\": \"A\",\r\n      \"value\": 10,\r\n      \"preserved\": \"keep\"\r\n    },\r\n    {\r\n      \"code\": \"B\",\r\n      \"value\": 2,\r\n      \"preserved\": \"keep B\"\r\n    },\r\n    {\r\n      \"code\": \"C\",\r\n      \"value\": 3,\r\n      \"preserved\": null\r\n    }\r\n  ]\r\n}\r\n"]

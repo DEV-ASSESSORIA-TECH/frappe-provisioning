@@ -1,0 +1,10 @@
+{"version": 2, "width": 110, "height": 32, "timestamp": 1797350265, "env": {"SHELL": null, "TERM": "xterm-256color"}, "title": "06-validation"}
+[0.005726, "o", "\r\n$ bench --site demo.localhost execute demo_app.demo.edit_managed\r\n"]
+[0.869232, "o", "\r\n$ bench --site demo.localhost provisioning plan\r\n"]
+[1.413983, "o", "+ create custom_field ToDo-custom_demo_blocked (demo_app:manifests/demo.json#1)\r\n! violation document [\"ToDo\",{\"name\":\"provisioning-demo-managed\"}] [demo_app:managed] (demo_app:manifests/demo.json#2)\r\n    custom_review_note: 'unexpected value' -> 'ready'\r\nPlan: 1 to create, 0 to update, 1 unchanged, 1 violations.\r\n"]
+[1.506376, "o", "\r\n$ bench --site demo.localhost provisioning apply\r\n"]
+[2.069478, "o", "Execution failed during preflight.\r\nCompleted writes (not confirmed commits): 0.\r\nRollback affects only the open transaction; earlier commits cannot be undone.\r\n"]
+[2.06977, "o", "Error: plan has violations; nothing was applied:\r\n- document [\"ToDo\",{\"name\":\"provisioning-demo-managed\"}] [demo_app:managed] (demo_app:manifests/demo.json#2)\r\n"]
+[2.1854, "o", "\r\nExpected rejection exit codes: plan=1 apply=1\r\n\r\n$"]
+[2.185463, "o", " bench --site demo.localhost execute demo_app.demo.state\r\n"]
+[2.708482, "o", "{\r\n  \"custom_field_exists\": true,\r\n  \"blocked_field_exists\": false,\r\n  \"documents\": [\r\n    {\r\n      \"name\": \"provisioning-demo-managed\",\r\n      \"note\": \"unexpected value\"\r\n    },\r\n    {\r\n      \"name\": \"provisioning-demo-default\",\r\n      \"note\": \"edited in Frappe\"\r\n    }\r\n  ]\r\n}\r\n"]

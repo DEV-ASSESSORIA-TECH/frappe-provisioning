@@ -1,0 +1,6 @@
+{"version": 2, "width": 110, "height": 32, "timestamp": 1797350259, "env": {"SHELL": null, "TERM": "xterm-256color"}, "title": "04-idempotence"}
+[0.003999, "o", "\r\n$ bench --site demo.localhost provisioning plan"]
+[0.004677, "o", "\r\n"]
+[0.537578, "o", "Plan: 0 to create, 0 to update, 2 unchanged, 0 violations.\r\n"]
+[0.627083, "o", "\r\n$ bench --site demo.localhost provisioning apply\r\n"]
+[1.192752, "o", "Plan: 0 to create, 0 to update, 2 unchanged, 0 violations.\r\n"]

@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "name": "01-declare",
+  "rows": [
+    {
+      "id": "01-declare-0",
+      "kind": "output",
+      "text": "{\n  \"id\": \"review-note\",\n  \"type\": \"custom_field\",\n  \"spec\": {\n    \"dt\": \"ToDo\",\n    \"fieldname\": \"custom_review_note\",\n    \"fieldtype\": \"Small Text\",\n    \"label\": \"Review Note\"\n  }\n}",
+      "path": "",
+      "typing": true,
+      "pauseMs": 1800,
+      "append": false
+    }
+  ],
+  "settings": {
+    "width": 1000,
+    "height": 480,
+    "fontFamily": "Courier Prime",
+    "fontSize": 18,
+    "lineHeight": 24,
+    "typingMs": 16,
+    "outputMs": 100,
+    "title": "Manifest excerpt",
+    "prompt": "$",
+    "cursor": "bar",
+    "theme": "midnight",
+    "background": "#111827",
+    "header": "#1f2937",
+    "foreground": "#e5e7eb",
+    "accent": "#7dd3fc",
+    "scale": 1,
+    "quality": 10,
+    "loops": 0,
+    "endHoldMs": 0,
+    "leftButton": "#ff7069",
+    "rightButton": "#81ca7a"
+  }
+}

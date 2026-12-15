@@ -1,0 +1,6 @@
+{"version": 2, "width": 110, "height": 32, "timestamp": 1797350282, "env": {"SHELL": null, "TERM": "xterm-256color"}, "title": "11-embedded-wheel"}
+[0.004555, "o", "\r\n$ bench --site embedded_site execute demo_app.demo.embedded\r\n"]
+[0.647591, "o", "{\r\n  \"version\": \"0.3.0\",\r\n  \"app_installed_on_site\": false,\r\n  \"app_registered_in_bench\": false,\r\n  \"wheel_import\": true\r\n}\r\n"]
+[0.773336, "o", "+ create custom_field ToDo-custom_review_note [demo_app:review-note] (demo_app:manifests/demo.json#0)\r\n+ create document [\"ToDo\",{\"name\":\"provisioning-demo-managed\"}] [demo_app:managed] (demo_app:manifests/demo.json#1)\r\nPlan: 2 to create, 0 to update, 0 unchanged, 0 violations.\r\n"]
+[1.265138, "o", "Execution: completed\r\n"]
+[1.267397, "o", "Plan: 0 to create, 0 to update, 2 unchanged, 0 violations.\r\n"]

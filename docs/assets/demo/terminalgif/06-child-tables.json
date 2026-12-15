@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "name": "06-child-tables",
+  "rows": [
+    {
+      "id": "06-child-tables-0",
+      "kind": "command",
+      "text": "bench --site demo.localhost provisioning apply",
+      "path": "",
+      "typing": true,
+      "pauseMs": 200,
+      "append": false
+    },
+    {
+      "id": "06-child-tables-1",
+      "kind": "output",
+      "text": "~ update singleton Provisioning Demo Settings (demo_app:manifests/demo.json#0)\n    mode: 'initial' -> 'demo'\n    rows: {'keys': [{'code': 'A'}, {'code': 'B'}]} -> {'strategy': 'merge', 'add': [{'key': {'code': 'C'}, 'fields': {'code': 'C', 'value': 3}}], 'update': [{'key': {'code': 'A'}, 'fields': {'value': (1, 10)}}], 'remove': []}\nPlan: 0 to create, 1 to update, 0 unchanged, 0 violations.",
+      "path": "",
+      "typing": true,
+      "pauseMs": 1800,
+      "append": false
+    }
+  ],
+  "settings": {
+    "width": 1000,
+    "height": 480,
+    "fontFamily": "Courier Prime",
+    "fontSize": 18,
+    "lineHeight": 24,
+    "typingMs": 16,
+    "outputMs": 100,
+    "title": "demo.localhost",
+    "prompt": "$",
+    "cursor": "bar",
+    "theme": "midnight",
+    "background": "#111827",
+    "header": "#1f2937",
+    "foreground": "#e5e7eb",
+    "accent": "#7dd3fc",
+    "scale": 1,
+    "quality": 10,
+    "loops": 0,
+    "endHoldMs": 0,
+    "leftButton": "#ff7069",
+    "rightButton": "#81ca7a"
+  }
+}

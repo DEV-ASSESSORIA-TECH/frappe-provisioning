@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "name": "04-policies-state",
+  "rows": [
+    {
+      "id": "04-policies-state-0",
+      "kind": "command",
+      "text": "bench --site demo.localhost execute demo_app.demo.state",
+      "path": "",
+      "typing": true,
+      "pauseMs": 200,
+      "append": false
+    },
+    {
+      "id": "04-policies-state-1",
+      "kind": "output",
+      "text": "\"documents\": [\n    {\n      \"name\": \"provisioning-demo-managed\",\n      \"note\": \"ready\"\n    },\n    {\n      \"name\": \"provisioning-demo-default\",\n      \"note\": \"edited in Frappe\"\n    }\n  ]\n}",
+      "path": "",
+      "typing": true,
+      "pauseMs": 1800,
+      "append": false
+    }
+  ],
+  "settings": {
+    "width": 1000,
+    "height": 480,
+    "fontFamily": "Courier Prime",
+    "fontSize": 18,
+    "lineHeight": 24,
+    "typingMs": 16,
+    "outputMs": 100,
+    "title": "demo.localhost",
+    "prompt": "$",
+    "cursor": "bar",
+    "theme": "midnight",
+    "background": "#111827",
+    "header": "#1f2937",
+    "foreground": "#e5e7eb",
+    "accent": "#7dd3fc",
+    "scale": 1,
+    "quality": 10,
+    "loops": 0,
+    "endHoldMs": 0,
+    "leftButton": "#ff7069",
+    "rightButton": "#81ca7a"
+  }
+}
