@@ -28,7 +28,7 @@ Termos usados no código, nos testes e na documentação. No código, utilizar o
 | Change — alteração                          | Ação e diferenças que um plano apresenta para um recurso.                                                                     |
 | Action — ação                               | `create`, `update`, `unchanged` ou `violation`.                                                                               |
 | Violation — violação                        | Recurso cuja política permite somente verificar e que não corresponde ao site.                                                |
-| Unstable — instável                         | Recurso gravado que ainda difere do manifest porque o site alterou um valor declarado ao salvar.                              |
+| Unstable — instável                         | Recurso managed que difere após a aplicação, inclusive se inicialmente inalterado, ou recurso criado que desapareceu.         |
 | Applied — aplicado                          | Escrita realizada pelo executor, conforme relida após escritas de schema.                                                     |
 | Planning effect — efeito de planejamento    | Descrição, feita por um handler, de uma escrita de schema planejada, visível aos recursos dependentes durante o planejamento. |
 | Plan — plano                                | Lista de alterações necessárias para o site corresponder aos manifests. Seu cálculo não altera dados.                         |

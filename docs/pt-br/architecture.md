@@ -118,3 +118,7 @@ A [API Python](api.md) aceita hooks de consumidores selecionados e fontes explí
 Após a primeira escrita de um handler com `changes_schema`, o executor relê os lotes posteriores com metadados nativos. Um handler que altera schema declara `changes_schema` mesmo sem `planning_effect`. Execuções sem escritas de schema preservam o caminho de leitura habitual. Consultar [dependências de schema](manifest-format.md#dependencias-de-schema) para limites transacionais.
 
 Atributos projetados de Custom Field usam a conversão nativa de armazenamento do DocField; flags numéricas declaradas como texto seguem as mesmas regras da aplicação. Valores de Property Setter preservam o tipo nativo da propriedade, explícito ou inferido.
+
+## Verificação final das políticas
+
+Após todos os lotes, o executor relê cada recurso `managed` e `validate`, inclusive os inicialmente inalterados, e recursos `default` escritos. Diferenças managed e criações que desapareceram entram em `Plan.unstable`. Violações finais de validate entram em `Plan.final_violations` e provocam `ProvisioningError`; `Plan.violations` inicial é preservado. O CLI solicita rollback em vez do commit final nessas falhas. Instabilidade comum preserva commit e código de saída 1. A verificação não oferece isolamento contra alterações concorrentes posteriores.

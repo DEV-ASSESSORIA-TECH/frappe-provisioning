@@ -28,6 +28,7 @@ class Plan:
 	unstable: list[Change] = field(default_factory=list)
 	# Filled by the executor: writes performed, as reread after schema writes. None before apply.
 	applied: list[Change] | None = None
+	final_violations: list[Change] = field(default_factory=list)
 
 	def by_action(self, action: str) -> list[Change]:
 		return [change for change in self.changes if change.action == action]

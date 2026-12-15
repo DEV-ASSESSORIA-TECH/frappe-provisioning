@@ -37,6 +37,18 @@ def execute(plan: Plan, handlers: dict[str, Handler]) -> None:
 			writes.extend(batch.writes)
 	plan.applied = writes
 
-	if writes:
-		check = Plan([plan_resource(change.resource, handlers[change.resource.type]) for change in writes])
-		plan.unstable = check.writes
+	written = {id(change.resource) for change in writes}
+	check = Plan(
+		[
+			plan_resource(change.resource, handlers[change.resource.type])
+			for change in plan.changes
+			if change.resource.policy in {"managed", "validate"} or id(change.resource) in written
+		]
+	)
+	plan.unstable = check.writes
+	plan.final_violations = check.violations
+	if plan.final_violations:
+		raise ProvisioningError(
+			"final validation failed after apply:\n"
+			+ "\n".join(f"- {change.resource} ({change.resource.source})" for change in plan.final_violations)
+		)
