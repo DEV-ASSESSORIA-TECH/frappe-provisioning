@@ -54,8 +54,8 @@ plan = engine.apply()  # plans and applies; the caller commits
 
 - **Ordem.** O grafo completo de dependências é validado antes das leituras dos handlers. Dependências têm precedência; entre recursos disponíveis, o desempate utiliza `order` do handler, tipo e posição da declaração. Consultar [dependências nos manifests](manifest-format.md#ids-de-recursos-e-dependencias).
 - **Violações bloqueiam.** Um plano com qualquer violação não aplica alterações.
-- **Transações.** O motor não executa commit. O chamador confirma ou desfaz a transação; `bench provisioning apply` confirma em caso de sucesso e executa rollback em caso de erro. Alterações de schema feitas por uma aplicação malsucedida permanecem, pois causam commit no MariaDB.
-- **Verificação de estabilidade.** Após gravar, o executor compara novamente os recursos escritos na ordem validada, sem reconstruir um grafo parcial de dependências. Um recurso que ainda difere é *instável*: o site alterou um valor declarado ao salvar. Por exemplo, o Frappe desativa `translatable` para campos numéricos. Recursos instáveis são apresentados no relatório e fazem `bench provisioning apply` encerrar com código 1; o manifest precisa ser corrigido.
+- **Transações.** O motor não chama commit nem rollback. Operações nativas de schema podem confirmar transações; consultar [diagnóstico de execução](api.md#diagnostico-de-execucao) para falhas parciais e limites do rollback no CLI.
+- **Verificação de estabilidade.** Consultar [verificação final das políticas](#verificacao-final-das-politicas) para verificações após a aplicação e comportamento do CLI nas falhas.
 - **Conexões.** A CLI encerra seu contexto mesmo quando a conexão falha; o rollback ocorre somente após uma conexão bem-sucedida.
 - **Idempotência.** Aplicar um plano estável e planejar novamente resulta em um plano sem escritas.
 

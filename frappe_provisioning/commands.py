@@ -39,7 +39,7 @@ def plan(context):
 def apply(context):
 	"""Apply the manifests to the site and commit.
 
-	Exits with status 1 when a resource is unstable: the site changed a declared value on save."""
+	Exits with status 1 when final state is unstable or validation fails."""
 	site = get_site(context)
 	frappe.init(site)
 	connected = False

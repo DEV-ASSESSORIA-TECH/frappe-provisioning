@@ -18,6 +18,71 @@ SINGLE = "Provisioning Embedded Single"
 SINGLE_CHILD = "Provisioning Embedded Single Row"
 
 
+def check_execution_failure():
+	"""Force native MariaDB DDL failure and inspect the library caller's retained plan."""
+	fieldname = "provisioning_failure"
+	handlers = default_handlers(admitted_doctypes=[PARENT])
+	spec = {"dt": PARENT, "fieldname": fieldname, "fieldtype": "Data", "label": "Failure test"}
+	handlers["custom_field"].create(spec)
+	frappe.get_doc(
+		{"doctype": PARENT, "external_key": "failure-existing", fieldname: "not-a-number"}
+	).insert()
+	frappe.db.commit()
+	frappe.delete_doc("Custom Field", f"{PARENT}-{fieldname}")
+	frappe.db.commit()
+	entries = [
+		{
+			"id": "seed",
+			"type": "document",
+			"spec": {
+				"doctype": PARENT,
+				"identity": {"fields": {"external_key": "failure-seed"}},
+				"fields": {"note": "seed before DDL"},
+			},
+		},
+		{
+			"id": "schema",
+			"type": "custom_field",
+			"depends_on": ["seed"],
+			"spec": {**spec, "fieldtype": "Int"},
+		},
+	]
+	with TemporaryDirectory() as directory:
+		root = Path(directory)
+		(root / "failure.json").write_text(json.dumps({"policy": "managed", "resources": entries}))
+		provisioner = Provisioner(
+			manifests=[ManifestSource("provisioning_consumer", root, ("failure.json",))], handlers=handlers
+		)
+		try:
+			provisioner.apply()
+		except Exception as error:
+			conversion = error
+			while conversion is not None and (
+				not conversion.args or conversion.args[0] not in (1265, 1292, 1366)
+			):
+				conversion = conversion.__cause__ or conversion.__context__
+			if conversion is None:
+				raise
+		else:
+			raise AssertionError("native DDL was expected to fail")
+		frappe.db.rollback()
+		plan = provisioner.last_plan
+		if (
+			plan.execution.status != "failed"
+			or plan.execution.stage != "apply"
+			or not plan.execution.schema_attempted
+		):
+			raise AssertionError("failed schema execution lost its state")
+		if [change.resource.id for change in plan.applied] != ["seed"]:
+			raise AssertionError("completed data batch was not retained")
+		if [change.resource.id for change in plan.execution.current_batch] != ["schema"]:
+			raise AssertionError("failed schema batch was not retained")
+		if not frappe.db.exists(PARENT, {"external_key": "failure-seed"}) or not frappe.db.exists(
+			"Custom Field", f"{PARENT}-{fieldname}"
+		):
+			raise AssertionError("expected native pre-DDL commit was not observed")
+
+
 def check(site):
 	frappe.init(site)
 	connected = False
@@ -43,7 +108,10 @@ def check(site):
 			raise AssertionError("planning changed cached metadata")
 		if frappe.db.exists("Custom Field", {"dt": PARENT, "fieldname": "provisioning_marker"}):
 			raise AssertionError("planning wrote a Custom Field")
-		if provisioner.apply().unstable or provisioner.plan().writes:
+		result = provisioner.apply()
+		if provisioner.last_plan is not result or result.execution.status != "completed":
+			raise AssertionError("successful embedded execution lost its plan")
+		if result.unstable or provisioner.plan().writes:
 			raise AssertionError("hook provisioning is not stable and idempotent")
 		frappe.db.commit()
 		for kind, doctype in (("document", PARENT), ("singleton", SINGLE)):
@@ -73,6 +141,7 @@ def check(site):
 					if explicit.apply().unstable or explicit.plan().writes:
 						raise AssertionError(f"{kind} {strategy} is not idempotent")
 					frappe.db.rollback()
+		check_execution_failure()
 		frappe.set_user("Guest")
 		try:
 			provisioner.plan()
@@ -81,16 +150,17 @@ def check(site):
 		else:
 			raise AssertionError("native read permissions were bypassed")
 		print(
-			"Embedded wheel validation passed: consumer hooks, schema dependencies, native permissions, documents, Singles and child strategies"
+			"Embedded wheel validation passed: consumer hooks, schema dependencies, partial DDL diagnostics, native permissions, documents, Singles and child strategies"
 		)
 	finally:
 		if connected:
 			frappe.set_user("Administrator")
 			frappe.db.rollback()
 			for parent, child in reversed(created):
-				frappe.delete_doc(
-					"Custom Field", f"{parent}-provisioning_marker", force=True, ignore_missing=True
-				)
+				for fieldname in ("provisioning_marker", "provisioning_failure"):
+					frappe.delete_doc(
+						"Custom Field", f"{parent}-{fieldname}", force=True, ignore_missing=True
+					)
 				delete_schema(parent, child)
 		frappe.destroy()
 

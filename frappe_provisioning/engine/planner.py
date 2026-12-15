@@ -34,7 +34,7 @@ class ExecutionState:
 @dataclass
 class Plan:
 	changes: list[Change]
-	# Filled by the executor: writes after which the site still differs from the manifest.
+	# Final managed drift and disappeared writes, including initially unchanged managed resources.
 	unstable: list[Change] = field(default_factory=list)
 	# Completed batches, updated during execution. Does not establish which writes were committed.
 	applied: list[Change] | None = None
