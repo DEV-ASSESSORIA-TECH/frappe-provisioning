@@ -7,6 +7,7 @@ edit_uri = "edit/main/docs/pt-br/"
 docs_dir = "docs/pt-br"
 site_dir = "site/pt-br"
 strict = true
+extra_css = ["../assets/stylesheets/brand.css"]
 nav = [
   { "Início" = "index.md" },
   { "Guia de uso" = [
@@ -19,18 +20,18 @@ nav = [
     { "Diagnóstico" = "troubleshooting.md" },
     { "Integração CI/CD" = "ci-cd-integration.md" },
   ] },
-  { "Desenvolvimento" = [
+  { "Referência" = [
     { "Arquitetura" = "architecture.md" },
-    { "Contribuição e testes" = "development.md" },
     { "Compatibilidade" = "compatibility.md" },
-    { "Automação" = "automation.md" },
   ] },
   { "Roadmap" = "roadmap.md" },
 ]
 
 [project.theme]
+logo = "../assets/brand/symbol.svg"
+favicon = "../assets/brand/symbol.svg"
 language = "pt-BR"
-features = ["navigation.sections", "navigation.path", "navigation.top", "content.code.copy", "content.action.edit", "search.highlight"]
+features = ["navigation.expand", "navigation.path", "navigation.top", "content.code.copy", "content.action.edit", "search.highlight"]
 
 [project.validation]
 invalid_links = true

@@ -5,6 +5,7 @@ site_url = "https://dev-assessoria-tech.github.io/frappe-provisioning/"
 repo_url = "https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning"
 edit_uri = "edit/main/docs/"
 strict = true
+extra_css = ["assets/stylesheets/brand.css"]
 exclude_docs = "/pt-br/"
 nav = [
   { "Home" = "index.md" },
@@ -18,18 +19,18 @@ nav = [
     { "Troubleshooting" = "troubleshooting.md" },
     { "CI/CD Integration" = "ci-cd-integration.md" },
   ] },
-  { "Development" = [
+  { "Reference" = [
     { "Architecture" = "architecture.md" },
-    { "Contributing and tests" = "development.md" },
     { "Compatibility" = "compatibility.md" },
-    { "Automation" = "automation.md" },
   ] },
   { "Roadmap" = "roadmap.md" },
 ]
 
 [project.theme]
+logo = "assets/brand/symbol.svg"
+favicon = "assets/brand/symbol.svg"
 language = "en"
-features = ["navigation.sections", "navigation.path", "navigation.top", "content.code.copy", "content.action.edit", "search.highlight"]
+features = ["navigation.expand", "navigation.path", "navigation.top", "content.code.copy", "content.action.edit", "search.highlight"]
 
 [project.validation]
 invalid_links = true

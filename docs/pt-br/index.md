@@ -1,10 +1,30 @@
 # Frappe Provisioning
 
-Provisionamento declarativo de configurações para aplicações Frappe. Um pacote Python oferece uma biblioteca e um app Frappe opcional para coordenação.
-
-Esta tradução é mantida manualmente. O [inglês é a fonte principal](https://dev-assessoria-tech.github.io/frappe-provisioning/).
-
-Comece pelo [início rápido](quick-start.md), explore [receitas](recipes.md), investigue falhas com [diagnóstico](troubleshooting.md) ou automatize um consumidor com [integração CI/CD](ci-cd-integration.md).
+<div class="fp-hero">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="200" viewBox="0 0 880 200" role="img" aria-labelledby="title desc">
+  <title id="title">Frappe Provisioning</title>
+  <desc id="desc">Two diverging states align in a continuous blue-to-green transition. Configuration as Code for Frappe.</desc>
+  <defs>
+    <linearGradient id="state" x1="0" x2="1"><stop offset=".36" stop-color="#3B82F6"/><stop offset=".83" stop-color="#10B981"/></linearGradient>
+    <style>
+      .name { fill: #172033; }
+      .tagline { fill: #526176; }
+      @media (prefers-color-scheme: dark) { .name { fill: #F1F5F9; } .tagline { fill: #94A3B8; } }
+    </style>
+  </defs>
+  <g transform="translate(20 20) scale(1.25)" fill="none">
+    <path d="M16 24H40L74 48H112 M16 104H40L74 80H112" stroke="url(#state)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g font-family="Inter, Arial, sans-serif">
+    <text class="name" x="218" y="97" font-size="54" font-weight="700" letter-spacing="-1.8">Frappe Provisioning</text>
+    <text class="tagline" x="220" y="140" font-size="24" font-weight="400">Configuration as Code for Frappe.</text>
+  </g>
+</svg>
+<p class="fp-lead">Declare. Confira. Aplique.</p>
+<p>Configurações Frappe em JSON, com prévia das mudanças, aplicação pelas APIs nativas e detecção de desvios.</p>
+<a class="md-button md-button--primary" href="https://dev-assessoria-tech.github.io/frappe-provisioning/pt-br/quick-start/">Começar</a>
+<a class="md-button" href="https://dev-assessoria-tech.github.io/frappe-provisioning/pt-br/recipes/">Ver receitas</a>
+</div>
 
 ## Instalação
 
@@ -30,7 +50,7 @@ dependencies = [
 ]
 ```
 
-Use uma tag ou commit compatível fixado em deploys. As releases também fornecem wheels. A [automação de releases](automation.md#distribuicao-no-pypi) descreve a publicação opcional no PyPI. Enquanto a versão escolhida não estiver publicada lá, instale pelo Git ou wheel da release.
+Use uma tag ou commit compatível fixado em deploys. As releases também fornecem wheels. Enquanto a versão escolhida não estiver publicada lá, instale pelo Git ou wheel da release.
 
 Não adicione `frappe_provisioning` a `required_apps` nem execute `install-app` para uso incorporado. Handlers nativos exigem [ambiente Frappe compatível](compatibility.md). Todos os consumidores de um Bench compartilham a versão do pacote Python e precisam declarar dependências compatíveis.
 
@@ -74,6 +94,6 @@ Escolha um coordenador para cada conjunto de recursos. Consumidores selecionados
 
 - [Conceitos](concepts.md)
 - [Tipos de recurso](resource-types.md)
-- [Desenvolvimento e testes](development.md)
-- [Automação](automation.md)
+- [Integração CI/CD](ci-cd-integration.md)
+- [Compatibilidade](compatibility.md)
 - [Roadmap](roadmap.md)
