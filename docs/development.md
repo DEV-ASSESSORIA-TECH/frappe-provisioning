@@ -93,3 +93,5 @@ Integration tests require a disposable site. They create records and schema and 
 See [compatibility](compatibility.md) and [automation](automation.md) for CI, documentation and releases.
 
 Server CI first installs the built wheel and a disposable consumer fixture on a fresh site, without registering the Provisioning app in the Bench or site. It checks hook selection, documents, Singles, child-table strategies, permissions and idempotence. The ordinary installed-app suite and CLI run afterwards on a separate disposable site. Never run `scripts/check_embedded.py` on an operational site.
+
+The schema suite covers read-only metadata projection, explicit and transitive dependencies, new scalar and table fields, Singles, policy preservation, permission levels and DDL defaults. The wheel-only consumer fixture also provisions a Custom Field before each dependent parent or Single. Test cleanup removes orphaned columns with the native `delete_fields` API, confined to disposable fixture DocTypes.

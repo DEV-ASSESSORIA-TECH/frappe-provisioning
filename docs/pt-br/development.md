@@ -93,3 +93,5 @@ Testes de integração exigem um site descartável. Criam registros e schema e p
 Consultar [compatibilidade](compatibility.md) e [automação](automation.md) para CI, documentação e releases.
 
 O CI de servidor instala primeiro o wheel e uma fixture consumidora em um site novo, sem registrar o app Provisioning no Bench ou site. Verifica seleção por hooks, documentos, Singles, estratégias de child tables, permissões e idempotência. A suíte do app instalado e os comandos executam depois em outro site descartável. Nunca execute `scripts/check_embedded.py` em site operacional.
+
+A suíte de schema cobre projeção de metadados sem escrita, dependências explícitas e transitivas, campos escalares e de tabela, Singles, preservação de políticas, níveis de permissão e valores padrão do DDL. O fixture consumidor instalado pelo wheel também provisiona um Custom Field antes de cada pai ou Single dependente. A limpeza dos testes remove colunas órfãs pela API nativa `delete_fields`, restrita aos DocTypes descartáveis dos fixtures.

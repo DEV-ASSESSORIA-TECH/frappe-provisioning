@@ -14,6 +14,7 @@ class CustomFieldHandler(Handler):
 
 	resource_type: ClassVar[str] = "custom_field"
 	order: ClassVar[int] = 10
+	changes_schema: ClassVar[bool] = True
 	identity_fields: ClassVar[tuple[str, ...]] = ("dt", "fieldname")
 
 	def validate(self, spec: dict[str, Any]) -> list[str]:
@@ -51,6 +52,22 @@ class CustomFieldHandler(Handler):
 		if not fields:
 			return {}
 		return frappe.db.get_value("Custom Field", name, fields, as_dict=True)
+
+	def planning_effect(self, change):
+		from frappe_provisioning.engine.policies import CREATE, UPDATE
+		from frappe_provisioning.handlers.schema import FieldEffect
+
+		if change.action not in (CREATE, UPDATE):
+			return None
+		spec = change.resource.spec
+		attributes = (
+			{key: value for key, value in spec.items() if key not in self.identity_fields}
+			if change.action == CREATE
+			else {key: desired for key, (_, desired) in change.differences.items()}
+		)
+		if change.action == CREATE:
+			attributes.setdefault("fieldtype", frappe.get_meta("Custom Field").get_field("fieldtype").default)
+		return FieldEffect(spec["dt"], spec["fieldname"], attributes)
 
 	def create(self, spec: dict[str, Any]) -> None:
 		frappe.get_doc({"doctype": "Custom Field", "is_system_generated": 1, **spec}).insert()

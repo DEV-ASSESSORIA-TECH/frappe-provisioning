@@ -187,3 +187,161 @@ class TestDependencies(TestCase):
 		self.assertEqual(errors, [])
 		self.assertEqual(resources[0].id, "A-1._")
 		self.assertEqual(resources[0].depends_on, ("other:a",))
+
+
+class TestPlanningEffects(TestCase):
+	def test_only_dependency_ancestors_are_visible_and_diamonds_are_deduplicated(self):
+		seen = []
+
+		class ScopedHandler(MemoryHandler):
+			def for_plan(self, effects, *, cache=None):
+				seen.append(tuple(effects))
+				return self
+
+			def planning_effect(self, change):
+				return change.resource.id
+
+		handler = ScopedHandler()
+		build_plan(
+			[
+				declaration("root"),
+				declaration("unrelated"),
+				declaration("left", requires=["root"]),
+				declaration("right", requires=["root"]),
+				declaration("leaf", requires=["left", "right"]),
+			],
+			{"memory": handler},
+		)
+		self.assertEqual(seen, [(), (), ("root",), ("root",), ("root", "left", "right")])
+
+	def test_effects_do_not_leak_between_plans(self):
+		handler = MemoryHandler()
+		handler.for_plan = Mock(return_value=handler)
+		handler.planning_effect = Mock(return_value="schema")
+		resources = [declaration("root"), declaration("leaf", requires=["root"])]
+		build_plan(resources, {"memory": handler})
+		build_plan([declaration("independent")], {"memory": handler})
+		self.assertEqual(handler.for_plan.call_args.args, ([],))
+
+	def test_readers_of_one_plan_share_a_cache_that_is_not_reused(self):
+		caches = []
+		handler = MemoryHandler()
+
+		def for_plan(effects, *, cache=None):
+			caches.append(cache)
+			return handler
+
+		handler.for_plan = for_plan
+		build_plan([declaration("a"), declaration("b", requires=["a"])], {"memory": handler})
+		self.assertIs(caches[0], caches[1])
+		build_plan([declaration("c")], {"memory": handler})
+		self.assertIsNot(caches[2], caches[0])
+
+	def test_failure_below_a_violation_names_the_violation(self):
+		class StrictHandler(MemoryHandler):
+			def read(self, spec):
+				if spec["name"] == "b" and "a" not in self.store:
+					raise ProvisioningError("field is not available")
+				return super().read(spec)
+
+		with self.assertRaisesRegex(ProvisioningError, r"dependencies are violations \(memory a \[app:a\]\)"):
+			build_plan(
+				[declaration("a", policy="validate"), declaration("b", requires=["a"])],
+				{"memory": StrictHandler()},
+			)
+
+	def test_failure_without_violated_dependencies_is_unchanged(self):
+		class FailingHandler(MemoryHandler):
+			def read(self, spec):
+				raise ProvisioningError("plain failure")
+
+		with self.assertRaisesRegex(ProvisioningError, "^plain failure$"):
+			build_plan([declaration("a")], {"memory": FailingHandler()})
+
+
+class SchemaHandler(MemoryHandler):
+	"""Writes schema: creating it fills a default into the records of `target`."""
+
+	resource_type = "schema"
+	changes_schema = True
+
+	def __init__(self, target):
+		super().__init__()
+		self.target = target
+
+	def create(self, spec):
+		super().create(spec)
+		self.target.store["record"] = {"name": "record", "value": "default"}
+
+
+class TestSchemaReread(TestCase):
+	def setUp(self):
+		self.records = MemoryHandler()
+		self.schema = SchemaHandler(self.records)
+		self.handlers = {"memory": self.records, "schema": self.schema}
+
+	def resources(self, value):
+		return [
+			declaration("field", kind="schema"),
+			declaration("record", requires=["field"], value=value),
+		]
+
+	def test_later_batches_are_reread_after_schema_writes(self):
+		plan = build_plan(self.resources("default"), self.handlers)
+		self.assertEqual([change.action for change in plan.changes], ["create", "create"])
+		execute(plan, self.handlers)
+		self.assertEqual(self.records.calls, [])
+		self.assertEqual([change.resource.id for change in plan.applied], ["field"])
+		report = format_plan(plan)
+		self.assertIn("Applied after rereading the site:", report)
+		self.assertTrue(report.endswith(", 1 applied after reread."))
+
+	def test_reread_values_reach_the_report(self):
+		plan = build_plan(self.resources("declared"), self.handlers)
+		execute(plan, self.handlers)
+		self.assertEqual(self.records.calls, [("update", "record")])
+		self.assertEqual(plan.applied[-1].differences, {"value": ("default", "declared")})
+		self.assertIn("value: 'default' -> 'declared'", format_plan(plan))
+
+	def test_handlers_that_do_not_change_schema_keep_planned_changes(self):
+		self.schema.changes_schema = False
+		plan = build_plan(self.resources("default"), self.handlers)
+		execute(plan, self.handlers)
+		self.assertEqual(self.records.calls, [("create", "record")])
+		self.assertEqual(plan.applied, plan.writes)
+		self.assertNotIn("reread", format_plan(plan))
+
+	def test_violation_found_by_reread_names_the_resource(self):
+		resources = self.resources("declared")
+		resources[1].policy = "validate"
+		self.records.store["record"] = {"name": "record", "value": "declared"}
+		plan = build_plan(resources, self.handlers)
+		with self.assertRaisesRegex(ProvisioningError, r"site changed after planning.*\n- memory record"):
+			execute(plan, self.handlers)
+
+	def test_duplicate_targets_are_checked_after_reread(self):
+		class TargetHandler(MemoryHandler):
+			def resolved_identity(self, spec, current):
+				return ("Record", current.get("target", spec["name"]))
+
+		records = TargetHandler(
+			{"one": {"name": "one", "target": "one"}, "two": {"name": "two", "target": "two"}}
+		)
+
+		class MergingSchema(SchemaHandler):
+			def create(self, spec):
+				MemoryHandler.create(self, spec)
+				records.store["two"]["target"] = "one"
+
+		handlers = {"memory": records, "schema": MergingSchema(records)}
+		plan = build_plan(
+			[
+				declaration("field", kind="schema"),
+				declaration("one", requires=["field"], value=1),
+				declaration("two", requires=["field"], value=2),
+			],
+			handlers,
+		)
+		with self.assertRaisesRegex(ProvisioningError, "duplicate resolved targets"):
+			execute(plan, handlers)
+		self.assertEqual(records.calls, [])

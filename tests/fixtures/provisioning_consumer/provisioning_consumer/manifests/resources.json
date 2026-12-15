@@ -2,11 +2,34 @@
   "policy": "managed",
   "resources": [
     {
+      "id": "schema-document",
+      "type": "custom_field",
+      "spec": {
+        "dt": "Provisioning Embedded Parent",
+        "fieldname": "provisioning_marker",
+        "fieldtype": "Int",
+        "label": "Marker",
+        "default": "7"
+      }
+    },
+    {
+      "id": "schema-singleton",
+      "type": "custom_field",
+      "spec": {
+        "dt": "Provisioning Embedded Single",
+        "fieldname": "provisioning_marker",
+        "fieldtype": "Int",
+        "label": "Marker",
+        "default": "7"
+      }
+    },
+    {
       "type": "document",
       "spec": {
         "doctype": "Provisioning Embedded Parent",
         "fields": {
-          "note": "consumer hooks"
+          "note": "consumer hooks",
+          "provisioning_marker": 9
         },
         "tables": {
           "rows": {
@@ -32,14 +55,18 @@
             "external_key": "embedded"
           }
         }
-      }
+      },
+      "depends_on": [
+        "schema-document"
+      ]
     },
     {
       "type": "singleton",
       "spec": {
         "doctype": "Provisioning Embedded Single",
         "fields": {
-          "note": "consumer hooks"
+          "note": "consumer hooks",
+          "provisioning_marker": 9
         },
         "tables": {
           "rows": {
@@ -60,7 +87,10 @@
             ]
           }
         }
-      }
+      },
+      "depends_on": [
+        "schema-singleton"
+      ]
     }
   ]
 }

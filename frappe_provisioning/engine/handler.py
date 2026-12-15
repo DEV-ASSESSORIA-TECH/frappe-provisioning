@@ -27,6 +27,9 @@ class Handler:
 	# Identity fields that may be left out of a spec.
 	optional_identity_fields: ClassVar[tuple[str, ...]] = ()
 
+	# Whether writes of this type change metadata. The executor rereads later batches after such writes.
+	changes_schema: ClassVar[bool] = False
+
 	def validate(self, spec: dict[str, Any]) -> list[str]:
 		"""Return the errors in `spec`. An empty list means the spec is valid.
 
@@ -46,6 +49,17 @@ class Handler:
 	def key(self, spec: dict[str, Any]) -> str:
 		"""Return the string that identifies the resource among all resources of this type."""
 		raise NotImplementedError
+
+	def for_plan(self, effects: list[Any], *, cache: dict | None = None) -> "Handler":
+		"""Return a reader scoped to schema effects from explicit dependency ancestors.
+
+		`cache` is shared by the readers of one plan and discarded with it.
+		"""
+		return self
+
+	def planning_effect(self, change: "Change") -> Any:
+		"""Describe a planned schema write, or None; never mutate the site or this handler."""
+		return None
 
 	def read(self, spec: dict[str, Any]) -> dict[str, Any] | None:
 		"""Return the current value of every compared attribute, or None if the resource does not exist."""

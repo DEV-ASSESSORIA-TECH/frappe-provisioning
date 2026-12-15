@@ -108,3 +108,41 @@ O `id` opcional identifica uma declaração dentro da aplicação consumidora, e
 O grafo completo é validado antes dos handlers lerem o estado dos recursos. Dependências têm precedência sobre a ordem dos handlers. Entre recursos disponíveis, o motor ordena por `order` do handler, tipo e posição da declaração.
 
 Dependências garantem ordem de execução; não disponibilizam schema durante a validação inicial dos manifests. Os valores das specs permanecem literais.
+
+## Dependências de schema
+
+Um documento ou Singleton pode usar Custom Fields declarados em ancestrais diretos ou transitivos de `depends_on`. O DocType continua exigindo admissão. Por exemplo, admitir `ToDo` antes de usar este manifest:
+
+```json
+{
+  "policy": "managed",
+  "resources": [
+    {
+      "id": "marker-field",
+      "type": "custom_field",
+      "spec": {"dt": "ToDo", "fieldname": "provisioning_marker", "fieldtype": "Data", "label": "Marker"}
+    },
+    {
+      "type": "document",
+      "depends_on": ["marker-field"],
+      "spec": {
+        "doctype": "ToDo",
+        "identity": {"name": "provisioning-example"},
+        "fields": {"description": "Example", "provisioning_marker": "configured"}
+      }
+    }
+  ]
+}
+```
+
+`plan()` projeta o schema em memória. Não insere Custom Fields, altera tabelas, modifica metadados em cache nem executa commit. Somente recursos de schema cuja política prevê criação ou atualização contribuem com efeitos; `default` preserva definições existentes. Declarações independentes e a ordem dos handlers não concedem visibilidade de schema. As mesmas regras valem para campos de tabela do pai e campos de dados filhos.
+
+Property Setters planejados na ancestralidade de dependências afetam as verificações de metadados, incluindo campos somente de leitura e níveis de permissão. Permissões nativas de DocType e campo permanecem obrigatórias. Níveis de permissão projetados não autorizam a leitura de um campo existente atualmente inacessível; essa alteração de permissão exige aplicação separada. Property Setters persistidos e planejados mantêm a precedência nativa sobre atributos de Custom Field. O plano não simula controllers nem DDL; a validação nativa ainda pode rejeitar uma aplicação.
+
+Identificadores de documentos e chaves de linhas filhas exigem campos existentes com o mesmo tipo de armazenamento. Alterar o tipo de armazenamento de um campo gerenciado existente ou trocar o DocType filho de uma tabela existente exige aplicação separada do schema. O planejador rejeita essas combinações antes das escritas.
+
+Após um lote de schema, a aplicação relê os lotes restantes com metadados reais e valores armazenados antes de escrever. Isso considera valores padrão e normalização nativa. `Plan.changes` descreve a previsão original; `Plan.applied` lista as escritas realizadas, conforme a releitura; `Plan.unstable` as verifica. Quando as duas listas diferem, o relatório da aplicação lista as escritas aplicadas após o plano. Uma violação detectada nessa releitura interrompe os lotes restantes e identifica os recursos. Dois recursos que resolvem para o mesmo alvo após a releitura causam erro antes da escrita do lote.
+
+Quando uma dependência é uma violação, um recurso dependente cuja leitura falha informa essa dependência junto com o erro. Um plano com violações não aplica nada.
+
+DDL no MariaDB pode confirmar escritas anteriores além das alterações de schema. Uma falha posterior não desfaz esses commits. O chamador controla a transação e a recuperação; nem o modo biblioteca nem o app prometem atomicidade entre schema e dados.

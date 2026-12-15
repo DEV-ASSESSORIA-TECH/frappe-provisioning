@@ -71,6 +71,9 @@ Um handler herda de `frappe_provisioning.engine.handler.Handler`:
 | `optional_identity_fields`         | Atributos de identidade que podem ser omitidos.                                                                                                                     |
 | `validate(spec)`                   | Erros na spec.                                                                                                                                                      |
 | `key(spec)`                        | Identidade do recurso.                                                                                                                                              |
+| `changes_schema`                   | Indica se escritas desse tipo alteram metadados; os lotes posteriores são relidos depois delas. A base é `False`.                                                   |
+| `for_plan(effects, cache=)`        | Leitor restrito aos efeitos de ancestrais explícitos. `cache` é compartilhado pelos leitores de um plano. A base retorna o mesmo handler.                           |
+| `planning_effect(change)`          | Descrição opcional de uma escrita de schema; a base retorna `None`.                                                                                                 |
 | `read(spec)`                       | Valores atuais dos atributos comparados ou `None` se o recurso não existir.                                                                                         |
 | `resolved_identity(spec, current)` | Identidade física opcional do alvo; alvos duplicados causam erro antes das escritas.                                                                                |
 | `compare(spec, current)`           | Diferenças no formato campo → (atual, desejado); chamado para recursos existentes no planejamento e na verificação de estabilidade.                                 |
@@ -107,3 +110,11 @@ A validação de schema verifica tipos e chaves das linhas sem construir operaç
 A descoberta de apps instalados adapta hooks para fontes explícitas de manifests e declarações de handlers. O carregador lê arquivos dentro de cada raiz permitida e compartilha validação, precisão decimal e detecção de duplicatas com o carregador legado. A construção do registro recebe declarações independentemente da descoberta Frappe.
 
 A [API Python](api.md) aceita hooks de consumidores selecionados e fontes explícitas. Chamadas legadas do motor coordenam todos os consumidores pela mesma orquestração. A admissão de DocTypes pertence a cada instância nova de handler.
+
+## Metadados de planejamento
+
+`handlers/schema.py` contém descrições de efeitos e projeções de metadados por recurso. Handlers nativos descrevem escritas planejadas de Custom Field e Property Setter. O planejador consolida efeitos transitivos na ordem de execução e os fornece somente aos descendentes. Leitores de Document e Singleton usam cópias independentes com esse escopo; metadados Frappe em cache e handlers registrados permanecem inalterados. Um plano lê os Property Setters armazenados uma vez por DocType e monta uma projeção por DocType e conjunto de efeitos. A projeção reflete campos planejados somente em `get_field`; membros que listam campos lançam `AttributeError`. Leituras numéricas usam o schema armazenado, evitando consultas a colunas futuras.
+
+Após a primeira escrita de um handler com `changes_schema`, o executor relê os lotes posteriores com metadados nativos. Um handler que altera schema declara `changes_schema` mesmo sem `planning_effect`. Execuções sem escritas de schema preservam o caminho de leitura habitual. Consultar [dependências de schema](manifest-format.md#dependencias-de-schema) para limites transacionais.
+
+Atributos projetados de Custom Field usam a conversão nativa de armazenamento do DocField; flags numéricas declaradas como texto seguem as mesmas regras da aplicação. Valores de Property Setter preservam o tipo nativo da propriedade, explícito ou inferido.

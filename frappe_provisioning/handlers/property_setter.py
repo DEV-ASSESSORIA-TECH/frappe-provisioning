@@ -19,6 +19,7 @@ class PropertySetterHandler(Handler):
 
 	resource_type: ClassVar[str] = "property_setter"
 	order: ClassVar[int] = 20
+	changes_schema: ClassVar[bool] = True
 	identity_fields: ClassVar[tuple[str, ...]] = ("doc_type", "field_name", "property")
 	optional_identity_fields: ClassVar[tuple[str, ...]] = ("field_name",)
 
@@ -49,6 +50,27 @@ class PropertySetterHandler(Handler):
 		if not name:
 			return None
 		return frappe.db.get_value("Property Setter", name, self.compared_fields(spec), as_dict=True)
+
+	def planning_effect(self, change):
+		from frappe.utils import cast
+
+		from frappe_provisioning.engine.policies import CREATE, UPDATE
+		from frappe_provisioning.handlers.schema import FieldEffect
+
+		if change.action not in (CREATE, UPDATE):
+			return None
+		spec = change.resource.spec
+		property_type = spec.get("property_type") or (
+			frappe.db.get_value("Property Setter", self.existing_name(spec), "property_type")
+			if change.action == UPDATE
+			else self.property_type(spec)
+		)
+		return FieldEffect(
+			spec["doc_type"],
+			spec.get("field_name") or None,
+			{spec["property"]: cast(property_type, spec["value"])},
+			property_setter=True,
+		)
 
 	def create(self, spec: dict[str, Any]) -> None:
 		doc = frappe.get_doc(
