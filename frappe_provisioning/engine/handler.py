@@ -47,6 +47,14 @@ class Handler:
 		"""Return the string that identifies the resource among all resources of this type."""
 		raise NotImplementedError
 
+	def for_plan(self, effects: list[Any]) -> "Handler":
+		"""Return a reader scoped to schema effects from explicit dependency ancestors."""
+		return self
+
+	def planning_effect(self, change: "Change") -> Any:
+		"""Describe a planned schema write, or None; never mutate the site or this handler."""
+		return None
+
 	def read(self, spec: dict[str, Any]) -> dict[str, Any] | None:
 		"""Return the current value of every compared attribute, or None if the resource does not exist."""
 		raise NotImplementedError

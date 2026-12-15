@@ -1,4 +1,4 @@
-from copy import deepcopy
+from copy import copy, deepcopy
 from typing import Any, ClassVar
 
 import frappe
@@ -11,6 +11,7 @@ from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.handlers.child_tables import index_rows, reconcile, table_errors
 from frappe_provisioning.handlers.document_fields import FIELD_TYPES, NUMBER_TYPES, field_errors, write_values
 from frappe_provisioning.handlers.document_fields import normalize as normalize
+from frappe_provisioning.handlers.schema import FieldEffect, PlanningMeta
 
 ATTRIBUTES = {"doctype", "identity", "fields", "tables"}
 
@@ -30,6 +31,35 @@ class DocumentHandler(Handler):
 
 	def __init__(self, *, admitted_doctypes=None):
 		self.set_admitted_doctypes(admitted_doctypes)
+
+	planning_effects: tuple = ()
+
+	def for_plan(self, effects):
+		effects = tuple(effect for effect in effects if isinstance(effect, FieldEffect))
+		if not effects:
+			return self
+		reader = copy(self)
+		reader.planning_effects = effects
+		reader.planning_metadata = {}
+		return reader
+
+	def metadata(self, doctype):
+		if not self.planning_effects:
+			return frappe.get_meta(doctype)
+		if doctype not in self.planning_metadata:
+			self.planning_metadata[doctype] = PlanningMeta(frappe.get_meta(doctype), self.planning_effects)
+		return self.planning_metadata[doctype]
+
+	def permitted_fields(self, meta, *, parenttype=None):
+		permitted = get_permitted_fields(meta.name, parenttype=parenttype, permission_type="read")
+		return (
+			meta.permitted(permitted, parenttype=parenttype) if isinstance(meta, PlanningMeta) else permitted
+		)
+
+	def check_planned_identity(self, meta, names):
+		if isinstance(meta, PlanningMeta):
+			meta.check_storage(names)
+			meta.check_identity(names)
 
 	def set_admitted_doctypes(self, admitted_doctypes):
 		if admitted_doctypes is not None:
@@ -86,14 +116,17 @@ class DocumentHandler(Handler):
 		doctype = spec["doctype"]
 		if doctype not in allowed:
 			raise ProvisioningError(f"DocType '{doctype}' is not admitted by provisioning_document_doctypes")
-		meta = frappe.get_meta(doctype)
+		meta = self.metadata(doctype)
 		if bool(meta.issingle) != self.single or meta.istable or meta.is_virtual:
 			raise ProvisioningError(
 				f"DocType '{doctype}' must be a stored {'Single' if self.single else 'non-Single parent'} DocType"
 			)
 		frappe.has_permission(doctype, "read", throw=True)
-		permitted = get_permitted_fields(doctype, permission_type="read")
+		permitted = self.permitted_fields(meta)
 		identifiers = spec.get("identity", {}).get("fields", {})
+		self.check_planned_identity(meta, identifiers)
+		if isinstance(meta, PlanningMeta):
+			meta.check_storage([*spec["fields"], *spec.get("tables", {})])
 		for name, value in {**identifiers, **spec["fields"]}.items():
 			check_field(meta, name, permitted, identifiers=name in identifiers)
 			if meta.get_field(name).fieldtype != "JSON":
@@ -102,17 +135,22 @@ class DocumentHandler(Handler):
 			df = meta.get_field(name)
 			readable_table = df and (
 				frappe.session.user == "Administrator"
-				or df.permlevel in meta.get_permlevel_access(permission_type="read")
+				or (df.permlevel or 0) in meta.get_permlevel_access(permission_type="read")
 			)
+			if isinstance(meta, PlanningMeta) and frappe.session.user != "Administrator":
+				readable_table = meta.table_readable(name)
 			df = check_field(
 				meta, name, [name] if readable_table else [], types={"Table", "Table MultiSelect"}
 			)
-			child = frappe.get_meta(df.options)
+			child = self.metadata(df.options)
 			if not child.istable or child.issingle or child.is_virtual:
 				raise ProvisioningError(f"table '{doctype}.{name}' must reference a stored child DocType")
-			readable = get_permitted_fields(child.name, parenttype=doctype, permission_type="read")
+			readable = self.permitted_fields(child, parenttype=doctype)
+			self.check_planned_identity(child, table["key"])
 			for key in table["key"]:
 				check_field(child, key, readable, identifiers=True)
+			if isinstance(child, PlanningMeta):
+				child.check_storage([field for row in table["rows"] for field in row])
 			for row in table["rows"]:
 				for field, value in row.items():
 					check_field(child, field, readable)
@@ -125,7 +163,7 @@ class DocumentHandler(Handler):
 	def existing(self, spec):
 		doctype = spec["doctype"]
 		identity = spec["identity"]
-		meta = frappe.get_meta(doctype)
+		meta = self.metadata(doctype)
 		filters = (
 			{"name": identity["name"]}
 			if "name" in identity
@@ -152,8 +190,13 @@ class DocumentHandler(Handler):
 		doc = self.existing(spec)
 		if doc is None:
 			return None
-		current = {name: doc.get(name) for name in self.scalar_fields(spec)}
-		if exact := stored_numbers(meta, self.scalar_fields(spec), {"name": doc.name}):
+		stored_meta = frappe.get_meta(spec["doctype"])
+		current = {name: doc.get(name) for name in self.scalar_fields(spec) if stored_meta.get_field(name)}
+		if exact := stored_numbers(
+			stored_meta,
+			[name for name in self.scalar_fields(spec) if stored_meta.get_field(name)],
+			{"name": doc.name},
+		):
 			current.update({name: value for name, value in exact[0].items() if name != "name"})
 		for name, table in spec.get("tables", {}).items():
 			current[name] = table_values(doc, name, table)
@@ -170,7 +213,7 @@ class DocumentHandler(Handler):
 		return [*self.scalar_fields(spec), *spec.get("tables", {})]
 
 	def table_types(self, meta, name, table):
-		child = frappe.get_meta(meta.get_field(name).options)
+		child = self.metadata(meta.get_field(name).options)
 		names = set(table["key"]) | {field for row in table["rows"] for field in row}
 		return {field: child.get_field(field).fieldtype for field in names}
 
@@ -188,7 +231,7 @@ class DocumentHandler(Handler):
 			raise ProvisioningError(f"table '{meta.name}.{name}': {error}") from error
 
 	def compare(self, spec, current):
-		meta = frappe.get_meta(spec["doctype"])
+		meta = self.metadata(spec["doctype"])
 		names = self.scalar_fields(spec)
 		desired = {name: normalize(meta.get_field(name).fieldtype, spec["fields"][name]) for name in names}
 		actual = {
@@ -207,7 +250,7 @@ class DocumentHandler(Handler):
 		return differences
 
 	def compare_missing(self, spec):
-		meta = frappe.get_meta(spec["doctype"])
+		meta = self.metadata(spec["doctype"])
 		differences = {}
 		for name, table in spec.get("tables", {}).items():
 			change = self.table_changes(meta, name, table, [])
@@ -220,7 +263,7 @@ class DocumentHandler(Handler):
 			table = spec["tables"][name]
 			change = self.table_changes(meta, name, table, table_values(doc, name, table))
 			existing = list(doc.get(name) or [])
-			child = frappe.get_meta(meta.get_field(name).options)
+			child = self.metadata(meta.get_field(name).options)
 			rows = []
 			for position, values in change.rows:
 				if position is None:
@@ -270,7 +313,9 @@ def check_field(meta, name, permitted, *, identifiers=False, types=FIELD_TYPES):
 
 def stored_numbers(meta, names, filters):
 	"""Read already-authorized numeric values as text before driver float conversion."""
-	names = [name for name in names if meta.get_field(name).fieldtype in NUMBER_TYPES]
+	names = [
+		name for name in names if meta.get_field(name) and meta.get_field(name).fieldtype in NUMBER_TYPES
+	]
 	if not names:
 		return []
 	if meta.issingle:

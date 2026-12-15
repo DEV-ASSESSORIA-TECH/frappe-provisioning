@@ -187,3 +187,38 @@ class TestDependencies(TestCase):
 		self.assertEqual(errors, [])
 		self.assertEqual(resources[0].id, "A-1._")
 		self.assertEqual(resources[0].depends_on, ("other:a",))
+
+
+class TestPlanningEffects(TestCase):
+	def test_only_dependency_ancestors_are_visible_and_diamonds_are_deduplicated(self):
+		seen = []
+
+		class ScopedHandler(MemoryHandler):
+			def for_plan(self, effects):
+				seen.append(tuple(effects))
+				return self
+
+			def planning_effect(self, change):
+				return change.resource.id
+
+		handler = ScopedHandler()
+		build_plan(
+			[
+				declaration("root"),
+				declaration("unrelated"),
+				declaration("left", requires=["root"]),
+				declaration("right", requires=["root"]),
+				declaration("leaf", requires=["left", "right"]),
+			],
+			{"memory": handler},
+		)
+		self.assertEqual(seen, [(), (), ("root",), ("root",), ("root", "left", "right")])
+
+	def test_effects_do_not_leak_between_plans(self):
+		handler = MemoryHandler()
+		handler.for_plan = Mock(return_value=handler)
+		handler.planning_effect = Mock(return_value="schema")
+		resources = [declaration("root"), declaration("leaf", requires=["root"])]
+		build_plan(resources, {"memory": handler})
+		build_plan([declaration("independent")], {"memory": handler})
+		self.assertEqual(handler.for_plan.call_args.args, ([],))

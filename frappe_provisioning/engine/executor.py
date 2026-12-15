@@ -18,11 +18,17 @@ def execute(plan: Plan, handlers: dict[str, Handler]) -> None:
 			+ "\n".join(f"- {change.resource} ({change.resource.source})" for change in plan.violations)
 		)
 
-	writes = plan.writes
+	writes = []
+	refresh = False
 	for resource_type, changes in groupby(plan.changes, key=lambda change: change.resource.type):
-		batch = Plan(list(changes)).writes
-		if batch:
-			handlers[resource_type].apply_changes(batch)
+		handler = handlers[resource_type]
+		batch = Plan([plan_resource(change.resource, handler) if refresh else change for change in changes])
+		if batch.violations:
+			raise ProvisioningError("site changed after planning; remaining resources were not applied")
+		if batch.writes:
+			handler.apply_changes(batch.writes)
+			refresh = refresh or any(handler.planning_effect(change) is not None for change in batch.writes)
+			writes.extend(batch.writes)
 
 	if writes:
 		check = Plan([plan_resource(change.resource, handlers[change.resource.type]) for change in writes])

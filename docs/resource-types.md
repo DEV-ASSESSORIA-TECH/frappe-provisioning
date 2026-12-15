@@ -105,7 +105,7 @@ provisioning_document_doctypes = ["Role"]
 
 ### Fields and comparison
 
-Only existing, writable, nonvirtual data fields are accepted. Unknown fields, control metadata (`name`, `docstatus`, `owner`, timestamps, parent pointers and private attributes), read-only fields, Password fields and layout fields are rejected. Tables use the separate `tables` attribute.
+Only writable, nonvirtual data fields present in the effective planning schema are accepted. Unknown fields, control metadata (`name`, `docstatus`, `owner`, timestamps, parent pointers and private attributes), read-only fields, Password fields and layout fields are rejected. Tables use the separate `tables` attribute.
 
 | Field types                                                                                                                                                                                | Declared values and comparison                                                                                                                                   |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -124,7 +124,7 @@ Numeric nulls and empty stored numeric strings normalize to zero for comparison.
 
 Structural validation runs while loading manifests. Admission, field metadata, value types and read permissions are checked during planning, after dependency-graph validation and before writes; they are checked again when applying. Native mandatory, link, select and controller validations execute on insert/save. A read-only plan does not simulate those hooks.
 
-A field must exist in the site's schema when planning. Dependencies do not make fields declared by the same run available to this initial schema check. See [schema-aware planning](roadmap.md#engine) for this pending capability.
+A field can exist on the site or be declared by a `custom_field` resource in an explicit dependency ancestor. Planned `property_setter` changes from those ancestors also affect validation. See [schema-aware dependencies](manifest-format.md#schema-aware-dependencies) for scope and limits.
 
 ### Child tables
 
@@ -161,7 +161,7 @@ Each table requires `strategy`, a nonempty `key` list and a `rows` list. Keys id
 - Creation, update and stability checks use the same reconciler. The handler rereads the parent when applying, edits its child objects and performs one parent insert/save. Native mandatory, link, select and controller validations apply to children.
 - The ORM controls concurrency from the apply-time read. A plan does not reserve rows or provide snapshot isolation; an explicit `replace` remains authoritative over the table read during application.
 
-Schema must already exist during planning. Native controller changes to managed values or replacement order are reported as instability.
+Parent table fields and child data fields can be supplied by explicit schema dependencies. Child row keys must already exist with the same storage type. Native controller changes to managed values or replacement order are reported as instability.
 
 ## `singleton`
 

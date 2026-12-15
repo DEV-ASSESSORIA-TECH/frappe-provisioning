@@ -71,6 +71,8 @@ A handler subclasses `frappe_provisioning.engine.handler.Handler`:
 | `optional_identity_fields`         | Identity fields a spec may leave out.                                                                                                                             |
 | `validate(spec)`                   | Errors in the spec.                                                                                                                                               |
 | `key(spec)`                        | Identity of the resource.                                                                                                                                         |
+| `for_plan(effects)`                | Reader scoped to effects from explicit dependency ancestors; the base returns the same handler.                                                                   |
+| `planning_effect(change)`          | Optional description of a schema write; the base returns `None`.                                                                                                  |
 | `read(spec)`                       | Current values of the compared attributes, or `None` if missing.                                                                                                  |
 | `resolved_identity(spec, current)` | Optional physical target identity; duplicate targets fail before writes.                                                                                          |
 | `compare(spec, current)`           | Field → (current, desired) differences; called for existing resources during planning and stability checks.                                                       |
@@ -107,3 +109,9 @@ Schema checks validate types and row keys without building table operations. Ful
 Installed-app discovery adapts hooks to explicit manifest sources and handler declarations. The source loader reads files within each permitted root and shares validation, decimal parsing and duplicate detection with the legacy installed-app loader. Registry construction accepts declarations independently of Frappe discovery.
 
 The public [Python API](api.md) supports selected consumer hooks and explicit manifest sources. Legacy engine calls coordinate all installed consumers through the same orchestration. DocType admission belongs to each freshly constructed handler instance.
+
+## Planning metadata
+
+`handlers/schema.py` contains immutable effect envelopes and per-resource metadata overlays. Native handlers describe planned Custom Field and Property Setter writes. The planner deduplicates transitive effects in execution order and passes them only to descendants. Document and Singleton readers use independent scoped copies; cached Frappe metadata and registered handlers are unchanged. Numeric reads use the stored schema, avoiding queries against future columns.
+
+After the first schema write, the executor rereads later batches against native metadata. Runs without schema writes keep the ordinary read path. See [schema-aware dependencies](manifest-format.md#schema-aware-dependencies) for transactional limits.

@@ -4,7 +4,7 @@ from typing import Any
 from frappe_provisioning.engine import policies
 from frappe_provisioning.engine.comparison import diff as diff
 from frappe_provisioning.engine.comparison import normalize as normalize
-from frappe_provisioning.engine.dependencies import order_resources
+from frappe_provisioning.engine.dependencies import order_resources, qualify
 from frappe_provisioning.engine.handler import Handler
 from frappe_provisioning.engine.resource import ProvisioningError, Resource
 
@@ -42,7 +42,20 @@ class Plan:
 def build_plan(resources: list[Resource], handlers: dict[str, Handler]) -> Plan:
 	"""Compare every resource with the site. Writes nothing."""
 	ordered = order_resources(resources, handlers)
-	changes = [plan_resource(resource, handlers[resource.type]) for resource in ordered]
+	changes = []
+	ancestors = {}
+	for resource in ordered:
+		inherited = {}
+		for reference in resource.depends_on:
+			inherited.update(ancestors[qualify(resource.source.app, reference)])
+		effects = [effect for _, effect in sorted(inherited.items())]
+		handler = handlers[resource.type]
+		change = plan_resource(resource, handler.for_plan(effects))
+		changes.append(change)
+		if (effect := handler.planning_effect(change)) is not None:
+			inherited[len(changes)] = effect
+		if resource.id is not None:
+			ancestors[qualify(resource.source.app, resource.id)] = inherited
 	targets = {}
 	errors = []
 	for change in changes:

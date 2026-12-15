@@ -37,8 +37,12 @@ def check(site):
 			create_schema(parent, child, single=single, module="Core")
 			created.append((parent, child))
 		provisioner = Provisioner.from_apps("provisioning_consumer")
-		if len(provisioner.plan().writes) != 2:
-			raise AssertionError("consumer hooks did not discover both resources")
+		if len(provisioner.plan().writes) != 4:
+			raise AssertionError("consumer hooks did not discover schema and dependent resources")
+		if any(frappe.get_meta(name).get_field("provisioning_marker") for name in (PARENT, SINGLE)):
+			raise AssertionError("planning changed cached metadata")
+		if frappe.db.exists("Custom Field", {"dt": PARENT, "fieldname": "provisioning_marker"}):
+			raise AssertionError("planning wrote a Custom Field")
 		if provisioner.apply().unstable or provisioner.plan().writes:
 			raise AssertionError("hook provisioning is not stable and idempotent")
 		frappe.db.commit()
@@ -77,13 +81,16 @@ def check(site):
 		else:
 			raise AssertionError("native read permissions were bypassed")
 		print(
-			"Embedded wheel validation passed: consumer hooks, native permissions, documents, Singles and child strategies"
+			"Embedded wheel validation passed: consumer hooks, schema dependencies, native permissions, documents, Singles and child strategies"
 		)
 	finally:
 		if connected:
 			frappe.set_user("Administrator")
 			frappe.db.rollback()
 			for parent, child in reversed(created):
+				frappe.delete_doc(
+					"Custom Field", f"{parent}-provisioning_marker", force=True, ignore_missing=True
+				)
 				delete_schema(parent, child)
 		frappe.destroy()
 

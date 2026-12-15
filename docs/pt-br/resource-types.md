@@ -105,7 +105,7 @@ provisioning_document_doctypes = ["Role"]
 
 ### Campos e comparação
 
-Somente campos de dados existentes, editáveis e não virtuais são aceitos. Campos desconhecidos, metadados de controle (`name`, `docstatus`, `owner`, timestamps, vínculos de parentesco e atributos privados), campos somente leitura, Password e elementos de layout são rejeitados. Tabelas utilizam o atributo separado `tables`.
+Somente campos de dados editáveis e não virtuais presentes no schema efetivo de planejamento são aceitos. Campos desconhecidos, metadados de controle (`name`, `docstatus`, `owner`, timestamps, vínculos de parentesco e atributos privados), campos somente leitura, Password e elementos de layout são rejeitados. Tabelas utilizam o atributo separado `tables`.
 
 | Tipos de campo                                                                                                                                                                             | Valores declarados e comparação                                                                                                                                                                       |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -124,7 +124,7 @@ Nulls numéricos e textos numéricos vazios armazenados são normalizados para z
 
 A validação estrutural ocorre no carregamento dos manifests. Admissão, metadados, tipos de valores e permissões de leitura são verificados no planejamento, após validar o grafo e antes das escritas; são verificados novamente na aplicação. Validações nativas de obrigatoriedade, links, seleção e controllers ocorrem em insert/save. O plano sem escritas não simula esses hooks.
 
-O campo precisa existir no schema do site durante o planejamento. Dependências não tornam campos declarados na mesma execução disponíveis para essa verificação inicial. Consultar [planejamento considerando schema](roadmap.md#motor) para essa capacidade pendente.
+O campo pode existir no site ou ser declarado por um recurso `custom_field` ancestral em uma dependência explícita. Alterações planejadas de `property_setter` desses ancestrais também afetam a validação. Consultar [dependências de schema](manifest-format.md#dependencias-de-schema) para escopo e limites.
 
 ### Tabelas filhas
 
@@ -161,7 +161,7 @@ Cada tabela exige `strategy`, uma lista `key` não vazia e uma lista `rows`. Cha
 - Criação, atualização e verificação de estabilidade utilizam o mesmo reconciliador. O handler relê o pai na aplicação, edita os objetos filhos e executa um insert/save do pai. Validações nativas de obrigatoriedade, links, seleção e controllers são aplicadas aos filhos.
 - O ORM controla a concorrência a partir da leitura durante a aplicação. Um plano não reserva linhas nem fornece isolamento por snapshot; `replace` explícito permanece autoritativo sobre a tabela lida na aplicação.
 
-O schema precisa existir durante o planejamento. Alterações nativas de controllers em valores gerenciados ou na ordem de substituição são reportadas como instabilidade.
+Campos de tabela do pai e campos de dados filhos podem ser fornecidos por dependências explícitas de schema. Chaves de linhas filhas precisam existir com o mesmo tipo de armazenamento. Alterações nativas de controllers em valores gerenciados ou na ordem de substituição são reportadas como instabilidade.
 
 ## `singleton`
 
