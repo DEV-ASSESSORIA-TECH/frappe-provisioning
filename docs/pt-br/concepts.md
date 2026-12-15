@@ -29,7 +29,7 @@ Termos usados no código, nos testes e na documentação. No código, utilizar o
 | Action — ação                               | `create`, `update`, `unchanged` ou `violation`.                                                                               |
 | Violation — violação                        | Recurso cuja política permite somente verificar e que não corresponde ao site.                                                |
 | Unstable — instável                         | Recurso managed que difere após a aplicação, inclusive se inicialmente inalterado, ou recurso criado que desapareceu.         |
-| Applied — aplicado                          | Escrita realizada pelo executor, conforme relida após escritas de schema.                                                     |
+| Applied — aplicado                          | Escrita de um lote de execução concluído, independente do estado do commit.                                                   |
 | Planning effect — efeito de planejamento    | Descrição, feita por um handler, de uma escrita de schema planejada, visível aos recursos dependentes durante o planejamento. |
 | Plan — plano                                | Lista de alterações necessárias para o site corresponder aos manifests. Seu cálculo não altera dados.                         |
 | Apply — aplicação                           | Execução de um plano no site.                                                                                                 |
@@ -63,3 +63,5 @@ flowchart TD
 - A aplicação consumidora declara manifests e handlers; integrações incorporadas escolhem quando chamar a API pública.
 - O motor recebe fontes e handlers explícitos; o adaptador Frappe lê consumidores instalados selecionados.
 - A política `managed` atualiza recursos existentes correspondentes sem rastrear propriedade.
+
+O estado da execução registra progresso observado e o lote ativo; não estabelece a durabilidade da transação.

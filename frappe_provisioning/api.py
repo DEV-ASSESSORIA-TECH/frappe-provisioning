@@ -5,11 +5,11 @@ from collections.abc import Mapping, Sequence
 from frappe_provisioning.engine.executor import execute
 from frappe_provisioning.engine.handler import Handler
 from frappe_provisioning.engine.manifest import ManifestSource, load_manifest_sources
-from frappe_provisioning.engine.planner import Plan, build_plan
+from frappe_provisioning.engine.planner import ExecutionState, Plan, build_plan
 from frappe_provisioning.engine.registry import build_handlers
 from frappe_provisioning.engine.resource import ProvisioningError
 
-__all__ = ["ManifestSource", "Provisioner", "default_handlers"]
+__all__ = ["ExecutionState", "ManifestSource", "Provisioner", "default_handlers"]
 
 
 def native_factory(admitted_doctypes):
@@ -35,6 +35,7 @@ def default_handlers(*, admitted_doctypes=()) -> dict[str, Handler]:
 
 class Provisioner:
 	def __init__(self, *, manifests: Sequence[ManifestSource], handlers: Mapping[str, Handler]):
+		self.last_plan: Plan | None = None
 		self.manifests = tuple(manifests)
 		if any(not isinstance(source, ManifestSource) for source in self.manifests):
 			raise ProvisioningError("manifests must contain ManifestSource instances")
@@ -74,6 +75,8 @@ class Provisioner:
 
 	def apply(self) -> Plan:
 		"""Build and execute a fresh plan. The caller owns the transaction."""
+		self.last_plan = None
 		result = self.plan()
+		self.last_plan = result
 		execute(result, self.handlers)
 		return result

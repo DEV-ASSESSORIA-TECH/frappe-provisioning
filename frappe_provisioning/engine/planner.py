@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from frappe_provisioning.engine import policies
 from frappe_provisioning.engine.comparison import diff as diff
@@ -22,13 +22,24 @@ class Change:
 
 
 @dataclass
+class ExecutionState:
+	"""Observed execution progress; completed writes do not establish commit status."""
+
+	status: Literal["running", "completed", "failed"] = "running"
+	stage: Literal["preflight", "apply", "verify"] = "preflight"
+	current_batch: list[Change] = field(default_factory=list)
+	schema_attempted: bool = False
+
+
+@dataclass
 class Plan:
 	changes: list[Change]
 	# Filled by the executor: writes after which the site still differs from the manifest.
 	unstable: list[Change] = field(default_factory=list)
-	# Filled by the executor: writes performed, as reread after schema writes. None before apply.
+	# Completed batches, updated during execution. Does not establish which writes were committed.
 	applied: list[Change] | None = None
 	final_violations: list[Change] = field(default_factory=list)
+	execution: ExecutionState | None = None
 
 	def by_action(self, action: str) -> list[Change]:
 		return [change for change in self.changes if change.action == action]

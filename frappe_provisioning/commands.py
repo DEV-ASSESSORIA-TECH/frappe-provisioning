@@ -3,7 +3,8 @@ import frappe
 from frappe.commands import get_site, pass_context
 
 from frappe_provisioning import engine
-from frappe_provisioning.engine.report import format_plan
+from frappe_provisioning.api import Provisioner
+from frappe_provisioning.engine.report import format_execution, format_plan
 from frappe_provisioning.engine.resource import ProvisioningError
 
 
@@ -42,18 +43,22 @@ def apply(context):
 	site = get_site(context)
 	frappe.init(site)
 	connected = False
+	provisioner = None
 	try:
 		frappe.connect()
 		connected = True
-		result = engine.apply()
+		provisioner = Provisioner.from_apps()
+		result = provisioner.apply()
 		frappe.db.commit()
 	except ProvisioningError as e:
 		if connected:
 			frappe.db.rollback()
+			report_failure(provisioner)
 		raise click.ClickException(str(e)) from e
 	except Exception:
 		if connected:
 			frappe.db.rollback()
+			report_failure(provisioner)
 		raise
 	finally:
 		frappe.destroy()
@@ -61,6 +66,13 @@ def apply(context):
 	click.echo(format_plan(result))
 	if result.unstable:
 		raise SystemExit(1)
+
+
+def report_failure(provisioner):
+	result = provisioner.last_plan if provisioner is not None else None
+	if result is not None and result.execution is not None:
+		click.echo(format_execution(result), err=True)
+		click.echo("Rollback affects only the open transaction; earlier commits cannot be undone.", err=True)
 
 
 commands = [provisioning]

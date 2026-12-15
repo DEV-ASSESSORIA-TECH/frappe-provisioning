@@ -57,3 +57,22 @@ class TestEmbeddedAPI(TestCase):
 		other = Provisioner(manifests=self.provisioner.manifests, handlers={"memory": MemoryHandler()})
 		self.provisioner.apply()
 		self.assertEqual(len(other.plan().writes), 1)
+
+	def test_last_plan_retains_failed_execution_and_resets_on_planning_error(self):
+		self.assertIsNone(self.provisioner.last_plan)
+		error = RuntimeError("native failure")
+		with patch.object(self.handler, "create", side_effect=error):
+			with self.assertRaises(RuntimeError) as raised:
+				self.provisioner.apply()
+		self.assertIs(raised.exception, error)
+		self.assertEqual(self.provisioner.last_plan.execution.status, "failed")
+		self.assertEqual(self.provisioner.last_plan.applied, [])
+		self.file.write_text("invalid json")
+		with self.assertRaises(ProvisioningError):
+			self.provisioner.apply()
+		self.assertIsNone(self.provisioner.last_plan)
+
+	def test_last_plan_is_the_successful_return_value(self):
+		result = self.provisioner.apply()
+		self.assertIs(self.provisioner.last_plan, result)
+		self.assertEqual(result.execution.status, "completed")

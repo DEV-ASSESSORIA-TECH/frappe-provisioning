@@ -29,7 +29,7 @@ Terms used in code, tests and documentation. Use these words and no synonyms. Ad
 | Action            | `create`, `update`, `unchanged` or `violation`.                                                                               |
 | Violation         | A resource whose policy only allows checking, and which does not match the site.                                              |
 | Unstable          | A managed resource that differs after apply, including initially unchanged resources, or a created resource that disappeared. |
-| Applied           | A write the executor performed, as reread after schema writes.                                                                |
+| Applied           | A write from a completed execution batch, independent of commit status.                                                       |
 | Planning effect   | A handler's description of a planned schema write, visible to dependent resources while planning.                             |
 | Plan              | The list of changes needed to make the site match the manifests. Computing a plan changes nothing.                            |
 | Apply             | Executing a plan on the site.                                                                                                 |
@@ -61,3 +61,5 @@ flowchart TD
 - A consumer app declares manifests and handlers; embedded integrations choose when to call the public API.
 - The engine receives explicit sources and handlers; the Frappe adapter reads selected installed consumers.
 - The managed policy updates matching existing resources without ownership tracking.
+
+Execution state records observed progress and the active batch; it does not establish transaction durability.
