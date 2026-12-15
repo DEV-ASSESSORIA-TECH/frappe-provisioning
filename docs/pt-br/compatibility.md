@@ -9,7 +9,7 @@ A aplicação utiliza uma única linha de código para Frappe 15 e 16. O Frappe 
 | `v15.130.1`   | 3.11   | 22   | 10.6    |
 | `v16.65.0`    | 3.14   | 24   | 11.8    |
 
-Esses são os patches mínimos verificados de cada major. A instalação limpa, a suíte completa de servidor e os comandos plan/apply passam nas duas baselines em ambientes descartáveis. Execução remota e publicação têm estados separados; consultar o [roadmap](roadmap.md#compatibilidade-e-infraestrutura).
+Esses são os patches mínimos verificados de cada major. A instalação limpa, a suíte completa de servidor e os comandos plan/apply passam nas duas baselines em ambientes descartáveis. Os workflows de validação e publicação do repositório são descritos em [automação](automation.md).
 
 Os metadados limitam as majors a `>=15.130.1,<17`; não expressam a baseline específica do v16. Patches anteriores dentro dessas majors não são verificados pela matriz. O código Python utiliza 3.11 ou superior; cada versão do Frappe mantém seus próprios requisitos de execução.
 

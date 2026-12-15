@@ -80,4 +80,4 @@ Flit reads the version from `frappe_provisioning/__init__.py`. Before 1.0, featu
 1. Main branch protection requiring **Required checks** with up-to-date validation.
 1. Actions enabled. Workflow actions remain pinned by commit SHA.
 
-Validation jobs use read-only Contents/Actions access. A main-only job with Actions write permission dispatches Pages; it executes no repository code. PR code and artifacts are never executed in privileged publication jobs. Local validation cannot confirm GitHub PR-to-merge behavior without remote runs; verification status belongs in the [roadmap](roadmap.md#compatibility-and-infrastructure).
+Validation jobs use read-only Contents/Actions access. A main-only job with Actions write permission dispatches Pages; it executes no repository code. PR code and artifacts are never executed in privileged publication jobs. GitHub workflow behavior is verified through Actions runs in addition to local tests.

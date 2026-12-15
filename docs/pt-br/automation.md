@@ -80,4 +80,4 @@ Flit lê a versão de `frappe_provisioning/__init__.py`. Antes da 1.0, funcional
 1. Proteção da main exigindo **Required checks** com validação atualizada.
 1. Actions habilitado. Actions dos workflows permanecem fixadas por SHA.
 
-Jobs de validação usam Contents/Actions somente para leitura. Um job exclusivo da main recebe Actions write para acionar Pages e não executa código do repositório. Código e artefatos de PR não executam em jobs privilegiados de publicação. Validação local não confirma comportamento PR → merge sem execuções remotas; o estado de verificação pertence ao [roadmap](roadmap.md#compatibilidade-e-infraestrutura).
+Jobs de validação usam Contents/Actions somente para leitura. Um job exclusivo da main recebe Actions write para acionar Pages e não executa código do repositório. Código e artefatos de PR não executam em jobs privilegiados de publicação. O comportamento dos workflows no GitHub é verificado por execuções no Actions, além dos testes locais.
