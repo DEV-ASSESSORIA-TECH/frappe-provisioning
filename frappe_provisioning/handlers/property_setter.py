@@ -34,6 +34,7 @@ class PropertySetterHandler(Handler):
 			return self
 		reader = copy(self)
 		reader.planning_effects = effects
+		reader.planning_metadata = {}
 		reader.planning_cache = {} if cache is None else cache
 		return reader
 
@@ -41,7 +42,12 @@ class PropertySetterHandler(Handler):
 		if errors := self.validate(spec):
 			raise ProvisioningError("; ".join(errors))
 		meta = (
-			planning_meta(spec["doc_type"], self.planning_effects, self.planning_cache)
+			planning_meta(
+				spec["doc_type"],
+				self.planning_effects,
+				self.planning_cache,
+				metadata_cache=self.planning_metadata,
+			)
 			if self.planning_effects
 			else frappe.get_meta(spec["doc_type"])
 		)

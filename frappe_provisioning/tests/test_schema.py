@@ -371,3 +371,16 @@ class TestSchemaPlanning(IntegrationTestCase):
 		self.assertEqual(plan.unstable, [])
 		self.assertEqual(frappe.get_meta(DOCTYPE).get_field(FIELD).bold, 1)
 		self.assertEqual(self.plan(*entries).writes, [])
+
+	def test_overlays_are_reader_local_but_setter_reads_are_shared(self):
+		from frappe_provisioning.handlers.schema import planning_meta
+
+		effects = [FieldEffect(DOCTYPE, FIELD, {"fieldtype": "Data"})]
+		shared, first, second = {}, {}, {}
+		one = planning_meta(DOCTYPE, effects, shared, metadata_cache=first)
+		self.assertIs(one, planning_meta(DOCTYPE, effects, shared, metadata_cache=first))
+		two = planning_meta(DOCTYPE, effects, shared, metadata_cache=second)
+		self.assertIsNot(one, two)
+		self.assertEqual(list(shared), [("property_setters", DOCTYPE)])
+		self.assertIs(planning_meta(CHILD, effects, shared, metadata_cache=first), frappe.get_meta(CHILD))
+		self.assertNotIn(CHILD, first)

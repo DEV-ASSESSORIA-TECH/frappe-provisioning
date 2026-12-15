@@ -415,3 +415,40 @@ class TestExecutionProgress(TestCase):
 		self.assertEqual(plan.applied, [])
 		self.assertEqual(plan.execution.current_batch, [])
 		self.assertFalse(plan.execution.schema_attempted)
+
+
+class TestSharedAncestry(TestCase):
+	def test_iterative_context_preserves_order_and_deduplicates_diamonds(self):
+		from frappe_provisioning.engine.planner import PlanningNode, ancestor_context
+
+		root = PlanningNode(1, (), "root", declaration("blocked", policy="validate"))
+		left = PlanningNode(2, (root,), "left", None)
+		right = PlanningNode(3, (root,), "right", None)
+		effects, violations = ancestor_context((right, left))
+		self.assertEqual(effects, ["root", "left", "right"])
+		self.assertEqual([resource.id for resource in violations], ["blocked"])
+		self.assertIs(left.parents[0], right.parents[0])
+
+	def test_long_chain_does_not_recurse_or_retain_transitive_maps(self):
+		from frappe_provisioning.engine.planner import PlanningNode, ancestor_context
+
+		node = PlanningNode(0, (), "start", None)
+		for index in range(1, 3000):
+			node = PlanningNode(index, (node,), None, None)
+		self.assertEqual(ancestor_context((node,)), (["start"], []))
+
+	def test_empty_context_prunes_dependency_traversal(self):
+		from frappe_provisioning.engine.planner import PlanningNode, ancestor_context
+
+		iterations = []
+
+		class Parents(tuple):
+			def __iter__(self):
+				iterations.append(True)
+				return super().__iter__()
+
+		root = PlanningNode(0, (), None, None)
+		leaf = PlanningNode(1, Parents((root,)), None, None)
+		iterations.clear()
+		self.assertEqual(ancestor_context((leaf,)), ([], []))
+		self.assertEqual(iterations, [])

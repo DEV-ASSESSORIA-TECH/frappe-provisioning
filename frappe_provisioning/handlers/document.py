@@ -46,13 +46,16 @@ class DocumentHandler(Handler):
 			return self
 		reader = copy(self)
 		reader.planning_effects = effects
+		reader.planning_metadata = {}
 		reader.planning_cache = {} if cache is None else cache
 		return reader
 
 	def metadata(self, doctype):
 		if not self.planning_effects:
 			return frappe.get_meta(doctype)
-		return planning_meta(doctype, self.planning_effects, self.planning_cache)
+		return planning_meta(
+			doctype, self.planning_effects, self.planning_cache, metadata_cache=self.planning_metadata
+		)
 
 	def set_admitted_doctypes(self, admitted_doctypes):
 		if admitted_doctypes is not None:

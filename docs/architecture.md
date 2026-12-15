@@ -113,7 +113,7 @@ The public [Python API](api.md) supports selected consumer hooks and explicit ma
 
 ## Planning metadata
 
-`handlers/schema.py` contains immutable effect envelopes and per-resource metadata overlays. Native handlers describe planned Custom Field and Property Setter writes. The planner deduplicates transitive effects in execution order and passes them only to descendants. Document and Singleton readers use independent scoped copies; cached Frappe metadata and registered handlers are unchanged. One plan reads stored Property Setters once per DocType and builds one overlay per DocType and effect set. An overlay reflects planned fields only through `get_field`; members that list fields raise `AttributeError`. Numeric reads use the stored schema, avoiding queries against future columns.
+`handlers/schema.py` contains immutable effect envelopes and per-resource metadata overlays. Native handlers describe planned Custom Field and Property Setter writes. The planner deduplicates transitive effects in execution order and passes them only to descendants. Document and Singleton readers use independent scoped copies; cached Frappe metadata and registered handlers are unchanged. One plan reads stored Property Setters once per DocType. Overlays live only in the current reader and include effects for their DocType; unrelated effects do not allocate overlays. An overlay reflects planned fields only through `get_field`; members that list fields raise `AttributeError`. Numeric reads use the stored schema, avoiding queries against future columns.
 
 After the first write by a handler with `changes_schema`, the executor rereads later batches against native metadata. A handler that changes schema declares `changes_schema` even without `planning_effect`. Runs without schema writes keep the ordinary read path. See [schema-aware dependencies](manifest-format.md#schema-aware-dependencies) for transactional limits.
 
@@ -122,3 +122,5 @@ Projected Custom Field attributes use native DocField storage coercion, so numer
 ## Final policy verification
 
 After all batches, the executor rereads every `managed` and `validate` resource, including initially unchanged ones, and written `default` resources. Managed differences and disappeared creates enter `Plan.unstable`. Final validate failures enter `Plan.final_violations` and raise `ProvisioningError`; initial `Plan.violations` is preserved. The CLI requests rollback instead of its final commit for these failures. Ordinary instability retains commit and exit code 1. Verification does not provide isolation against later concurrent changes.
+
+Dependency ancestry uses shared nodes with direct parent edges, a resource effect and an optional violation. An iterative traversal materializes and deduplicates only the current resource context in execution order. No transitive maps or global cache of overlay prefixes are retained; context traversal time can still grow with the number of reachable ancestors.
