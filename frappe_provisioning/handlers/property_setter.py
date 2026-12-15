@@ -3,6 +3,7 @@ from typing import Any, ClassVar
 import frappe
 
 from frappe_provisioning.engine.handler import Handler, non_scalar_errors
+from frappe_provisioning.handlers.schema_reads import check_read, read_record
 
 ATTRIBUTES = {"doc_type", "field_name", "property", "value", "property_type"}
 
@@ -46,10 +47,12 @@ class PropertySetterHandler(Handler):
 		return f"{spec['doc_type']}-{spec.get('field_name') or 'main'}-{spec['property']}"
 
 	def read(self, spec: dict[str, Any]) -> dict[str, Any] | None:
+		check_read("Property Setter")
 		name = self.existing_name(spec)
 		if not name:
 			return None
-		return frappe.db.get_value("Property Setter", name, self.compared_fields(spec), as_dict=True)
+		values = read_record("Property Setter", name, [*self.compared_fields(spec), "property_type"])
+		return {field: values[field] for field in self.compared_fields(spec)}
 
 	def planning_effect(self, change):
 		from frappe.utils import cast
@@ -61,7 +64,7 @@ class PropertySetterHandler(Handler):
 			return None
 		spec = change.resource.spec
 		property_type = spec.get("property_type") or (
-			frappe.db.get_value("Property Setter", self.existing_name(spec), "property_type")
+			read_record("Property Setter", self.existing_name(spec), ["property_type"])["property_type"]
 			if change.action == UPDATE
 			else self.property_type(spec)
 		)

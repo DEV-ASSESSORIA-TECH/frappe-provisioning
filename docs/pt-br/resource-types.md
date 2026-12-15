@@ -191,3 +191,7 @@ provisioning_document_doctypes = ["System Settings"]
 - `managed` atualiza campos e tabelas declarados com diferenças; `validate` reporta violações; `default` preserva o Single lógico existente, inclusive com armazenamento vazio. Não há ação de criação.
 - Campos e tabelas omitidos são preservados. Alterações escalares e filhas compartilham um save do pai e a transação do chamador; o handler não executa commit.
 - Controllers nativos podem modificar valores ou ter efeitos colaterais. Aplicam-se os mesmos limites de estabilidade e transação dos documentos.
+
+## Permissões de leitura dos registros de schema
+
+O planejamento de Custom Field e Property Setter exige permissão nativa de leitura do DocType antes da busca. Registros existentes exigem permissão de leitura do documento e de cada campo consultado, incluindo `property_type` usado internamente. Um registro inacessível provoca `PermissionError`; nunca é tratado como ausente. Permissões nativas de insert/save permanecem obrigatórias. Ownership é independente destas verificações e permanece no roadmap.

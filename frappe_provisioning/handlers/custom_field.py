@@ -4,6 +4,7 @@ import frappe
 
 from frappe_provisioning.engine.handler import Handler, non_scalar_errors
 from frappe_provisioning.engine.resource import ProvisioningError
+from frappe_provisioning.handlers.schema_reads import check_read, read_record
 
 # Attributes set by Frappe or by this handler. A spec cannot declare them.
 RESERVED_ATTRIBUTES = {"doctype", "name", "is_system_generated"}
@@ -39,6 +40,7 @@ class CustomFieldHandler(Handler):
 		return f"{spec['dt']}-{spec['fieldname']}"
 
 	def read(self, spec: dict[str, Any]) -> dict[str, Any] | None:
+		check_read("Custom Field")
 		name = frappe.db.get_value("Custom Field", {"dt": spec["dt"], "fieldname": spec["fieldname"]})
 		if not name:
 			df = frappe.get_meta(spec["dt"]).get_field(spec["fieldname"])
@@ -48,10 +50,7 @@ class CustomFieldHandler(Handler):
 				)
 			return None
 
-		fields = self.compared_fields(spec)
-		if not fields:
-			return {}
-		return frappe.db.get_value("Custom Field", name, fields, as_dict=True)
+		return read_record("Custom Field", name, self.compared_fields(spec))
 
 	def planning_effect(self, change):
 		from frappe_provisioning.engine.policies import CREATE, UPDATE

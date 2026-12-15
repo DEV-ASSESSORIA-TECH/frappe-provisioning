@@ -111,13 +111,13 @@ Local acceptance covers deterministic classification, API verification failure c
 
 Schema and data keep dependency order and caller-owned transactions. MariaDB DDL may commit metadata and preceding writes even when an alteration fails; no automatic compensation is promised.
 
-| Feature                            | Priority | Status  | Acceptance                                                                                                                                                    |
-| ---------------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Schema resource read permissions   | P0       | Pending | DocType, record and consulted-field read permissions fail closed before values enter a plan.                                                                  |
-| Property Setter target validation  | P0       | Pending | Explicit property types cannot bypass property validation; target fields exist in the dependency-scoped schema and at write time.                             |
-| Complete final policy verification | P0       | Pending | Managed and validate resources are checked after all writes, including initially unchanged resources; final violations block the CLI commit.                  |
-| Partial execution diagnostics      | P0       | Pending | Completed and possibly partial batches remain visible on failure; executed writes are never described as confirmed commits; CLI rollback limits are explicit. |
-| Bounded planning memory            | P1       | Pending | Dependency ancestry is shared instead of copied; a 2,000-resource synthetic chain uses less than 20 MiB on Python 3.11.                                       |
-| Future DocType planning            | P1       | Pending | Structural loading is separated from site validation before supporting DocTypes created by the same execution.                                                |
+| Feature                            | Priority | Status    | Acceptance                                                                                                                                                    |
+| ---------------------------------- | -------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schema resource read permissions   | P0       | In review | DocType, record and consulted-field read permissions fail closed before values enter a plan.                                                                  |
+| Property Setter target validation  | P0       | Pending   | Explicit property types cannot bypass property validation; target fields exist in the dependency-scoped schema and at write time.                             |
+| Complete final policy verification | P0       | Pending   | Managed and validate resources are checked after all writes, including initially unchanged resources; final violations block the CLI commit.                  |
+| Partial execution diagnostics      | P0       | Pending   | Completed and possibly partial batches remain visible on failure; executed writes are never described as confirmed commits; CLI rollback limits are explicit. |
+| Bounded planning memory            | P1       | Pending   | Dependency ancestry is shared instead of copied; a 2,000-resource synthetic chain uses less than 20 MiB on Python 3.11.                                       |
+| Future DocType planning            | P1       | Pending   | Structural loading is separated from site validation before supporting DocTypes created by the same execution.                                                |
 
 Ownership and explicit adoption remain separate from these corrections. Schema-aware execution requires disposable MariaDB tests that demonstrate persisted metadata and preceding writes after a failed alteration and rollback. Implemented safety behavior remains In review until maintainer confirmation.
