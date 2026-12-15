@@ -175,6 +175,37 @@ Somente os consumidores instalados selecionados fornecem manifests, handlers e a
 
 </div>
 
+## Exporte uma configuração existente
+
+**Quando usar:** Capturar campos selecionados de um site e revisar um manifest antes de incorporá-lo ao consumidor. Este exemplo utiliza o campo e o ToDo já criados no início rápido.
+
+```json title="selection.json"
+{
+  "resources": [
+    {
+      "id": "review_note",
+      "type": "custom_field",
+      "selector": {"dt": "ToDo", "fieldname": "custom_review_note"},
+      "fields": ["fieldtype", "label"]
+    },
+    {
+      "type": "document",
+      "depends_on": ["review_note"],
+      "selector": {"doctype": "ToDo", "identity": {"name": "provisioning-demo-review"}},
+      "fields": ["description", "custom_review_note"]
+    }
+  ]
+}
+```
+
+```bash title="Bench"
+bench --site <site> provisioning export --selection selection.json --policy managed --output manifest.json
+```
+
+Sem `--output`, stdout contém somente JSON. Arquivos existentes exigem `--force`; o arquivo de seleção não pode ser sobrescrito. A exportação não altera o site nem confirma/desfaz transações.
+
+**Resultado esperado:** `manifest.json` contém apenas as declarações e campos selecionados, com política explícita. Revise conteúdo e identidades, distribua o arquivo pelo consumidor e configure sua admissão antes de aplicar. A [API de exportação](api.md#exportacao-explicita) cobre os quatro tipos e tabelas filhas. Texto, código e JSON arbitrários exigem revisão humana para evitar compartilhar segredos.
+
 <div class="admonition tip" markdown>
 <p class="admonition-title">Continue daqui</p>
 

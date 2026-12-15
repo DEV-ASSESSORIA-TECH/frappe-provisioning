@@ -265,6 +265,11 @@ class DocumentHandler(Handler):
 			for index, row in enumerate(rows, 1):
 				row.idx = index
 
+	def export(self, selector, *, fields, tables=None):
+		from frappe_provisioning.handlers.exporting import document_export
+
+		return document_export(self, selector, fields=fields, tables=tables or {})
+
 	def create(self, spec):
 		meta = self.schema(spec)
 		if self.existing(spec) is not None:

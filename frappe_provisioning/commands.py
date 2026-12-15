@@ -1,9 +1,15 @@
+import os
+import tempfile
+from contextlib import redirect_stdout
+from pathlib import Path
+
 import click
 import frappe
 from frappe.commands import get_site, pass_context
 
 from frappe_provisioning import engine
-from frappe_provisioning.api import Provisioner
+from frappe_provisioning.api import Provisioner, export_resources
+from frappe_provisioning.engine.json_values import dumps, loads
 from frappe_provisioning.engine.report import format_execution, format_plan
 from frappe_provisioning.engine.resource import ProvisioningError
 
@@ -66,6 +72,64 @@ def apply(context):
 	click.echo(format_plan(result))
 	if result.unstable:
 		raise SystemExit(1)
+
+
+@provisioning.command("export")
+@click.option(
+	"--selection",
+	"selection_path",
+	required=True,
+	type=click.Path(exists=True, dir_okay=False, path_type=Path),
+)
+@click.option("--policy", required=True, type=click.Choice(["managed", "default", "validate"]))
+@click.option("--output", type=click.Path(dir_okay=False, path_type=Path))
+@click.option("--force", is_flag=True, help="Replace an existing output file.")
+@pass_context
+def export(context, selection_path, policy, output, force):
+	"""Export explicitly selected resources without changing site data."""
+	if output is not None:
+		if output.resolve() == selection_path.resolve() or (
+			output.exists() and os.path.samefile(output, selection_path)
+		):
+			raise click.ClickException("output must not overwrite the selection")
+		if output.exists() and not force:
+			raise click.ClickException("output exists; use --force to replace it")
+	try:
+		selection = loads(selection_path.read_text(encoding="utf-8"))
+		with redirect_stdout(click.get_text_stream("stderr")):
+			frappe.init(get_site(context))
+			try:
+				frappe.connect()
+				manifest = export_resources(selection, policy=policy)
+			finally:
+				frappe.destroy()
+		text = dumps(manifest) + "\n"
+		if output is None:
+			click.echo(text, nl=False)
+		else:
+			write_export(output, text, force=force)
+	except (ProvisioningError, ValueError, OSError) as error:
+		raise click.ClickException(str(error)) from error
+
+
+def write_export(output, text, *, force):
+	"""Publish only a completed export, without truncating an existing destination."""
+	with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=output.parent, delete=False) as stream:
+		temporary = Path(stream.name)
+		try:
+			stream.write(text)
+			stream.flush()
+			os.fsync(stream.fileno())
+		except BaseException:
+			temporary.unlink(missing_ok=True)
+			raise
+	try:
+		if force:
+			os.replace(temporary, output)
+		else:
+			os.link(temporary, output)
+	finally:
+		temporary.unlink(missing_ok=True)
 
 
 def report_failure(provisioner):

@@ -149,4 +149,12 @@ def export_resources(selection, *, policy, handlers=None):
 	_, errors = parse_manifest(manifest, "export", "manifest.json", handlers)
 	if errors:
 		raise ProvisioningError("invalid exported manifest: " + "; ".join(errors))
-	return manifest
+	return canonical(manifest)
+
+
+def canonical(value):
+	if isinstance(value, dict):
+		return {name: canonical(value[name]) for name in sorted(value)}
+	if isinstance(value, list):
+		return [canonical(item) for item in value]
+	return value

@@ -76,25 +76,26 @@ plan = engine.apply()  # plans and applies; the caller commits
 
 A handler subclasses `frappe_provisioning.engine.handler.Handler`:
 
-| Member                             | Purpose                                                                                                                                                           |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `resource_type`                    | Name used in manifests.                                                                                                                                           |
-| `order`                            | Position of this resource type when applying.                                                                                                                     |
-| `identity_fields`                  | Spec attributes that identify the resource; never compared or updated. The base validation requires non-empty strings; handlers can define structured identities. |
-| `optional_identity_fields`         | Identity fields a spec may leave out.                                                                                                                             |
-| `validate(spec)`                   | Errors in the spec.                                                                                                                                               |
-| `key(spec)`                        | Identity of the resource.                                                                                                                                         |
-| `changes_schema`                   | Whether writes of this type change metadata; later batches are reread after them. The base is `False`.                                                            |
-| `for_plan(effects, cache=)`        | Reader scoped to effects from explicit dependency ancestors. `cache` is shared by the readers of one plan. The base returns the same handler.                     |
-| `planning_effect(change)`          | Optional description of a schema write; the base returns `None`.                                                                                                  |
-| `check_write(change)`              | Raise if a planned create or update cannot be written. Reads only; runs while planning and again before each batch. The base accepts every write.                 |
-| `read(spec)`                       | Current values of the compared attributes, or `None` if missing.                                                                                                  |
-| `resolved_identity(spec, current)` | Optional physical target identity; duplicate targets fail before writes.                                                                                          |
-| `compare(spec, current)`           | Field → (current, desired) differences; called for existing resources during planning and stability checks.                                                       |
-| `compare_missing(spec)`            | Optional creation differences; the base returns an empty mapping.                                                                                                 |
-| `create(spec)`                     | Create the resource.                                                                                                                                              |
-| `update(spec, changes)`            | Write the differing attributes.                                                                                                                                   |
-| `apply_changes(changes)`           | Write a contiguous batch of this type. Dependencies can split a type into multiple calls. The base calls `create` and `update`.                                   |
+| Member                                     | Purpose                                                                                                                                                           |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resource_type`                            | Name used in manifests.                                                                                                                                           |
+| `order`                                    | Position of this resource type when applying.                                                                                                                     |
+| `identity_fields`                          | Spec attributes that identify the resource; never compared or updated. The base validation requires non-empty strings; handlers can define structured identities. |
+| `optional_identity_fields`                 | Identity fields a spec may leave out.                                                                                                                             |
+| `validate(spec)`                           | Errors in the spec.                                                                                                                                               |
+| `key(spec)`                                | Identity of the resource.                                                                                                                                         |
+| `changes_schema`                           | Whether writes of this type change metadata; later batches are reread after them. The base is `False`.                                                            |
+| `for_plan(effects, cache=)`                | Reader scoped to effects from explicit dependency ancestors. `cache` is shared by the readers of one plan. The base returns the same handler.                     |
+| `planning_effect(change)`                  | Optional description of a schema write; the base returns `None`.                                                                                                  |
+| `check_write(change)`                      | Raise if a planned create or update cannot be written. Reads only; runs while planning and again before each batch. The base accepts every write.                 |
+| `read(spec)`                               | Current values of the compared attributes, or `None` if missing.                                                                                                  |
+| `export(selector, fields=..., tables=...)` | Export a selected, authorized spec. Optional; the base rejects export without affecting plan/apply.                                                               |
+| `resolved_identity(spec, current)`         | Optional physical target identity; duplicate targets fail before writes.                                                                                          |
+| `compare(spec, current)`                   | Field → (current, desired) differences; called for existing resources during planning and stability checks.                                                       |
+| `compare_missing(spec)`                    | Optional creation differences; the base returns an empty mapping.                                                                                                 |
+| `create(spec)`                             | Create the resource.                                                                                                                                              |
+| `update(spec, changes)`                    | Write the differing attributes.                                                                                                                                   |
+| `apply_changes(changes)`                   | Write a contiguous batch of this type. Dependencies can split a type into multiple calls. The base calls `create` and `update`.                                   |
 
 Handlers are registered in `hooks.py`:
 

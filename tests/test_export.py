@@ -111,3 +111,9 @@ class TestExport(TestCase):
 		with self.assertRaises(ProvisioningError) as error:
 			self.export()
 		self.assertNotIn("never-export", str(error.exception))
+
+	def test_object_key_order_does_not_change_serialized_export(self):
+		self.handler.export = lambda *a, **k: {"name": "one", "payload": {"b": 1, "a": 2}}
+		first = dumps(self.export())
+		self.handler.export = lambda *a, **k: {"payload": {"a": 2, "b": 1}, "name": "one"}
+		self.assertEqual(dumps(self.export()), first)

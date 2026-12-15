@@ -53,6 +53,19 @@ manifest = export_resources(selection, policy="managed", handlers=handlers)
 
 Um handler pode implementar `export(selector, fields=..., tables=...)` e retornar a spec. A implementação padrão rejeita exportação sem afetar plan/apply. Campos e valores de credenciais são rejeitados; texto, código e JSON arbitrários exigem revisão humana antes de compartilhar ou versionar.
 
+Omitir `handlers` utiliza instâncias novas dos quatro handlers nativos. A seleção admite seus DocTypes somente para leitura de exportação, sem depender de hooks e sem alterar a admissão de plan/apply.
+
+| Tipo              | Seletor                                       | Campos mínimos                            |
+| ----------------- | --------------------------------------------- | ----------------------------------------- |
+| `custom_field`    | `dt`, `fieldname`                             | `fieldtype`                               |
+| `property_setter` | `doc_type`, `property`, `field_name` opcional | `value`, `property_type`                  |
+| `document`        | `doctype`, `identity` por nome ou campos      | `fields` explícito, inclusive lista vazia |
+| `singleton`       | `doctype`                                     | `fields` explícito, inclusive lista vazia |
+
+`tables` mapeia nomes de tabelas para `strategy`, `key` e `fields`. As chaves são incluídas nas linhas e sua unicidade é validada. Campos de controle, Password, campos somente leitura e credenciais conhecidas são rejeitados, inclusive chaves sensíveis em valores JSON. Uma seleção inválida falha inteira, sem manifest parcial.
+
+A exportação não inclui automaticamente dependências ou registros ligados. IDs e dependências são locais ao arquivo; mantenha dependências explícitas de Custom Fields nas declarações que os utilizam. Nomes e identidades devem ser adequados ao site de destino. A política `default` preserva Singles existentes logicamente; use `managed` quando os valores devam convergir.
+
 ## Coordenação
 
 Comandos Bench do app e `engine.plan()` / `engine.apply()` coordenam todos os consumidores instalados. Consumidores incorporados escolhem acionamento e escopo. Um conjunto de recursos deve ter um coordenador; instalar o app não executa provisionamento automaticamente. Chamadas explícitas sobrepostas permanecem responsabilidade do chamador.
