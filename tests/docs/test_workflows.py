@@ -74,7 +74,7 @@ class TestPyPIPublication(TestCase):
 			if name != "publish_pypi":
 				self.assertNotIn("id-token", job.get("permissions", {}))
 
-	def test_publication_is_opt_in_with_separate_registry_environments(self):
+	def test_publication_is_automatic_when_configured_with_manual_recovery(self):
 		release = workflow("release.yml")
 		publish = release["jobs"]["publish_pypi"]
 		self.assertIn("vars.PYPI_PUBLISH_ENABLED == 'true'", publish["if"])
@@ -86,3 +86,13 @@ class TestPyPIPublication(TestCase):
 		self.assertIn("inputs.publish_to", publish["environment"]["name"])
 		self.assertIn("test.pypi.org", publish["steps"][-1]["with"]["repository-url"])
 		self.assertRegex(publish["steps"][-1]["uses"], r"pypa/gh-action-pypi-publish@[0-9a-f]{40}$")
+
+	def test_release_build_and_upload_share_one_workflow_run(self):
+		release = workflow("release.yml")
+		self.assertNotIn("release", release["on"])
+		jobs = release["jobs"]
+		self.assertEqual(jobs["assets"]["needs"], "release")
+		self.assertIn("needs.release.outputs.tag", jobs["assets"]["if"])
+		self.assertIn("needs.release.result == 'success'", jobs["assets"]["if"])
+		self.assertIn("github.event_name == 'workflow_run'", jobs["publish_pypi"]["if"])
+		self.assertEqual(jobs["release"]["outputs"]["tag"], "${{ steps.published.outputs.tag }}")

@@ -1,6 +1,6 @@
 # CI/CD Integration
 
-This guide automates provisioning in a **consumer's delivery pipeline**. The repository's own checks and publication are documented in [automation](automation.md).
+This guide automates provisioning in a **consumer's delivery pipeline**.
 
 ## Validate on a disposable site
 

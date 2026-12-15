@@ -1,6 +1,6 @@
 # Integração CI/CD
 
-Este guia automatiza o provisionamento na **esteira de entrega de um consumidor**. As verificações e publicações do próprio repositório estão em [automação](automation.md).
+Este guia automatiza o provisionamento na **esteira de entrega de um consumidor**.
 
 ## Valide em site descartável
 

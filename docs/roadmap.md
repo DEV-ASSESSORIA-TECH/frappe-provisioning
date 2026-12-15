@@ -1,7 +1,6 @@
 # Roadmap
 
 Product capabilities appear here with a priority, status, dependencies and acceptance criterion.
-Repository automation, CI, releases and documentation maintenance are described in the [automation](automation.md) and [development](development.md) guides.
 P0 is foundational, P1 extends adoption, and P2 adds operational tooling.
 
 | Status    | Meaning                                                                 |

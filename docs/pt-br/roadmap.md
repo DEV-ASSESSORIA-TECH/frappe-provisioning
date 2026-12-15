@@ -1,7 +1,6 @@
 # Roadmap
 
 As funcionalidades do produto têm prioridade, estado, dependências e critério de aceite.
-Automação do repositório, CI, releases e manutenção da documentação são descritos nos guias de [automação](automation.md) e [desenvolvimento](development.md).
 P0 é fundamental; P1 amplia a adoção; P2 acrescenta ferramentas operacionais.
 
 | Estado     | Significado                                                                 |

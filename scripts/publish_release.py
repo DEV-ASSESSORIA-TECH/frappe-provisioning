@@ -151,3 +151,7 @@ if __name__ == "__main__":
 		Path(__file__).resolve().parents[1],
 	)
 	print(result["html_url"] if result else "No merged release PR at this verified commit")
+
+	if output := os.environ.get("GITHUB_OUTPUT"):
+		with open(output, "a", encoding="utf-8") as stream:
+			stream.write(f"tag={result['tag_name'] if result else ''}\n")

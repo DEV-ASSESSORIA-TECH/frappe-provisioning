@@ -5,8 +5,6 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -24,17 +22,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event.release.tag_name || inputs.tag || 'main' }}
+  group: release-${{ inputs.tag || 'main' }}
   cancel-in-progress: false
 
 jobs:
   release:
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.tag == '') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.tag == '') ||
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.conclusion == 'success' &&
        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
        github.event.workflow_run.head_repository.full_name == github.repository)
+    outputs:
+      tag: ${{ steps.published.outputs.tag }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -68,6 +68,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
       - name: Publish merged release at the verified commit
+        id: published
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           CI_TOKEN: ${{ github.token }}
@@ -81,13 +82,17 @@ jobs:
           skip-github-release: true
 
   assets:
-    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    needs: release
+    if: >-
+      always() && (needs.release.result == 'success' || needs.release.result == 'skipped') &&
+      (needs.release.outputs.tag != '' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.tag != ''))
     runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: read
     env:
-      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      RELEASE_TAG: ${{ needs.release.outputs.tag || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -115,12 +120,13 @@ jobs:
     name: Publish verified distributions
     needs: assets
     if: >-
-      (github.event_name == 'release' && vars.PYPI_PUBLISH_ENABLED == 'true') ||
+      !cancelled() && needs.assets.result == 'success' &&
+      ((github.event_name == 'workflow_run' && vars.PYPI_PUBLISH_ENABLED == 'true') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
-       inputs.tag != '' && (inputs.publish_to == 'testpypi' || inputs.publish_to == 'pypi'))
+       inputs.tag != '' && (inputs.publish_to == 'testpypi' || inputs.publish_to == 'pypi')))
     runs-on: ubuntu-latest
     environment:
-      name: ${{ github.event_name == 'release' && 'pypi' || inputs.publish_to }}
+      name: ${{ github.event_name == 'workflow_run' && 'pypi' || inputs.publish_to }}
       url: ${{ inputs.publish_to == 'testpypi' && 'https://test.pypi.org/project/frappe-provisioning/' || 'https://pypi.org/project/frappe-provisioning/' }}
     permissions:
       actions: read
