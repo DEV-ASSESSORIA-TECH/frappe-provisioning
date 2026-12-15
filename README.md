@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/releases"><img src="https://img.shields.io/github/v/release/DEV-ASSESSORIA-TECH/frappe-provisioning" alt="Release"></a>
   <a href="https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/actions/workflows/ci.yml"><img src="https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="docs/compatibility.md"><img src="https://img.shields.io/badge/Frappe-v15%20%7C%20v16-3B82F6" alt="Frappe v15 and v16"></a>
+  <a href="https://dev-assessoria-tech.github.io/frappe-provisioning/compatibility/"><img src="https://img.shields.io/badge/Frappe-v15%20%7C%20v16-3B82F6" alt="Frappe v15 and v16"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-10B981" alt="Apache 2.0 license"></a>
 </p>
 
@@ -13,7 +13,7 @@ Declare your Frappe configuration in JSON. Preview changes, apply them through n
 
 Use it as a **Python library** inside your app or install the **coordinating Frappe app**. Both use the same manifests and provisioning engine.
 
-[Documentation](https://dev-assessoria-tech.github.io/frappe-provisioning/) · [Português (Brasil)](https://dev-assessoria-tech.github.io/frappe-provisioning/pt-br/) · [Python API](docs/api.md) · [Roadmap](docs/roadmap.md)
+[Documentation](https://dev-assessoria-tech.github.io/frappe-provisioning/) · [Português (Brasil)](https://dev-assessoria-tech.github.io/frappe-provisioning/pt-br/) · [Python API](https://dev-assessoria-tech.github.io/frappe-provisioning/api/) · [Roadmap](https://dev-assessoria-tech.github.io/frappe-provisioning/roadmap/)
 
 ## See it work
 
@@ -39,7 +39,7 @@ Stable applies are idempotent: the next plan has no writes. The engine also chec
 
 ## Quick start
 
-In an existing [compatible Frappe Bench](docs/compatibility.md), install the coordinating app:
+In an existing [compatible Frappe Bench](https://dev-assessoria-tech.github.io/frappe-provisioning/compatibility/), install the coordinating app:
 
 ```bash
 bench get-app --branch v0.3.0 https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
@@ -109,7 +109,7 @@ plan = provisioner.plan()
 result = provisioner.apply()
 ```
 
-Both paths use the same manifest above. The consumer decides when to call the library and whether to commit. Do not add `frappe_provisioning` to `required_apps` for embedded use. [Installation and coordination](docs/index.md) · [Explicit configuration and API](docs/api.md).
+Both paths use the same manifest above. The consumer decides when to call the library and whether to commit. Do not add `frappe_provisioning` to `required_apps` for embedded use. [Installation and coordination](https://dev-assessoria-tech.github.io/frappe-provisioning/) · [Explicit configuration and API](https://dev-assessoria-tech.github.io/frappe-provisioning/api/).
 
 ## When to use it
 
@@ -119,18 +119,18 @@ Fixtures remain useful for distributing records; patches remain useful for proce
 
 ## Compatibility and limits
 
-- Frappe **v15 and v16**, on the [verified baselines](docs/compatibility.md); Python 3.11 or newer, subject to each Frappe version's runtime requirements.
+- Frappe **v15 and v16**, on the [verified baselines](https://dev-assessoria-tech.github.io/frappe-provisioning/compatibility/); Python 3.11 or newer, subject to each Frappe version's runtime requirements.
 - Pre-1.0: review release notes and pin a compatible version.
 - Native Frappe handlers require a connected Frappe environment. This is not a standalone database configuration tool.
 - `managed` can update a matching existing record; ownership tracking is not implemented.
 - MariaDB DDL may commit metadata and preceding writes even when apply fails. Rollback covers only the open transaction; partial-execution diagnostics do not guarantee atomicity.
 - Installation and migration do not automatically apply manifests. Choose one coordinator for each resource set.
 
-See [execution and transaction rules](docs/architecture.md#rules), the [resource reference](docs/resource-types.md) and [planned capabilities](docs/roadmap.md).
+See [execution and transaction rules](https://dev-assessoria-tech.github.io/frappe-provisioning/architecture/#rules), the [resource reference](https://dev-assessoria-tech.github.io/frappe-provisioning/resource-types/) and [planned capabilities](https://dev-assessoria-tech.github.io/frappe-provisioning/roadmap/).
 
 ## Documentation and contributing
 
-[Manifest format](docs/manifest-format.md) · [Concepts](docs/concepts.md) · [Architecture and custom handlers](docs/architecture.md) · [Development guide](CONTRIBUTING.md)
+[Manifest format](https://dev-assessoria-tech.github.io/frappe-provisioning/manifest-format/) · [Concepts](https://dev-assessoria-tech.github.io/frappe-provisioning/concepts/) · [Architecture and custom handlers](https://dev-assessoria-tech.github.io/frappe-provisioning/architecture/) · [Development guide](https://dev-assessoria-tech.github.io/frappe-provisioning/development/)
 
 Bug reports and focused contributions are welcome. Include the Frappe version, a minimal manifest and the plan or error output, with sensitive values removed.
 
@@ -138,6 +138,6 @@ Bug reports and focused contributions are welcome. Include the Frappe version, a
 
 **Primary maintainer:** [Guilherme Garcia (@GUILHERME-GARCIATECH)](https://github.com/GUILHERME-GARCIATECH).
 
-[Project organization](https://github.com/DEV-ASSESSORIA-TECH) · [Contributors](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/graphs/contributors) · [Demo animation: TerminalGIF](https://www.terminalgif.com/)
+[Project organization](https://github.com/DEV-ASSESSORIA-TECH) · [Contributors](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/graphs/contributors)
 
 [Security policy](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Apache License 2.0](LICENSE)
