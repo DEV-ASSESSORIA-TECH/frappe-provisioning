@@ -25,6 +25,8 @@ def git(*args):
 
 
 def domains(path):
+	if path.startswith("tests/schemas/"):
+		return {"linters", "package"}
 	if path.startswith(("docs/", "tests/docs/")):
 		return {"docs", "linters"} if path.endswith(".py") else {"docs"}
 	if "/" not in path and path.endswith(".md"):

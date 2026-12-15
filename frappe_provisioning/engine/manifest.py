@@ -9,7 +9,7 @@ from frappe_provisioning.engine.policies import POLICIES
 from frappe_provisioning.engine.resource import ProvisioningError, Resource, Source
 
 RESOURCE_ATTRIBUTES = {"type", "policy", "spec", "id", "depends_on"}
-MANIFEST_ATTRIBUTES = {"policy", "resources"}
+MANIFEST_ATTRIBUTES = {"$schema", "policy", "resources"}
 
 
 @dataclass(frozen=True)
@@ -100,6 +100,8 @@ def parse_manifest(
 	errors = [
 		f"{location}: unknown attribute '{name}'" for name in content if name not in MANIFEST_ATTRIBUTES
 	]
+	if "$schema" in content and (not isinstance(content["$schema"], str) or not content["$schema"].strip()):
+		errors.append(f"{location}: $schema must be a non-empty string")
 	default_policy = content.get("policy")
 	if default_policy is not None and (not isinstance(default_policy, str) or default_policy not in POLICIES):
 		errors.append(f"{location}: unknown policy '{default_policy}'")

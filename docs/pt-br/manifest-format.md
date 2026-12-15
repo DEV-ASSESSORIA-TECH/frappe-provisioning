@@ -162,3 +162,7 @@ Consultar [diagnóstico de execução](api.md#diagnostico-de-execucao) para etap
 Escolha um dos [tipos de recurso](resource-types.md) para preencher `spec` ou adapte um [manifest das receitas](recipes.md).
 
 </div>
+
+## JSON schemas offline
+
+Manifests e seleções de exportação aceitam uma string `$schema` opcional para editores. É uma anotação: o motor nunca faz download nem validação remota. Consulte a [API de schemas](api.md#json-schemas-offline).

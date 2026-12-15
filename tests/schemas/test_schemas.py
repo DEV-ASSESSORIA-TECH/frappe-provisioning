@@ -1,0 +1,129 @@
+import json
+from copy import deepcopy
+from unittest import TestCase
+from unittest.mock import patch
+
+from jsonschema import Draft202012Validator, ValidationError
+
+from frappe_provisioning.api import export_resources, format_json_report, get_schema
+from frappe_provisioning.engine.export import validate_selection
+from frappe_provisioning.engine.manifest import parse_manifest
+from frappe_provisioning.engine.planner import Plan
+from frappe_provisioning.tests.utils import MemoryHandler
+
+
+class TestSchemas(TestCase):
+	def validate(self, kind, value):
+		Draft202012Validator(get_schema(kind)).validate(value)
+
+	def test_schemas_are_valid_independent_and_offline(self):
+		with patch("socket.socket", side_effect=AssertionError("network forbidden")):
+			for kind in ("manifest", "selection", "report"):
+				schema = get_schema(kind)
+				Draft202012Validator.check_schema(schema)
+				schema.clear()
+				self.assertIn("$schema", get_schema(kind))
+				self.validate(
+					kind,
+					{"resources": []}
+					if kind != "report"
+					else json.loads(format_json_report(Plan([]), operation="plan")),
+				)
+		for kind, version in (("unknown", 1), ("manifest", True), ("report", 2)):
+			with self.assertRaises(ValueError):
+				get_schema(kind, version=version)
+
+	def test_manifest_native_and_external_envelopes(self):
+		specs = [
+			("custom_field", {"dt": "ToDo", "fieldname": "custom_note", "fieldtype": "Data"}),
+			("property_setter", {"doc_type": "ToDo", "property": "search_fields", "value": "description"}),
+			(
+				"document",
+				{
+					"doctype": "Setting",
+					"identity": {"fields": {"key": "x"}},
+					"fields": {"enabled": True},
+					"tables": {"items": {"strategy": "merge", "key": ["code"], "rows": [{"code": "a"}]}},
+				},
+			),
+			("singleton", {"doctype": "Settings", "fields": {}}),
+			("external", {"arbitrary": [None, 1]}),
+		]
+		for kind, spec in specs:
+			manifest = {"policy": "managed", "resources": [{"type": kind, "spec": spec}]}
+			self.validate("manifest", manifest)
+			broken = deepcopy(manifest)
+			broken["resources"][0]["extra"] = True
+			with self.assertRaises(ValidationError):
+				self.validate("manifest", broken)
+		for bad in (
+			{"resources": [{"type": "external", "spec": {}}]},
+			{"policy": "unknown", "resources": []},
+			{
+				"policy": "managed",
+				"resources": [
+					{
+						"type": "document",
+						"spec": {"doctype": "X", "identity": {"name": "a", "fields": {}}, "fields": {}},
+					}
+				],
+			},
+		):
+			with self.assertRaises(ValidationError):
+				self.validate("manifest", bad)
+
+	def test_selection_native_requirements_and_custom_handlers(self):
+		selection = {
+			"resources": [
+				{
+					"type": "custom_field",
+					"selector": {"dt": "ToDo", "fieldname": "custom_note"},
+					"fields": ["fieldtype"],
+				}
+			]
+		}
+		self.validate("selection", selection)
+		selection["resources"][0]["fields"] = []
+		with self.assertRaises(ValidationError):
+			self.validate("selection", selection)
+		self.validate(
+			"selection", {"resources": [{"type": "external", "selector": {"key": 1}, "fields": []}]}
+		)
+		with self.assertRaises(ValidationError):
+			self.validate(
+				"selection", {"resources": [{"type": "document", "selector": {"doctype": "X"}, "fields": []}]}
+			)
+
+	def test_annotation_is_accepted_without_remote_loading(self):
+		handlers = {"memory": MemoryHandler()}
+		manifest = {"$schema": "https://invalid.example/no-network", "policy": "managed", "resources": []}
+		with patch("socket.socket", side_effect=AssertionError("network forbidden")):
+			self.assertEqual(parse_manifest(manifest, "consumer", "test.json", handlers), ([], []))
+			self.assertEqual(
+				validate_selection({"$schema": manifest["$schema"], "resources": []}, handlers), []
+			)
+		for annotation in (None, False, {}, ""):
+			self.assertTrue(parse_manifest({**manifest, "$schema": annotation}, "c", "x", handlers)[1])
+
+	def test_reports_include_success_failure_and_value_wrappers(self):
+		from frappe_provisioning.engine.comparison import MISSING
+		from frappe_provisioning.engine.planner import Change, ExecutionState
+		from frappe_provisioning.engine.resource import Resource, Source
+
+		change = Change(
+			Resource("memory", "managed", {}, Source("consumer", "x.json", 0)),
+			"update",
+			True,
+			{"value": (MISSING, None)},
+		)
+		plan = Plan([change], applied=[], execution=ExecutionState(status="failed", schema_attempted=True))
+		for values in (False, True):
+			for p, error in (
+				(Plan([]), None),
+				(None, ValueError("private")),
+				(plan, RuntimeError("private")),
+			):
+				self.validate(
+					"report",
+					json.loads(format_json_report(p, operation="apply", error=error, include_values=values)),
+				)

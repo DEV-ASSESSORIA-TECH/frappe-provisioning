@@ -10,6 +10,7 @@ from frappe_provisioning.engine.manifest import ManifestSource, load_manifest_so
 from frappe_provisioning.engine.planner import ExecutionState, Plan, build_plan
 from frappe_provisioning.engine.registry import build_handlers
 from frappe_provisioning.engine.resource import ProvisioningError
+from frappe_provisioning.schemas import get_schema
 
 __all__ = [
 	"ExecutionState",
@@ -18,6 +19,7 @@ __all__ = [
 	"default_handlers",
 	"export_resources",
 	"format_json_report",
+	"get_schema",
 ]
 
 

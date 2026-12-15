@@ -115,3 +115,9 @@ See [CI/CD Integration](ci-cd-integration.md#embedded-only-consumers) for a wrap
 Values and physical record identities are omitted by default. `--include-values` (or `include_values=True`) includes authorized comparison values, with known credential names redacted recursively. Missing values use `{"present": false}`; JSON null uses `{"present": true, "value": null}`. Decimals retain their precision. Review arbitrary text and code before sharing reports.
 
 Reports include declaration locations, initial/final violations, instability, completed batches and partial execution state. Completed writes do not establish committed transactions; DDL may already have committed preceding writes. Native exception messages, SQL and tracebacks are excluded. Python operations still raise their original exceptions; use `provisioner.last_plan` to report a failed apply.
+
+## Offline JSON schemas
+
+`get_schema("manifest")`, `get_schema("selection")` and `get_schema("report")` return independent Draft 2020-12 dictionaries (`version=1`). The canonical JSON files ship in wheel/sdist under `frappe_provisioning/schemas/` and are available from the [raw repository](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/manifest-v1.schema.json). Replace `manifest` with `selection` or `report` for the other schemas; pin a reviewed Git ref when needed.
+
+Schemas check native resource structure and preserve a generic envelope for external handlers. DocType existence, permissions, dependency resolution, table key relationships and handler rules remain runtime checks. A validator is optional tooling, not a runtime dependency.

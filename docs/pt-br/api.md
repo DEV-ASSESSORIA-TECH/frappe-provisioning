@@ -115,3 +115,9 @@ Consulte [integração CI/CD](ci-cd-integration.md#consumidores-somente-incorpor
 Valores e identidades físicas são omitidos por padrão. `--include-values` (ou `include_values=True`) inclui valores autorizados da comparação, ocultando recursivamente nomes conhecidos de credenciais. Ausência usa `{"present": false}`; null usa `{"present": true, "value": null}`. Decimais preservam a precisão. Revise texto e código arbitrários antes de compartilhar relatórios.
 
 O relatório inclui declarações, violações iniciais/finais, instabilidade, lotes concluídos e execução parcial. Escritas concluídas não comprovam commits; DDL pode ter confirmado escritas anteriores. Mensagens nativas, SQL e tracebacks são excluídos. Operações Python preservam suas exceções originais; use `provisioner.last_plan` ao relatar uma falha de apply.
+
+## JSON schemas offline
+
+`get_schema("manifest")`, `get_schema("selection")` e `get_schema("report")` retornam dicionários independentes Draft 2020-12 (`version=1`). Os arquivos canônicos acompanham wheel/sdist em `frappe_provisioning/schemas/` e estão no [repositório raw](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/manifest-v1.schema.json). Substitua `manifest` por `selection` ou `report` para os outros schemas; fixe um ref Git revisado quando necessário.
+
+Os schemas verificam a estrutura nativa e preservam um envelope genérico para handlers externos. Existência de DocTypes, permissões, resolução de dependências, relações entre chaves das tabelas e regras dos handlers continuam sendo verificações de runtime. O validador é uma ferramenta opcional, sem dependência em runtime.
