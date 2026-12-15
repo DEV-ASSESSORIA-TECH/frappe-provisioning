@@ -66,8 +66,9 @@ class TestPropertySetterStorage(IntegrationTestCase):
 
 	def test_length_alters_the_column(self):
 		self.assertEqual(frappe.db.get_column_type(DOCTYPE, "note"), "varchar(140)")
-		self.apply(self.setter("note", "length", 50))
-		self.assertEqual(frappe.db.get_column_type(DOCTYPE, "note"), "varchar(50)")
+		# Frappe widens varchar columns shorter than 64 characters; 80 is stored as declared.
+		self.apply(self.setter("note", "length", 80))
+		self.assertEqual(frappe.db.get_column_type(DOCTYPE, "note"), "varchar(80)")
 
 	def test_unique_and_search_index_create_indexes(self):
 		self.assertIsNone(frappe.db.get_column_index(TABLE, "code", unique=True))
