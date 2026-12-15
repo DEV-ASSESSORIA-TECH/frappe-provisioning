@@ -4,6 +4,8 @@ Declarative configuration provisioning for Frappe applications. One Python packa
 
 English is the canonical source. A [Brazilian Portuguese translation](https://dev-assessoria-tech.github.io/frappe-provisioning/pt-br/) is maintained manually.
 
+Start with the [Quick Start](quick-start.md), explore [recipes](recipes.md), diagnose failures with [troubleshooting](troubleshooting.md), or automate a consumer with [CI/CD Integration](ci-cd-integration.md).
+
 ## Installation
 
 Choose who coordinates provisioning. Both modes use the same manifests, policies and native handlers.

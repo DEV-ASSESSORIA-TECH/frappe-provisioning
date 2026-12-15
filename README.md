@@ -15,6 +15,8 @@ Use it as a **Python library** inside your app or install the **coordinating Fra
 
 [Documentation](https://dev-assessoria-tech.github.io/frappe-provisioning/) · [Português (Brasil)](https://dev-assessoria-tech.github.io/frappe-provisioning/pt-br/) · [Python API](https://dev-assessoria-tech.github.io/frappe-provisioning/api/) · [Roadmap](https://dev-assessoria-tech.github.io/frappe-provisioning/roadmap/)
 
+[Quick Start](https://dev-assessoria-tech.github.io/frappe-provisioning/quick-start/) · [Recipes](https://dev-assessoria-tech.github.io/frappe-provisioning/recipes/) · [Troubleshooting](https://dev-assessoria-tech.github.io/frappe-provisioning/troubleshooting/) · [CI/CD Integration](https://dev-assessoria-tech.github.io/frappe-provisioning/ci-cd-integration/)
+
 ## See it work
 
 ![Real Frappe CLI: declare, plan, apply, reconcile, validate, manage child tables and use the embedded library](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/docs/assets/demo/provisioning.gif)

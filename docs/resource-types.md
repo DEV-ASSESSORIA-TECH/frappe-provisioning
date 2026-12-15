@@ -171,17 +171,17 @@ Parent table fields and child data fields can be supplied by explicit schema dep
 Configures a stored Single DocType through `frappe.get_doc(doctype)` and one native `save()`. Admission uses the same `provisioning_document_doctypes` hook as `document`.
 
 ```python
-provisioning_document_doctypes = ["System Settings"]
+provisioning_document_doctypes = ["Print Settings"]
 ```
 
 ```json
 {
   "type": "singleton",
-  "id": "system_settings",
+  "id": "print_settings",
   "policy": "managed",
   "spec": {
-    "doctype": "System Settings",
-    "fields": {"language": "en"}
+    "doctype": "Print Settings",
+    "fields": {"with_letterhead": 1}
   }
 }
 ```

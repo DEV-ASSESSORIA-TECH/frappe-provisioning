@@ -1,0 +1,86 @@
+# Integração CI/CD
+
+Este guia automatiza o provisionamento na **esteira de entrega de um consumidor**. As verificações e publicações do próprio repositório estão em [automação](automation.md).
+
+## Valide em site descartável
+
+Use Bench/site isolados com Frappe compatível, banco e Redis. Instale o consumidor e suas dependências. Para o CLI, registre e instale também o app Provisioning. O [workflow de integração](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/.github/workflows/ci.yml) contém um bootstrap completo do Bench.
+
+Adicione esta etapa depois que sua esteira Frappe criar esse ambiente. Substitua caminho do Bench, site e pacote consumidor pelos valores de suas fixtures:
+
+```yaml
+- name: Verify provisioning on a disposable site
+  working-directory: /home/runner/frappe-bench
+  env:
+    SITE: provisioning-ci.localhost
+  shell: bash
+  run: |
+    set -euo pipefail
+    bench --site "$SITE" provisioning plan
+    bench --site "$SITE" provisioning apply
+    bench --site "$SITE" execute consumer_app.provisioning_ci.assert_converged
+```
+
+O CLI reúne todos os consumidores instalados. Mantenha somente as fixtures pretendidas nesse site. Coloque esta verificação sem escritas em `provisioning_ci.py` do consumidor:
+
+```python
+from frappe_provisioning.api import Provisioner
+from frappe_provisioning.engine.resource import ProvisioningError
+
+
+def assert_converged():
+    plan = Provisioner.from_apps("consumer_app").plan()
+    if plan.violations or plan.writes:
+        raise ProvisioningError("Provisioning is not converged")
+```
+
+`plan` retorna 0 quando propõe escritas managed sem violações; seu sucesso isolado não comprova idempotência. A verificação explícita após apply garante ausência de escritas restantes. O próprio apply retorna 1 na instabilidade final, embora confirme a transação aberta nesse caso.
+
+Jobs de PR usam runners hospedados descartáveis ou isolamento equivalente, sem credenciais de deploy. Não execute código não confiável de PR contra Bench operacional ou runner de deploy privilegiado.
+
+## Consumidores somente incorporados
+
+O app coordenador é dispensável quando o consumidor controla o acionamento. Em `consumer_app/provisioning_ci.py`, este wrapper controla sua transação explicitamente:
+
+```python
+import frappe
+
+from frappe_provisioning.api import Provisioner
+from frappe_provisioning.engine.resource import ProvisioningError
+
+
+def apply_and_check():
+    provisioner = Provisioner.from_apps("consumer_app")
+    try:
+        result = provisioner.apply()
+        if result.unstable:
+            raise ProvisioningError("Provisioning is unstable")
+        assert_converged()
+        frappe.db.commit()
+    except Exception:
+        frappe.db.rollback()
+        raise
+```
+
+Chame com `bench --site "$SITE" execute consumer_app.provisioning_ci.apply_and_check` em vez da etapa CLI. O Bench fornece contexto conectado; o consumidor fornece commit/rollback. Este wrapper trata instabilidade como falha e solicita rollback, diferentemente do comportamento do CLI. Commits de DDL do MariaDB continuam irreversíveis por esse rollback nos dois modos.
+
+## Aplique em um deploy controlado
+
+Use job de deploy separado para commit/tag revisado, com ambiente aprovado e credenciais indisponíveis às PRs. Instale essa versão exata do consumidor e dependências compatíveis, execute as migrações nativas necessárias e acione um coordenador:
+
+```bash
+set -euo pipefail
+bench --site "$SITE" provisioning plan
+bench --site "$SITE" provisioning apply
+bench --site "$SITE" execute consumer_app.provisioning_ci.assert_converged
+```
+
+Preserve `plan` como log revisável; não interprete sua saída humana como API estável. Apply recalcula seu plano; a prévia anterior não reserva recursos nem garante escritas idênticas. Remova valores sensíveis antes de armazenar logs ou artefatos.
+
+Serialize deploys cooperantes do mesmo site. Um grupo de concorrência do workflow só coordena aquele workflow; não bloqueia usuários do CLI, outros repositórios ou processos. Bloqueio global de execução no site não está implementado.
+
+Uma falha interrompe o deploy e preserva diagnósticos, sem tentativas cegas. DDL pode confirmar trabalho anterior; avalie a execução parcial antes de repetir. Consulte [diagnóstico](troubleshooting.md#aplicacao-falha-apos-alterar-schema).
+
+## Fixe a dependência da biblioteca
+
+Use tag, commit ou wheel verificado conforme a [instalação](index.md#biblioteca-incorporada). Use uma versão exata do PyPI somente depois que ela estiver publicada. Instalar o pacote não instala o Frappe nem aplica manifests automaticamente.

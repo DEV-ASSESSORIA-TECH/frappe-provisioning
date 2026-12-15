@@ -10,10 +10,14 @@ strict = true
 nav = [
   { "Início" = "index.md" },
   { "Guia de uso" = [
+    { "Início rápido" = "quick-start.md" },
     { "Conceitos" = "concepts.md" },
     { "API Python" = "api.md" },
     { "Manifests" = "manifest-format.md" },
     { "Tipos de recurso" = "resource-types.md" },
+    { "Receitas" = "recipes.md" },
+    { "Diagnóstico" = "troubleshooting.md" },
+    { "Integração CI/CD" = "ci-cd-integration.md" },
   ] },
   { "Desenvolvimento" = [
     { "Arquitetura" = "architecture.md" },

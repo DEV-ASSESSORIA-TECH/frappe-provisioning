@@ -1,0 +1,55 @@
+# Troubleshooting
+
+Start with `bench --site <site> provisioning plan`. Keep the full source identifier (`app:path#index`) when reporting an error. Remove sensitive values from reports before sharing them.
+
+## Command unavailable or no manifests found
+
+| Symptom                            | Check                                                                                                                                                              |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `provisioning` command unavailable | The CLI requires Provisioning registered in the Bench. Wheel-only embedded use exposes the Python API, not Bench command registration.                             |
+| Plan unexpectedly empty            | The consumer is installed on the site, its hooks declare the correct paths, and JSON files are directly inside the declared directory. Discovery is not recursive. |
+| Changed hooks ignored              | Run `bench --site <site> clear-cache` and retry. Verify the selected consumers when using `from_apps`.                                                             |
+| Invalid or escaping manifest path  | Paths are relative to the consumer's Python package. Absolute paths, escaping symlinks and traversal outside that root are rejected.                               |
+
+See [installation](index.md#installation) and [manifest discovery](manifest-format.md#declaring-manifests).
+
+## Invalid declarations or dependencies
+
+- Unknown resource type: check spelling and the consumer's handler registration.
+- Duplicate resource: each handler key and physical target must be declared only once across the selected manifests. IDs do not make duplicate targets distinct.
+- Missing dependency: check the app-scoped ID and include its consumer explicitly. Cycles and missing prerequisites fail before handler reads.
+- Missing field during planning: a new Custom Field must be an explicit dependency ancestor. Ordering resources in a file is insufficient.
+- Invalid Property Setter: its property and target must exist, even with an explicit `property_type`.
+- Missing target DocType: it must already exist when schema resources are loaded. A dependency cannot introduce a future DocType in this execution.
+
+See [dependencies and planned schema](manifest-format.md#schema-aware-dependencies).
+
+## Permission denied
+
+DocType admission does not grant access. Verify the executing user's native DocType, document and field permissions. Schema reads also require permission on Custom Field or Property Setter, including internally consulted fields. An inaccessible record is an error, not a missing resource. Do not bypass permissions to make a plan pass.
+
+## Exit code 1
+
+| Operation                           | Meaning                                                                                                                                                      |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `plan`                              | A violation or error prevents successful validation. Managed creates/updates alone do not make plan exit 1.                                                  |
+| `apply`, initial violation          | No batch starts. Fix the declaration or current site state before retrying.                                                                                  |
+| `apply`, final validation violation | A save changed a validate resource. The CLI requests rollback of the open transaction.                                                                       |
+| `apply`, instability                | Managed values differ after save or a created resource differs/disappeared. The CLI commits the open transaction and exits 1; this is not a rollback result. |
+| `apply`, native error               | Read the original Frappe exception and retained execution diagnostics. The CLI requests rollback of the open transaction.                                    |
+
+The library raises native exceptions unchanged and leaves transaction handling to the caller. Inspect `Provisioner.last_plan`, `Plan.execution`, `applied`, `unstable` and `final_violations`; [execution diagnostics](api.md#execution-diagnostics) explains their meanings.
+
+## Failed apply after a schema change
+
+MariaDB may commit Custom Field or Property Setter metadata and preceding writes before `ALTER TABLE` runs. Even a failed alteration can leave those records persisted. The CLI's rollback reaches only the open transaction.
+
+1. Save the exception and execution report. `current_batch` can be partial; completed `applied` batches are not proof of individual commits.
+1. Inspect the actual records, native metadata and physical schema on a disposable reproduction or through authorized administration.
+1. Correct the cause and run plan again before deciding whether to retry apply. Provisioning does not automatically compensate or claim rollback restored the site.
+
+A remaining create or update in a plan can be expected drift. Unexpected instability can come from native rounding, defaults, validations or controller hooks; compare declared values with the stored result. Verification does not isolate the site from concurrent changes.
+
+## Report a reproducible issue
+
+Include the package/Frappe versions, adoption mode, minimal manifest and dependencies, command/exit code, exception and execution report. Reproduce schema problems only on a disposable site. [Security-sensitive reports](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/security/policy) follow the repository security policy.

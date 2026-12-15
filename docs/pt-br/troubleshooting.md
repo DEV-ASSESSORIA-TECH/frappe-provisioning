@@ -1,0 +1,55 @@
+# Diagnóstico de problemas
+
+Comece com `bench --site <site> provisioning plan`. Preserve o identificador completo da origem (`app:path#index`) ao relatar um erro. Remova valores sensíveis dos relatórios antes de compartilhá-los.
+
+## Comando indisponível ou nenhum manifest encontrado
+
+| Sintoma                             | Verificação                                                                                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Comando `provisioning` indisponível | O CLI exige Provisioning registrado no Bench. A biblioteca instalada somente por wheel oferece a API Python, sem registrar comandos Bench.                          |
+| Plano inesperadamente vazio         | O consumidor está instalado no site, os hooks declaram caminhos corretos e os arquivos JSON estão diretamente no diretório declarado. A descoberta não é recursiva. |
+| Hooks alterados não reconhecidos    | Execute `bench --site <site> clear-cache` e repita. Confira os consumidores selecionados em `from_apps`.                                                            |
+| Caminho inválido ou fora da raiz    | Caminhos são relativos ao pacote Python do consumidor. Caminhos absolutos, symlinks e travessia que escapam da raiz são rejeitados.                                 |
+
+Consulte [instalação](index.md#instalacao) e [descoberta de manifests](manifest-format.md#declaracao-de-manifests).
+
+## Declarações ou dependências inválidas
+
+- Tipo de recurso desconhecido: confira a escrita e o registro dos handlers do consumidor.
+- Recurso duplicado: cada chave de handler e alvo físico deve ser declarado uma vez nos manifests selecionados. IDs não tornam alvos duplicados distintos.
+- Dependência ausente: confira o ID com escopo por app e selecione seu consumidor explicitamente. Ciclos e pré-requisitos ausentes falham antes das leituras dos handlers.
+- Campo ausente no planejamento: um Custom Field novo deve ser ancestral de dependência explícita. A ordem no arquivo não basta.
+- Property Setter inválido: propriedade e alvo devem existir, mesmo com `property_type` explícito.
+- DocType-alvo ausente: deve existir durante a leitura dos recursos de schema. Uma dependência não introduz um DocType futuro nesta execução.
+
+Consulte [dependências e schema planejado](manifest-format.md#dependencias-de-schema).
+
+## Permissão negada
+
+Admitir um DocType não concede acesso. Confira permissões nativas de DocType, documento e campos do usuário executor. Leituras de schema também exigem acesso a Custom Field ou Property Setter, inclusive campos consultados internamente. Um registro inacessível causa erro, sem aparentar ausência. Não ignore permissões para fazer um plano passar.
+
+## Código de saída 1
+
+| Operação                             | Significado                                                                                                                                                 |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plan`                               | Violação ou erro impede a validação. Criações/atualizações managed, por si só, não geram saída 1.                                                           |
+| `apply`, violação inicial            | Nenhum lote começa. Corrija a declaração ou o estado do site antes de repetir.                                                                              |
+| `apply`, violação final de validação | Um save alterou um recurso validate. O CLI solicita rollback da transação aberta.                                                                           |
+| `apply`, instabilidade               | Valores managed divergem após salvar ou um recurso criado divergiu/desapareceu. O CLI confirma a transação aberta e retorna 1; isso não significa rollback. |
+| `apply`, erro nativo                 | Leia a exceção Frappe original e o diagnóstico retido. O CLI solicita rollback da transação aberta.                                                         |
+
+A biblioteca preserva exceções nativas e deixa as transações com o chamador. Inspecione `Provisioner.last_plan`, `Plan.execution`, `applied`, `unstable` e `final_violations`; o [diagnóstico de execução](api.md#diagnostico-de-execucao) explica seus significados.
+
+## Aplicação falha após alterar schema
+
+O MariaDB pode confirmar metadados de Custom Field ou Property Setter e escritas anteriores antes de executar `ALTER TABLE`. Mesmo uma alteração que falha pode deixar esses registros persistidos. O rollback do CLI alcança somente a transação aberta.
+
+1. Preserve a exceção e o relatório. `current_batch` pode estar parcial; lotes `applied` concluídos não comprovam commits individuais.
+1. Inspecione registros, metadados nativos e schema físico em reprodução descartável ou por administração autorizada.
+1. Corrija a causa e execute plan novamente antes de decidir repetir apply. Provisioning não compensa automaticamente nem promete que rollback restaurou o site.
+
+Criações ou atualizações restantes no plano podem ser divergências esperadas. Instabilidade inesperada pode vir de arredondamento, padrões, validações ou hooks dos controllers; compare a declaração com os valores persistidos. A verificação não isola o site de mudanças concorrentes.
+
+## Relate um problema reproduzível
+
+Inclua versões do pacote e Frappe, modo de adoção, manifest mínimo e dependências, comando/código de saída, exceção e relatório. Reproduza problemas de schema somente em site descartável. [Relatos sensíveis de segurança](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/security/policy) seguem a política do repositório.

@@ -9,10 +9,14 @@ exclude_docs = "/pt-br/"
 nav = [
   { "Home" = "index.md" },
   { "User guide" = [
+    { "Quick Start" = "quick-start.md" },
     { "Concepts" = "concepts.md" },
     { "Python API" = "api.md" },
     { "Manifests" = "manifest-format.md" },
     { "Resource types" = "resource-types.md" },
+    { "Recipes" = "recipes.md" },
+    { "Troubleshooting" = "troubleshooting.md" },
+    { "CI/CD Integration" = "ci-cd-integration.md" },
   ] },
   { "Development" = [
     { "Architecture" = "architecture.md" },

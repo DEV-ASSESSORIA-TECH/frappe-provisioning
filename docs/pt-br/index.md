@@ -4,6 +4,8 @@ Provisionamento declarativo de configurações para aplicações Frappe. Um paco
 
 Esta tradução é mantida manualmente. O [inglês é a fonte principal](https://dev-assessoria-tech.github.io/frappe-provisioning/).
 
+Comece pelo [início rápido](quick-start.md), explore [receitas](recipes.md), investigue falhas com [diagnóstico](troubleshooting.md) ou automatize um consumidor com [integração CI/CD](ci-cd-integration.md).
+
 ## Instalação
 
 Escolha quem coordena o provisionamento. Os dois modos usam os mesmos manifests, políticas e handlers nativos.

@@ -171,17 +171,17 @@ Campos de tabela do pai e campos de dados filhos podem ser fornecidos por depend
 Configura um DocType Single persistido por `frappe.get_doc(doctype)` e um `save()` nativo. A admissão utiliza o mesmo hook `provisioning_document_doctypes` de `document`.
 
 ```python
-provisioning_document_doctypes = ["System Settings"]
+provisioning_document_doctypes = ["Print Settings"]
 ```
 
 ```json
 {
   "type": "singleton",
-  "id": "system_settings",
+  "id": "print_settings",
   "policy": "managed",
   "spec": {
-    "doctype": "System Settings",
-    "fields": {"language": "en"}
+    "doctype": "Print Settings",
+    "fields": {"with_letterhead": 1}
   }
 }
 ```
