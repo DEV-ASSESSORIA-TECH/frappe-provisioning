@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from unittest import TestCase
 from unittest.mock import patch
 
-from scripts.ci_evidence import GitHub, collect, reuse, verify_origin
+from scripts.ci_evidence import GitHub, collect, job_succeeded, reuse, verify_origin
 from scripts.ci_plan import GROUPS, JOBS, PROOF_JOB, VERSION
 
 NOW = datetime(2026, 12, 14, 12, tzinfo=UTC)
@@ -250,6 +250,24 @@ class TestVerifiedOrigins(TestCase):
 		self.assertFalse(failed)
 		self.assertEqual(set(record["origins"]), {"docs"})
 
+	def test_docs_approval_accepts_terminal_steps_when_job_status_lags(self):
+		proof = next(job for job in self.api.jobs if job["name"] == PROOF_JOB)
+		proof.update(
+			status="in_progress",
+			started_at=(NOW - timedelta(seconds=6)).isoformat(),
+			steps=[
+				{"name": "Record tested content", "status": "completed", "conclusion": "success"},
+				{"name": "Complete job", "status": "completed", "conclusion": "success"},
+			],
+		)
+		current = {"sha": "commit", "tree": "tree", "fingerprints": self.api.hashes}
+		plan = {**current, "event": "pull_request", "groups": {g: {"run": True} for g in GROUPS}}
+		results = {name: {"result": "success"} for name in ("proof", "changes", "docs")}
+		with patch("scripts.ci_evidence.identity", return_value=current):
+			record, failed = collect(plan, results, self.api, 42, 1, groups=("docs",))
+		self.assertEqual(failed, [])
+		self.assertIn("docs", record["origins"])
+
 	def test_running_workflow_is_allowed_only_for_exact_main_documentation_source(self):
 		self.api.run.update(status="in_progress", conclusion=None, head_branch="main")
 		origin = self.api.record["origins"]["docs"]
@@ -336,3 +354,46 @@ class TestEvidenceTransport(TestCase):
 		with self.assertRaises(TimeoutError):
 			api.get("/test")
 		api.end_lookup()
+
+
+class TestTerminalJobEvidence(TestCase):
+	def setUp(self):
+		self.job = {
+			"status": "in_progress",
+			"conclusion": "success",
+			"started_at": "2026-12-15T18:20:24Z",
+			"completed_at": "2026-12-15T18:20:30Z",
+			"steps": [
+				{"name": "Record tested content", "status": "completed", "conclusion": "success"},
+				{"name": "Complete job", "status": "completed", "conclusion": "success"},
+			],
+		}
+
+	def test_inconsistent_status_requires_all_terminal_facts(self):
+		self.assertTrue(job_succeeded(self.job))
+		for changes in (
+			{"status": "queued"},
+			{"conclusion": None},
+			{"conclusion": "failure"},
+			{"completed_at": None},
+			{"completed_at": "invalid"},
+			{"completed_at": "2026-12-15T18:20:23Z"},
+			{"started_at": "2026-12-15T18:20:24"},
+			{"steps": []},
+			{"steps": self.job["steps"][:1]},
+			{"steps": [{**self.job["steps"][0], "status": "in_progress"}, self.job["steps"][1]]},
+			{"steps": [{**self.job["steps"][0], "conclusion": "failure"}, self.job["steps"][1]]},
+		):
+			with self.subTest(changes=changes):
+				self.assertFalse(job_succeeded({**self.job, **changes}))
+
+	def test_checkout_log_verification_uses_the_same_terminal_facts(self):
+		api = GitHub("owner/repo", "token")
+		sha, tree = "a" * 40, "b" * 40
+		proof = {**self.job, "id": 77, "name": PROOF_JOB}
+		log = f"2026-12-15T18:20:27Z validated-commit={sha}\n2026-12-15T18:20:27Z validated-tree={tree}\n"
+		with (
+			patch.object(api, "pages", return_value=iter([proof])),
+			patch.object(api, "get", return_value=log.encode()),
+		):
+			self.assertEqual(api.tested_content(42, 1), (sha, tree))

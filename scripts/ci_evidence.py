@@ -109,7 +109,7 @@ class GitHub:
 
 	def tested_content(self, run_id, attempt):
 		job = effective_jobs(self, run_id, attempt, [PROOF_JOB]).get(PROOF_JOB)
-		if not job or job["status"] != "completed" or job["conclusion"] != "success":
+		if not job or not job_succeeded(job):
 			raise ValueError("missing successful checkout proof job")
 		text = self.get(f"/actions/jobs/{job['id']}/logs", raw=True, max_bytes=262_144).decode("utf-8")
 		values = []
@@ -161,6 +161,35 @@ class GitHub:
 		if record["run_id"] != run["id"] or not 1 <= record["attempt"] <= run["run_attempt"]:
 			raise ValueError("evidence belongs to another run attempt")
 		return record
+
+
+def job_succeeded(job):
+	if job.get("conclusion") != "success":
+		return False
+	if job.get("status") == "completed":
+		return True
+	if job.get("status") != "in_progress":
+		return False
+	try:
+		started = datetime.fromisoformat(job["started_at"].replace("Z", "+00:00"))
+		completed = datetime.fromisoformat(job["completed_at"].replace("Z", "+00:00"))
+	except (KeyError, TypeError, ValueError, AttributeError):
+		return False
+	steps = job.get("steps")
+	return (
+		started.utcoffset() is not None
+		and completed.utcoffset() is not None
+		and completed >= started
+		and isinstance(steps, list)
+		and bool(steps)
+		and all(
+			isinstance(step, dict)
+			and step.get("status") == "completed"
+			and step.get("conclusion") in {"success", "skipped"}
+			for step in steps
+		)
+		and any(step.get("name") == "Complete job" and step.get("conclusion") == "success" for step in steps)
+	)
 
 
 def effective_jobs(api, run_id, attempt, names):
@@ -228,7 +257,7 @@ def verify_origin(api, origin, group, expected, *, now=None, running_run=None):
 	completed = []
 	for name in JOBS[group]:
 		job = jobs[name]
-		if job["status"] != "completed" or job["conclusion"] != "success":
+		if not job_succeeded(job):
 			raise ValueError(f"required original job did not pass: {name}")
 		stamp = datetime.fromisoformat(job["completed_at"].replace("Z", "+00:00"))
 		if not timedelta(0) <= now - stamp <= MAX_AGE:
@@ -295,9 +324,8 @@ def collect(plan, results, api, run_id, attempt, *, groups=GROUPS):
 				results[group]["result"] == "success"
 				and len(matches) == len(JOBS[group])
 				and proof
-				and proof["conclusion"] == "success"
-				and proof["status"] == "completed"
-				and all(job["conclusion"] == "success" and job["status"] == "completed" for job in matches)
+				and job_succeeded(proof)
+				and all(job_succeeded(job) for job in matches)
 			):
 				origins[group] = {
 					"run_id": run_id,

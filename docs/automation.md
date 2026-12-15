@@ -41,6 +41,8 @@ Evidence lookup uses artifact names containing the group fingerprint, with at mo
 
 Contract tests exercise indexed lookup, per-job attempts, rejected stale failures and early documentation publication through the real evidence parser with a simulated REST transport and immutable Git inputs.
 
+A job with a stale `in_progress` status is accepted only when GitHub reports success, ordered completion timestamps, every step completed and a successful `Complete job` step. An actually running or unsuccessful job remains invalid.
+
 ## Documentation
 
 English pages live in `docs/`; manual Portuguese translations mirror them in `docs/pt-br/`. Both navigation files preserve existing URLs. Build English before Portuguese to assemble `site/` and `site/pt-br/`.

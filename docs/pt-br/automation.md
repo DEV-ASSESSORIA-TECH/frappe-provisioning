@@ -41,6 +41,8 @@ A busca usa nomes de artefatos com o fingerprint do grupo e no máximo três can
 
 Testes de contrato exercitam busca por fingerprint, tentativas por job, rejeição de falhas novas e publicação antecipada pelo parser real de evidências, com transporte REST simulado e entradas Git imutáveis.
 
+Um job com estado `in_progress` desatualizado só é aceito quando o GitHub informa sucesso, horários de início e término ordenados, todas as etapas concluídas e a etapa `Complete job` bem-sucedida. Jobs em execução ou sem sucesso continuam inválidos.
+
 ## Documentação
 
 Páginas em inglês ficam em `docs/`; traduções manuais espelham a estrutura em `docs/pt-br/`. As duas navegações preservam URLs existentes. O build inglês precede o português para montar `site/` e `site/pt-br/`.
