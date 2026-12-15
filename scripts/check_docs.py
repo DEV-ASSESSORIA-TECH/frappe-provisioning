@@ -42,7 +42,9 @@ def validate(root):
 		if any(line.startswith(("<<<<<<<", ">>>>>>>")) for line in content.splitlines()):
 			errors.append(f"{path.relative_to(root)}: unresolved merge conflict")
 		rendered[path.resolve()] = References(
-			markdown.markdown(content, extensions=["fenced_code", "tables", "toc"])
+			markdown.markdown(
+				content, extensions=["pymdownx.superfences", "tables", "toc", "attr_list", "md_in_html"]
+			)
 		)
 	for path, references in rendered.items():
 		for link in references.links:

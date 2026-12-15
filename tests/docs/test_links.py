@@ -37,3 +37,19 @@ class TestDocumentationChecks(TestCase):
 	def test_code_examples_are_not_treated_as_links(self):
 		(self.root / "README.md").write_text("```python\n[example](not-a-file)\n```\n")
 		validate(self.root)
+
+	def test_titled_examples_preserve_following_heading_anchors(self):
+		(self.root / "docs/index.md").write_text(
+			'# Heading\n\n```python title="hooks.py"\n[example](not-a-file)\n```\n\n## After example\n'
+		)
+		(self.root / "README.md").write_text("[Guide](docs/index.md#after-example)\n")
+		validate(self.root)
+
+	def test_links_inside_cards_and_details_are_checked(self):
+		for tag in ("div", "details"):
+			with self.subTest(tag=tag):
+				(self.root / "docs/index.md").write_text(
+					f"<{tag} markdown>\n\n[Broken](missing.md)\n\n</{tag}>\n"
+				)
+				with self.assertRaisesRegex(ValueError, "missing local target"):
+					validate(self.root)
