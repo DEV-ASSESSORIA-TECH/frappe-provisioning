@@ -92,3 +92,15 @@ class TestJSONReport(TestCase):
 			format_json_report(operation="export")
 		with self.assertRaises(TypeError):
 			format_json_report(operation="plan", include_values="yes")
+
+	def test_password_schema_defaults_and_setters_are_redacted(self):
+		for kind, spec in (
+			("custom_field", {"fieldtype": "Password"}),
+			("property_setter", {"field_name": "api_key"}),
+			("property_setter", {"property_type": "Password"}),
+		):
+			resource = Resource(kind, "managed", spec, Source("consumer", "x.json", 0))
+			change = Change(resource, "update", True, {"default": ("credential-before", "credential-after")})
+			text = format_json_report(Plan([change]), operation="plan", include_values=True)
+			self.assertNotIn("credential-before", text)
+			self.assertNotIn("credential-after", text)

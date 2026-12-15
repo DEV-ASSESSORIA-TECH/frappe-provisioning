@@ -56,6 +56,14 @@ def field_value(field, value):
 
 def change_report(change, include_values):
 	resource = change.resource
+	protected = (
+		resource.spec.get("fieldtype") == "Password" or resource.spec.get("property_type") == "Password"
+	)
+	protected = (
+		protected
+		or sensitive_name(resource.spec.get("fieldname"))
+		or sensitive_name(resource.spec.get("field_name"))
+	)
 	result = {
 		"source": {"app": resource.source.app, "path": resource.source.path, "index": resource.source.index},
 		"id": resource.id,
@@ -68,7 +76,10 @@ def change_report(change, include_values):
 	for name, (before, after) in change.differences.items():
 		item = {"field": name}
 		if include_values:
-			item.update(before=field_value(name, before), after=field_value(name, after))
+			item.update(
+				before=field_value("password" if protected else name, before),
+				after=field_value("password" if protected else name, after),
+			)
 		result["differences"].append(item)
 	return result
 
@@ -100,6 +111,7 @@ def format_json_report(plan=None, *, operation, error=None, include_values=False
 		"values_included": include_values,
 		"summary": None,
 		"changes": [],
+		"violations": [],
 		"unstable": [],
 		"final_violations": [],
 		"applied": None,
@@ -118,6 +130,7 @@ def format_json_report(plan=None, *, operation, error=None, include_values=False
 				"applied": len(plan.applied) if plan.applied is not None else None,
 			},
 			changes=describe(plan.changes),
+			violations=describe(plan.violations),
 			unstable=describe(plan.unstable),
 			final_violations=describe(plan.final_violations),
 			applied=describe(plan.applied) if plan.applied is not None else None,

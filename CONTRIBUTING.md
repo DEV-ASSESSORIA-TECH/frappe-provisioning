@@ -116,6 +116,7 @@ Documentation describes the project as it is now.
 python -m unittest discover -s tests
 python -m unittest frappe_provisioning.tests.test_engine frappe_provisioning.tests.test_dependencies frappe_provisioning.tests.test_comparison frappe_provisioning.tests.test_child_tables
 python -m pip install -r requirements/ci.txt
+python -m unittest discover -s tests/schemas
 pre-commit run --all-files
 python -m build
 python -m twine check dist/*
@@ -131,3 +132,5 @@ Server CI first installs the built wheel and a disposable consumer fixture on a 
 The schema suite covers read-only metadata projection, explicit and transitive dependencies, new scalar and table fields, Singles, policy preservation, permission levels and DDL defaults. The wheel-only consumer fixture also provisions a Custom Field before each dependent parent or Single. Test cleanup removes orphaned columns with the native `delete_fields` API, confined to disposable fixture DocTypes.
 
 Safety integration tests force a real MariaDB conversion failure using an orphaned Data column containing nonnumeric data, then attempt an Int Custom Field after a document write. They verify persisted metadata/data after CLI rollback, the unchanged physical column, retained execution state and truthful diagnostics. Native save side effects also verify final validate rollback and managed-instability commit. Wheel-only validation repeats the failed-DDL scenario through the embedded API without registering the Provisioning app. These tests must run only on disposable sites.
+
+Automation acceptance tests use independent MariaDB connections/processes to check contention, bounded waits, nested ownership, release after exceptions/connection termination, database isolation and retention through commit and real DDL. Both the app suite and wheel-only consumer exercise export, explicit lock, apply, JSON reports and convergence. JSON Schema validation runs separately with the development-only validator from `requirements/ci.txt`; the engine never resolves remote schemas. Run these checks only on disposable sites.

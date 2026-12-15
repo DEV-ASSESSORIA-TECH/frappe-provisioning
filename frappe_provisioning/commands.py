@@ -126,7 +126,22 @@ def run_json(context, operation, *, include_values, lock_timeout=0):
 	try:
 		text = format_json_report(result, operation=operation, error=error, include_values=include_values)
 	except Exception as report_error:
-		text = format_json_report(operation=operation, error=error or report_error)
+		text = dumps(
+			{
+				"format_version": 1,
+				"operation": operation,
+				"status": "error",
+				"values_included": False,
+				"summary": None,
+				"changes": [],
+				"violations": [],
+				"unstable": [],
+				"final_violations": [],
+				"applied": None,
+				"execution": None,
+				"error": {"type": type(error or report_error).__name__},
+			}
+		)
 		error = error or report_error
 	click.echo(text)
 	if error is not None or (

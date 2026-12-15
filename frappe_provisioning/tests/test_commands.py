@@ -206,6 +206,18 @@ class TestCommands(TestCase):
 				)
 			self.assertEqual(events, ["acquire", "discover", "rollback" if fails else "commit", "release"])
 
+	def test_json_report_failure_preserves_original_error_type(self):
+		self.provisioner.apply.side_effect = PermissionError("private denied value")
+		with patch(
+			"frappe_provisioning.commands.format_json_report", side_effect=RuntimeError("report failure")
+		):
+			result = self.runner.invoke(provisioning, ["apply", "--format", "json"], obj=self.context)
+		self.assertEqual(result.exit_code, 1)
+		report = json.loads(result.stdout)
+		self.assertEqual(report["error"], {"type": "PermissionError"})
+		self.assertIn("execution", report)
+		self.assertNotIn("private", result.stdout)
+
 
 class TestExportCommand(TestCase):
 	def test_stdout_is_one_manifest_and_does_not_control_transactions(self):
