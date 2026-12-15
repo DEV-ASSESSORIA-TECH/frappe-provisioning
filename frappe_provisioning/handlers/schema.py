@@ -53,7 +53,10 @@ class PlanningMeta:
 			return
 		current = self.get_field(effect.fieldname)
 		values = current.as_dict() if current else {"fieldname": effect.fieldname}
-		self.fields[effect.fieldname] = frappe.get_doc({"doctype": "DocField", **values, **effect.attributes})
+		field = frappe.get_doc({"doctype": "DocField", **values, **effect.attributes})
+		if not effect.property_setter:
+			field.update(field.get_valid_dict())
+		self.fields[effect.fieldname] = field
 
 	def __getattr__(self, name):
 		return self.attributes[name] if name in self.attributes else getattr(self.native, name)

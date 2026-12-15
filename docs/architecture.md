@@ -115,3 +115,5 @@ The public [Python API](api.md) supports selected consumer hooks and explicit ma
 `handlers/schema.py` contains immutable effect envelopes and per-resource metadata overlays. Native handlers describe planned Custom Field and Property Setter writes. The planner deduplicates transitive effects in execution order and passes them only to descendants. Document and Singleton readers use independent scoped copies; cached Frappe metadata and registered handlers are unchanged. Numeric reads use the stored schema, avoiding queries against future columns.
 
 After the first schema write, the executor rereads later batches against native metadata. Runs without schema writes keep the ordinary read path. See [schema-aware dependencies](manifest-format.md#schema-aware-dependencies) for transactional limits.
+
+Projected Custom Field attributes use native DocField storage coercion, so numeric flags declared as strings follow the same rules as apply. Property Setter values retain their explicit or inferred native property type.

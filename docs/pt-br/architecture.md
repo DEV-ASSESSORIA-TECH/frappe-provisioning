@@ -115,3 +115,5 @@ A [API Python](api.md) aceita hooks de consumidores selecionados e fontes explí
 `handlers/schema.py` contém descrições de efeitos e projeções de metadados por recurso. Handlers nativos descrevem escritas planejadas de Custom Field e Property Setter. O planejador consolida efeitos transitivos na ordem de execução e os fornece somente aos descendentes. Leitores de Document e Singleton usam cópias independentes com esse escopo; metadados Frappe em cache e handlers registrados permanecem inalterados. Leituras numéricas usam o schema armazenado, evitando consultas a colunas futuras.
 
 Após a primeira escrita de schema, o executor relê os lotes posteriores com metadados nativos. Execuções sem escritas de schema preservam o caminho de leitura habitual. Consultar [dependências de schema](manifest-format.md#dependencias-de-schema) para limites transacionais.
+
+Atributos projetados de Custom Field usam a conversão nativa de armazenamento do DocField; flags numéricas declaradas como texto seguem as mesmas regras da aplicação. Valores de Property Setter preservam o tipo nativo da propriedade, explícito ou inferido.

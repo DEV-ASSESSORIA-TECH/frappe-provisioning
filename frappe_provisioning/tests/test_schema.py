@@ -331,3 +331,10 @@ class TestSchemaPlanning(IntegrationTestCase):
 
 	def test_future_permission_change_does_not_authorize_current_table_rows(self):
 		self.check_future_permission(table=True)
+
+	def test_custom_field_numeric_flags_use_native_storage_coercion(self):
+		entries = [self.schema(read_only="0", permlevel="0"), self.document()]
+		plan = self.plan(*entries)
+		execute(plan, self.handlers)
+		self.assertEqual(plan.unstable, [])
+		self.assertEqual(self.plan(*entries).writes, [])
