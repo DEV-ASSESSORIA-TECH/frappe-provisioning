@@ -141,6 +141,8 @@ Planned Property Setters in the dependency ancestry affect metadata checks, incl
 
 Document identifiers and child row keys require existing fields with the same storage type. Changing the storage type of an existing managed field, or changing the child DocType of an existing table, requires a separate schema application. The planner rejects these combinations before writing.
 
-After a schema batch, apply rereads remaining batches using real metadata and stored values before writing. This accounts for schema defaults and native normalization. `Plan.changes` describes the original prediction; `Plan.unstable` checks writes actually performed. A violation detected during this reread stops the remaining batches.
+After a schema batch, apply rereads remaining batches using real metadata and stored values before writing. This accounts for schema defaults and native normalization. `Plan.changes` describes the original prediction; `Plan.applied` lists the writes performed, as reread; `Plan.unstable` checks them. When the two differ, the apply report lists the applied writes after the plan. A violation detected during this reread stops the remaining batches and names the resources. Two resources that resolve to the same target after the reread fail before their batch is written.
+
+When a dependency is a violation, a dependent resource whose read fails reports that dependency with the error. A plan with violations applies nothing.
 
 MariaDB DDL can commit preceding writes as well as schema changes. A later failure does not roll back those commits. The caller owns the transaction and recovery; neither library mode nor the app promises an atomic schema-and-data operation.

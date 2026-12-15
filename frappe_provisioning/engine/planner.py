@@ -26,6 +26,8 @@ class Plan:
 	changes: list[Change]
 	# Filled by the executor: writes after which the site still differs from the manifest.
 	unstable: list[Change] = field(default_factory=list)
+	# Filled by the executor: writes performed, as reread after schema writes. None before apply.
+	applied: list[Change] | None = None
 
 	def by_action(self, action: str) -> list[Change]:
 		return [change for change in self.changes if change.action == action]
@@ -43,25 +45,46 @@ def build_plan(resources: list[Resource], handlers: dict[str, Handler]) -> Plan:
 	"""Compare every resource with the site. Writes nothing."""
 	ordered = order_resources(resources, handlers)
 	changes = []
+	# Resource ID -> (planning effects by plan position, violations among the resource and its ancestors).
 	ancestors = {}
+	cache = {}
 	for resource in ordered:
-		inherited = {}
+		inherited, violated = {}, {}
 		for reference in resource.depends_on:
-			inherited.update(ancestors[qualify(resource.source.app, reference)])
-		effects = [effect for _, effect in sorted(inherited.items())]
+			effects, violations = ancestors[qualify(resource.source.app, reference)]
+			inherited.update(effects)
+			violated.update(violations)
 		handler = handlers[resource.type]
-		change = plan_resource(resource, handler.for_plan(effects))
+		reader = handler.for_plan([effect for _, effect in sorted(inherited.items())], cache=cache)
+		try:
+			change = plan_resource(resource, reader)
+		except ProvisioningError as error:
+			if not violated:
+				raise
+			blocking = ", ".join(str(item) for item in violated.values())
+			raise ProvisioningError(
+				f"{resource.source}: {resource} cannot be planned while its dependencies are violations "
+				f"({blocking}): {error}"
+			) from error
 		changes.append(change)
 		if (effect := handler.planning_effect(change)) is not None:
 			inherited[len(changes)] = effect
+		if change.action == policies.VIOLATION:
+			violated[len(changes)] = resource
 		if resource.id is not None:
-			ancestors[qualify(resource.source.app, resource.id)] = inherited
-	targets = {}
+			ancestors[qualify(resource.source.app, resource.id)] = (inherited, violated)
+	register_targets({}, changes)
+	return Plan(changes)
+
+
+def register_targets(targets: dict[tuple[str, str], Resource], changes: list[Change]) -> None:
+	"""Record resolved targets; fail if two resources resolve to the same target."""
 	errors = []
 	for change in changes:
 		if change.target is None:
 			continue
-		if previous := targets.get(change.target):
+		previous = targets.get(change.target)
+		if previous is not None and previous is not change.resource:
 			errors.append(
 				f"{change.resource.source}: target {change.target!r} is already declared at {previous.source}"
 			)
@@ -69,7 +92,6 @@ def build_plan(resources: list[Resource], handlers: dict[str, Handler]) -> Plan:
 			targets[change.target] = change.resource
 	if errors:
 		raise ProvisioningError("duplicate resolved targets:\n" + "\n".join(errors))
-	return Plan(changes)
 
 
 def plan_resource(resource: Resource, handler: Handler) -> Change:

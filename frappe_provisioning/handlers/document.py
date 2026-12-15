@@ -11,7 +11,13 @@ from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.handlers.child_tables import index_rows, reconcile, table_errors
 from frappe_provisioning.handlers.document_fields import FIELD_TYPES, NUMBER_TYPES, field_errors, write_values
 from frappe_provisioning.handlers.document_fields import normalize as normalize
-from frappe_provisioning.handlers.schema import FieldEffect, PlanningMeta
+from frappe_provisioning.handlers.schema import (
+	FieldEffect,
+	check_planned,
+	permitted_fields,
+	planning_meta,
+	table_readable,
+)
 
 ATTRIBUTES = {"doctype", "identity", "fields", "tables"}
 
@@ -28,38 +34,25 @@ class DocumentHandler(Handler):
 	single: ClassVar[bool] = False
 	admitted_doctypes: tuple[str, ...] | None = None
 	identity_fields: ClassVar[tuple[str, ...]] = ("doctype", "identity")
+	# Schema effects of dependency ancestors; set only on planning readers returned by `for_plan`.
+	planning_effects: tuple = ()
 
 	def __init__(self, *, admitted_doctypes=None):
 		self.set_admitted_doctypes(admitted_doctypes)
 
-	planning_effects: tuple = ()
-
-	def for_plan(self, effects):
+	def for_plan(self, effects, *, cache=None):
 		effects = tuple(effect for effect in effects if isinstance(effect, FieldEffect))
 		if not effects:
 			return self
 		reader = copy(self)
 		reader.planning_effects = effects
-		reader.planning_metadata = {}
+		reader.planning_cache = {} if cache is None else cache
 		return reader
 
 	def metadata(self, doctype):
 		if not self.planning_effects:
 			return frappe.get_meta(doctype)
-		if doctype not in self.planning_metadata:
-			self.planning_metadata[doctype] = PlanningMeta(frappe.get_meta(doctype), self.planning_effects)
-		return self.planning_metadata[doctype]
-
-	def permitted_fields(self, meta, *, parenttype=None):
-		permitted = get_permitted_fields(meta.name, parenttype=parenttype, permission_type="read")
-		return (
-			meta.permitted(permitted, parenttype=parenttype) if isinstance(meta, PlanningMeta) else permitted
-		)
-
-	def check_planned_identity(self, meta, names):
-		if isinstance(meta, PlanningMeta):
-			meta.check_storage(names)
-			meta.check_identity(names)
+		return planning_meta(doctype, self.planning_effects, self.planning_cache)
 
 	def set_admitted_doctypes(self, admitted_doctypes):
 		if admitted_doctypes is not None:
@@ -122,35 +115,28 @@ class DocumentHandler(Handler):
 				f"DocType '{doctype}' must be a stored {'Single' if self.single else 'non-Single parent'} DocType"
 			)
 		frappe.has_permission(doctype, "read", throw=True)
-		permitted = self.permitted_fields(meta)
+		permitted = permitted_fields(meta, get_permitted_fields(doctype, permission_type="read"))
 		identifiers = spec.get("identity", {}).get("fields", {})
-		self.check_planned_identity(meta, identifiers)
-		if isinstance(meta, PlanningMeta):
-			meta.check_storage([*spec["fields"], *spec.get("tables", {})])
+		check_planned(meta, [*spec["fields"], *spec.get("tables", {})], identifiers=identifiers)
 		for name, value in {**identifiers, **spec["fields"]}.items():
 			check_field(meta, name, permitted, identifiers=name in identifiers)
 			if meta.get_field(name).fieldtype != "JSON":
 				normalize(meta.get_field(name).fieldtype, value)
 		for name, table in spec.get("tables", {}).items():
-			df = meta.get_field(name)
-			readable_table = df and (
-				frappe.session.user == "Administrator"
-				or (df.permlevel or 0) in meta.get_permlevel_access(permission_type="read")
-			)
-			if isinstance(meta, PlanningMeta) and frappe.session.user != "Administrator":
-				readable_table = meta.table_readable(name)
 			df = check_field(
-				meta, name, [name] if readable_table else [], types={"Table", "Table MultiSelect"}
+				meta, name, [name] if table_readable(meta, name) else [], types={"Table", "Table MultiSelect"}
 			)
 			child = self.metadata(df.options)
 			if not child.istable or child.issingle or child.is_virtual:
 				raise ProvisioningError(f"table '{doctype}.{name}' must reference a stored child DocType")
-			readable = self.permitted_fields(child, parenttype=doctype)
-			self.check_planned_identity(child, table["key"])
+			readable = permitted_fields(
+				child,
+				get_permitted_fields(child.name, parenttype=doctype, permission_type="read"),
+				parenttype=doctype,
+			)
+			check_planned(child, [field for row in table["rows"] for field in row], identifiers=table["key"])
 			for key in table["key"]:
 				check_field(child, key, readable, identifiers=True)
-			if isinstance(child, PlanningMeta):
-				child.check_storage([field for row in table["rows"] for field in row])
 			for row in table["rows"]:
 				for field, value in row.items():
 					check_field(child, field, readable)

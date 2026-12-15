@@ -141,6 +141,8 @@ Property Setters planejados na ancestralidade de dependências afetam as verific
 
 Identificadores de documentos e chaves de linhas filhas exigem campos existentes com o mesmo tipo de armazenamento. Alterar o tipo de armazenamento de um campo gerenciado existente ou trocar o DocType filho de uma tabela existente exige aplicação separada do schema. O planejador rejeita essas combinações antes das escritas.
 
-Após um lote de schema, a aplicação relê os lotes restantes com metadados reais e valores armazenados antes de escrever. Isso considera valores padrão e normalização nativa. `Plan.changes` descreve a previsão original; `Plan.unstable` verifica as escritas efetivamente realizadas. Uma violação detectada nessa releitura interrompe os lotes restantes.
+Após um lote de schema, a aplicação relê os lotes restantes com metadados reais e valores armazenados antes de escrever. Isso considera valores padrão e normalização nativa. `Plan.changes` descreve a previsão original; `Plan.applied` lista as escritas realizadas, conforme a releitura; `Plan.unstable` as verifica. Quando as duas listas diferem, o relatório da aplicação lista as escritas aplicadas após o plano. Uma violação detectada nessa releitura interrompe os lotes restantes e identifica os recursos. Dois recursos que resolvem para o mesmo alvo após a releitura causam erro antes da escrita do lote.
+
+Quando uma dependência é uma violação, um recurso dependente cuja leitura falha informa essa dependência junto com o erro. Um plano com violações não aplica nada.
 
 DDL no MariaDB pode confirmar escritas anteriores além das alterações de schema. Uma falha posterior não desfaz esses commits. O chamador controla a transação e a recuperação; nem o modo biblioteca nem o app prometem atomicidade entre schema e dados.

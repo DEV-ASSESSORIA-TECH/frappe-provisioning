@@ -10,6 +10,10 @@ def format_plan(plan: Plan) -> str:
 	for change in plan.changes:
 		if change.action != policies.UNCHANGED:
 			lines.extend(format_change(change))
+	if applied_differs(plan):
+		lines.append("Applied after rereading the site:")
+		for change in plan.applied:
+			lines.extend(format_change(change))
 	for change in plan.unstable:
 		lines.append(
 			f"? unstable {change.resource} ({change.resource.source}): the site changed the value on save"
@@ -34,10 +38,20 @@ def format_differences(change: Change) -> list[str]:
 	]
 
 
+def applied_differs(plan: Plan) -> bool:
+	"""Whether the writes performed differ from the planned writes, after a schema reread."""
+
+	def describe(change):
+		return id(change.resource), change.action, repr(change.differences)
+
+	return plan.applied is not None and list(map(describe, plan.applied)) != list(map(describe, plan.writes))
+
+
 def summary(plan: Plan) -> str:
 	counts = {action: len(plan.by_action(action)) for action in [*SYMBOLS, policies.UNCHANGED]}
 	return (
 		f"Plan: {counts[policies.CREATE]} to create, {counts[policies.UPDATE]} to update, "
 		f"{counts[policies.UNCHANGED]} unchanged, {counts[policies.VIOLATION]} violations"
-		+ (f", {len(plan.unstable)} unstable." if plan.unstable else ".")
+		+ (f", {len(plan.unstable)} unstable" if plan.unstable else "")
+		+ (f", {len(plan.applied)} applied after reread." if applied_differs(plan) else ".")
 	)

@@ -10,6 +10,7 @@ from frappe_provisioning.engine.executor import execute
 from frappe_provisioning.engine.manifest import parse_manifest
 from frappe_provisioning.engine.planner import build_plan
 from frappe_provisioning.engine.resource import ProvisioningError
+from frappe_provisioning.handlers.schema import FieldEffect, PlanningMeta
 from frappe_provisioning.tests.integration import IntegrationTestCase
 
 DOCTYPE = "Provisioning Schema Test"
@@ -141,16 +142,14 @@ class TestSchemaPlanning(IntegrationTestCase):
 		parent = frappe.get_doc({"doctype": DOCTYPE})
 		parent.append("rows", {"code": "first"})
 		parent.insert(set_name="schema-record")
+		# A Property Setter bridges the dependency without declaring the same Custom Field twice.
 		middle = {
 			"id": "middle",
-			"type": "custom_field",
+			"type": "property_setter",
 			"policy": "default",
 			"depends_on": ["schema"],
-			"spec": self.schema(doctype=CHILD)["spec"],
+			"spec": {"doc_type": DOCTYPE, "property": "description", "value": "schema test"},
 		}
-		# A different resource bridges the dependency without declaring the same Custom Field twice.
-		middle["type"] = "property_setter"
-		middle["spec"] = {"doc_type": DOCTYPE, "property": "description", "value": "schema test"}
 		entries = [
 			self.schema(doctype=CHILD, fieldtype="Int"),
 			middle,
@@ -338,3 +337,20 @@ class TestSchemaPlanning(IntegrationTestCase):
 		execute(plan, self.handlers)
 		self.assertEqual(plan.unstable, [])
 		self.assertEqual(self.plan(*entries).writes, [])
+
+	def test_property_setters_are_read_once_per_plan(self):
+		documents = [
+			{**self.document(identity={"name": name}), "id": name}
+			for name in ("schema-record", "schema-record-2", "schema-record-3")
+		]
+		with patch.object(frappe.db, "get_values", wraps=frappe.db.get_values) as reads:
+			self.plan(self.schema(), *documents)
+		setters = [call for call in reads.call_args_list if call.args[:1] == ("Property Setter",)]
+		self.assertEqual(len(setters), 1)
+
+	def test_planning_metadata_refuses_field_lists(self):
+		meta = PlanningMeta(frappe.get_meta(DOCTYPE), [FieldEffect(DOCTYPE, FIELD, {"fieldtype": "Data"})])
+		self.assertEqual(meta.get_field(FIELD).fieldtype, "Data")
+		for name in ("fields", "get_valid_columns", "get"):
+			with self.subTest(name=name), self.assertRaisesRegex(AttributeError, "does not provide"):
+				getattr(meta, name)

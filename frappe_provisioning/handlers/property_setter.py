@@ -19,6 +19,7 @@ class PropertySetterHandler(Handler):
 
 	resource_type: ClassVar[str] = "property_setter"
 	order: ClassVar[int] = 20
+	changes_schema: ClassVar[bool] = True
 	identity_fields: ClassVar[tuple[str, ...]] = ("doc_type", "field_name", "property")
 	optional_identity_fields: ClassVar[tuple[str, ...]] = ("field_name",)
 

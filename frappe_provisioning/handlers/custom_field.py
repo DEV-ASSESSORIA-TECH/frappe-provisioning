@@ -14,6 +14,7 @@ class CustomFieldHandler(Handler):
 
 	resource_type: ClassVar[str] = "custom_field"
 	order: ClassVar[int] = 10
+	changes_schema: ClassVar[bool] = True
 	identity_fields: ClassVar[tuple[str, ...]] = ("dt", "fieldname")
 
 	def validate(self, spec: dict[str, Any]) -> list[str]:

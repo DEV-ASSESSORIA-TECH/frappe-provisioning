@@ -71,7 +71,8 @@ A handler subclasses `frappe_provisioning.engine.handler.Handler`:
 | `optional_identity_fields`         | Identity fields a spec may leave out.                                                                                                                             |
 | `validate(spec)`                   | Errors in the spec.                                                                                                                                               |
 | `key(spec)`                        | Identity of the resource.                                                                                                                                         |
-| `for_plan(effects)`                | Reader scoped to effects from explicit dependency ancestors; the base returns the same handler.                                                                   |
+| `changes_schema`                   | Whether writes of this type change metadata; later batches are reread after them. The base is `False`.                                                            |
+| `for_plan(effects, cache=)`        | Reader scoped to effects from explicit dependency ancestors. `cache` is shared by the readers of one plan. The base returns the same handler.                     |
 | `planning_effect(change)`          | Optional description of a schema write; the base returns `None`.                                                                                                  |
 | `read(spec)`                       | Current values of the compared attributes, or `None` if missing.                                                                                                  |
 | `resolved_identity(spec, current)` | Optional physical target identity; duplicate targets fail before writes.                                                                                          |
@@ -112,8 +113,8 @@ The public [Python API](api.md) supports selected consumer hooks and explicit ma
 
 ## Planning metadata
 
-`handlers/schema.py` contains immutable effect envelopes and per-resource metadata overlays. Native handlers describe planned Custom Field and Property Setter writes. The planner deduplicates transitive effects in execution order and passes them only to descendants. Document and Singleton readers use independent scoped copies; cached Frappe metadata and registered handlers are unchanged. Numeric reads use the stored schema, avoiding queries against future columns.
+`handlers/schema.py` contains immutable effect envelopes and per-resource metadata overlays. Native handlers describe planned Custom Field and Property Setter writes. The planner deduplicates transitive effects in execution order and passes them only to descendants. Document and Singleton readers use independent scoped copies; cached Frappe metadata and registered handlers are unchanged. One plan reads stored Property Setters once per DocType and builds one overlay per DocType and effect set. An overlay reflects planned fields only through `get_field`; members that list fields raise `AttributeError`. Numeric reads use the stored schema, avoiding queries against future columns.
 
-After the first schema write, the executor rereads later batches against native metadata. Runs without schema writes keep the ordinary read path. See [schema-aware dependencies](manifest-format.md#schema-aware-dependencies) for transactional limits.
+After the first write by a handler with `changes_schema`, the executor rereads later batches against native metadata. A handler that changes schema declares `changes_schema` even without `planning_effect`. Runs without schema writes keep the ordinary read path. See [schema-aware dependencies](manifest-format.md#schema-aware-dependencies) for transactional limits.
 
 Projected Custom Field attributes use native DocField storage coercion, so numeric flags declared as strings follow the same rules as apply. Property Setter values retain their explicit or inferred native property type.
