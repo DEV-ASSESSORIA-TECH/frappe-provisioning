@@ -4,7 +4,7 @@ Frappe Provisioning is a library with an optional coordinating Frappe app. Nativ
 
 ## Selected consumer hooks
 
-```python
+```python title="consumer_app/provisioning.py"
 from frappe_provisioning.api import Provisioner
 
 provisioner = Provisioner.from_apps("consumer_app")
@@ -18,7 +18,7 @@ Selection reads only the selected installed apps, in installation order. No argu
 
 ## Explicit configuration
 
-```python
+```python title="consumer_app/provisioning.py"
 from pathlib import Path
 from frappe_provisioning.api import ManifestSource, Provisioner, default_handlers
 
@@ -42,8 +42,36 @@ The app's Bench commands and `engine.plan()` / `engine.apply()` coordinate every
 
 `Provisioner.last_plan` is the plan of the latest apply attempt. It is reset before planning, stays `None` if planning fails, and remains available when execution raises. Exceptions keep their native types. A successful apply returns this same plan; calling `plan()` alone does not replace it.
 
-Before execution, `Plan.execution` and `Plan.applied` are `None`. Execution initializes `applied` to an empty list and updates it after each completed batch. `Plan.execution` is an `ExecutionState`, also exported by `frappe_provisioning.api`: `status` is running/completed/failed, `stage` is preflight/apply/verify, `current_batch` identifies resources at that stage, and `schema_attempted` conservatively records attempts by schema-changing handlers. Completed means execution finished; inspect `unstable` for drift.
+| Plan field         | How to interpret it                                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `violations`       | Initial planning violations; final verification does not replace this result.                                   |
+| `writes`           | Creates and updates proposed by the plan.                                                                       |
+| `unstable`         | Resources with unexpected differences after apply.                                                              |
+| `final_violations` | `validate` failures found after writes.                                                                         |
+| `applied`          | `None` before execution; then an initially empty list, updated after each completed batch. Not proof of commit. |
+| `execution`        | `None` before execution; then an `ExecutionState`, also exported by `frappe_provisioning.api`.                  |
 
-`applied` describes completed writes, not confirmed commits. If a batch fails internally, its individual writes are unknown: earlier batches remain in `applied`, and the failed batch remains identified without claiming all or none of it was written. `final_violations` records validate-policy failures after writes; initial `violations` stays unchanged.
+### Execution state
+
+| Field              | Values and meaning                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| `status`           | `running`, `completed` or `failed`. `completed` means execution ended; still inspect `unstable`. |
+| `stage`            | `preflight`, `apply` or `verify`.                                                                |
+| `current_batch`    | Resources in the active stage. If a batch fails internally, its individual writes are unknown.   |
+| `schema_attempted` | Conservative indication of a write attempt by a schema-changing handler.                         |
+
+Completed batches remain in `applied` when a later batch fails. The failed batch remains identified in `current_batch`, without claiming all or none of its resources were written.
+
+<div class="admonition warning" markdown>
+<p class="admonition-title">Applied does not mean committed</p>
 
 The CLI reports completed batches, the failure stage and the current batch. Rollback affects only the open transaction. After schema attempts, metadata and preceding writes may remain committed even when DDL fails. The library adds no commit, rollback or compensation and preserves dependency order. Native hooks and external handlers may also commit; a false `schema_attempted` is not a guarantee of atomicity.
+
+</div>
+
+<div class="admonition tip" markdown>
+<p class="admonition-title">Continue from here</p>
+
+See [CI/CD Integration](ci-cd-integration.md#embedded-only-consumers) for a wrapper with explicit transactions, or [troubleshooting](troubleshooting.md) to investigate failures.
+
+</div>

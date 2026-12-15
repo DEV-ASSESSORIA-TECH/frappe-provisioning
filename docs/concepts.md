@@ -1,6 +1,81 @@
 # Concepts
 
-Terms used in code, tests and documentation. Use these words and no synonyms. Add a term here before using it in code.
+A manifest declares the desired configuration. A plan compares that declaration with the site; apply executes the changes permitted by the policy.
+
+<div class="grid fp-concepts" markdown>
+
+<div class="card" markdown>
+
+**Manifest**
+
+A consumer-owned JSON file containing resource declarations.
+
+[Structure and policies](manifest-format.md)
+
+</div>
+
+<div class="card" markdown>
+
+**Resource**
+
+One configuration item: a field, property, document or Single.
+
+[Choose a type](resource-types.md)
+
+</div>
+
+<div class="card" markdown>
+
+**Handler**
+
+The implementation that validates, reads and writes one resource type.
+
+[Handler contract](architecture.md#handlers)
+
+</div>
+
+</div>
+
+## How they relate
+
+### From desired state to plan
+
+```mermaid
+%%{init: {"flowchart": {"curve": "basis", "rankSpacing": 20, "nodeSpacing": 24, "padding": 10, "wrappingWidth": 96, "minNodeWidth": 64}, "themeVariables": {"fontFamily": "Inter, Arial, sans-serif", "fontSize": "16px"}}}%%
+flowchart LR
+    accTitle: Planning without writes
+    accDescr: The manifest and current site state produce a plan without writing data.
+    inputs("Manifest + site"):::input --> plan("Plan"):::output
+    classDef input stroke:#3b82f6,stroke-width:1.5px
+    classDef process stroke-width:1.25px
+    classDef output stroke:#10b981,stroke-width:1.5px
+```
+
+A plan identifies creates, updates, unchanged resources and violations. **Drift** is the difference between the declaration and current state; the policy decides how to handle it.
+
+### From apply to verification
+
+```mermaid
+%%{init: {"flowchart": {"curve": "basis", "rankSpacing": 20, "nodeSpacing": 24, "padding": 10, "wrappingWidth": 96, "minNodeWidth": 64}, "themeVariables": {"fontFamily": "Inter, Arial, sans-serif", "fontSize": "16px"}}}%%
+flowchart LR
+    accTitle: Applying and verifying
+    accDescr: Apply recalculates the plan, executes permitted writes and verifies resources afterwards.
+    plan("Plan"):::input --> apply("Apply"):::process --> verify("Verify"):::output
+    classDef input stroke:#3b82f6,stroke-width:1.5px
+    classDef process stroke-width:1.25px
+    classDef output stroke:#10b981,stroke-width:1.5px
+```
+
+Before writing, `apply()` recalculates the plan. Afterwards it rereads resources to verify policies and detect instability.
+
+Consumers declare manifests and handlers through hooks or explicit sources. Embedded integrations choose when to call the API; the Frappe adapter reads only selected installed consumers.
+
+<div class="admonition warning" markdown>
+<p class="admonition-title">Scope and transactions</p>
+
+`managed` updates matching records without ownership tracking. Execution state describes progress and the active batch, not transaction durability.
+
+</div>
 
 ## Terms
 
@@ -36,30 +111,4 @@ Terms used in code, tests and documentation. Use these words and no synonyms. Ad
 | Ownership         | The record that a resource is managed by Frappe Provisioning, and by which consumer app.                                                              |
 | Drift             | A difference between a manifest and the site.                                                                                                         |
 
-## How they relate
-
-```mermaid
-flowchart TD
-    accTitle: Resource declarations
-    accDescr: Consumer apps declare manifests and handlers through hooks or explicit configuration. Manifests contain resources and each resource type has one handler.
-    app["Consumer app"] -->|configuration| manifests["Manifests"]
-    app -->|configuration| handlers["Handlers"]
-    manifests -->|contain| resources["Resources<br/>type + policy + optional ID/dependencies"]
-    handlers -->|one per| types["Resource type"]
-```
-
-```mermaid
-flowchart TD
-    accTitle: Planning and applying
-    accDescr: Manifests and site state are compared to produce a plan and identify drift. Applying the plan changes the site.
-    inputs["Manifests + site"] --> plan["Plan"]
-    inputs --> drift["Drift"]
-    plan --> apply["Apply"]
-    apply --> changes["Site changes"]
-```
-
-- A consumer app declares manifests and handlers; embedded integrations choose when to call the public API.
-- The engine receives explicit sources and handlers; the Frappe adapter reads selected installed consumers.
-- The managed policy updates matching existing resources without ownership tracking.
-
-Execution state records observed progress and the active batch; it does not establish transaction durability.
+Use the English terms in code without synonyms. Add a term to the English source before using it in code.

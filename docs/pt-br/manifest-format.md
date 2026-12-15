@@ -2,11 +2,18 @@
 
 Um manifest é um arquivo JSON distribuído por uma aplicação consumidora.
 
+<div class="admonition tip" markdown>
+<p class="admonition-title">Leitura da declaração</p>
+
+`type` escolhe o handler, `policy` determina como reagir ao estado encontrado e `spec` define a configuração. Use `id` e `depends_on` para pré-requisitos explícitos.
+
+</div>
+
 ## Declaração de manifests
 
 No `hooks.py` da aplicação consumidora:
 
-```python
+```python title="consumer_app/hooks.py"
 provisioning_manifests = ["manifests"]
 ```
 
@@ -21,7 +28,7 @@ As aplicações são lidas na ordem de instalação.
 
 ## Estrutura
 
-```json
+```json title="manifests/example.json"
 {
 	"policy": "managed",
 	"resources": [
@@ -76,7 +83,7 @@ O `id` opcional identifica uma declaração dentro da aplicação consumidora, e
 - Alvos repetidos, inclusive equivalências com e sem prefixo, alvos inexistentes, autorreferências e ciclos causam erro.
 - Todos os recursos carregados participam, inclusive os inalterados e os de validação. Uma violação bloqueia toda a aplicação.
 
-```json
+```json title="manifests/review.json"
 {
   "policy": "managed",
   "resources": [
@@ -113,7 +120,7 @@ Dependências garantem ordem de execução; não disponibilizam schema durante a
 
 Um documento ou Singleton pode usar Custom Fields declarados em ancestrais diretos ou transitivos de `depends_on`. O DocType continua exigindo admissão. Por exemplo, admitir `ToDo` antes de usar este manifest:
 
-```json
+```json title="manifests/schema.json"
 {
   "policy": "managed",
   "resources": [
@@ -148,3 +155,10 @@ Quando uma dependência é uma violação, um recurso dependente cuja leitura fa
 DDL no MariaDB pode confirmar escritas anteriores além das alterações de schema. Uma falha posterior não desfaz esses commits. O chamador controla a transação e a recuperação; nem o modo biblioteca nem o app prometem atomicidade entre schema e dados.
 
 Consultar [diagnóstico de execução](api.md#diagnostico-de-execucao) para etapas de falha, lotes incompletos e limites de rollback.
+
+<div class="admonition tip" markdown>
+<p class="admonition-title">Continue daqui</p>
+
+Escolha um dos [tipos de recurso](resource-types.md) para preencher `spec` ou adapte um [manifest das receitas](recipes.md).
+
+</div>

@@ -4,7 +4,7 @@ Frappe Provisioning é uma biblioteca com um app Frappe opcional para coordenaç
 
 ## Hooks dos consumidores selecionados
 
-```python
+```python title="consumer_app/provisioning.py"
 from frappe_provisioning.api import Provisioner
 
 provisioner = Provisioner.from_apps("consumer_app")
@@ -18,7 +18,7 @@ A seleção lê apenas apps instalados selecionados, na ordem de instalação. S
 
 ## Configuração explícita
 
-```python
+```python title="consumer_app/provisioning.py"
 from pathlib import Path
 from frappe_provisioning.api import ManifestSource, Provisioner, default_handlers
 
@@ -42,8 +42,36 @@ Comandos Bench do app e `engine.plan()` / `engine.apply()` coordenam todos os co
 
 `Provisioner.last_plan` é o plano da última tentativa de apply. Ele é reiniciado antes do planejamento, permanece `None` se o planejamento falhar e continua disponível quando a execução provoca uma exceção. Exceções preservam seus tipos nativos. Um apply concluído retorna esse mesmo plano; chamar apenas `plan()` não o substitui.
 
-Antes da execução, `Plan.execution` e `Plan.applied` são `None`. A execução inicia `applied` como lista vazia e o atualiza após cada lote concluído. `Plan.execution` é um `ExecutionState`, também exportado por `frappe_provisioning.api`: `status` é running/completed/failed, `stage` é preflight/apply/verify, `current_batch` identifica os recursos naquela etapa e `schema_attempted` registra conservadoramente tentativas de handlers que alteram schema. Completed significa que a execução terminou; consultar `unstable` para diferenças.
+| Campo do plano     | Como interpretar                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `violations`       | Violações do planejamento inicial; a verificação final não substitui esse resultado.                               |
+| `writes`           | Criações e atualizações propostas pelo plano.                                                                      |
+| `unstable`         | Recursos com diferenças inesperadas após a aplicação.                                                              |
+| `final_violations` | Falhas de `validate` encontradas depois das escritas.                                                              |
+| `applied`          | `None` antes da execução; depois, lista inicialmente vazia, atualizada a cada lote concluído. Não comprova commit. |
+| `execution`        | `None` antes da execução; depois, um `ExecutionState`, também exportado por `frappe_provisioning.api`.             |
 
-`applied` descreve escritas concluídas, não commits confirmados. Se um lote falha internamente, suas escritas individuais são desconhecidas: lotes anteriores permanecem em `applied` e o lote com falha fica identificado sem afirmar que tudo ou nada foi escrito. `final_violations` registra falhas de validate após escritas; `violations` inicial permanece inalterado.
+### Estado de execução
+
+| Campo              | Valores e significado                                                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `status`           | `running`, `completed` ou `failed`. `completed` indica término; ainda é preciso conferir `unstable`. |
+| `stage`            | `preflight`, `apply` ou `verify`.                                                                    |
+| `current_batch`    | Recursos da etapa ativa. Se o lote falha internamente, suas escritas individuais são desconhecidas.  |
+| `schema_attempted` | Indicação conservadora de tentativa de escrita por handler que altera schema.                        |
+
+Lotes concluídos permanecem em `applied` quando um lote posterior falha. O lote com falha fica identificado em `current_batch`, sem afirmar que todos ou nenhum de seus recursos foram escritos.
+
+<div class="admonition warning" markdown>
+<p class="admonition-title">Aplicado não significa confirmado</p>
 
 O CLI informa lotes concluídos, a etapa da falha e o lote atual. Rollback alcança somente a transação aberta. Após tentativas de schema, metadados e escritas anteriores podem permanecer confirmados mesmo se DDL falhar. A biblioteca não adiciona commit, rollback nem compensação e preserva a ordem de dependências. Hooks nativos e handlers externos também podem executar commit; `schema_attempted` falso não garante atomicidade.
+
+</div>
+
+<div class="admonition tip" markdown>
+<p class="admonition-title">Continue daqui</p>
+
+Consulte [integração CI/CD](ci-cd-integration.md#consumidores-somente-incorporados) para um wrapper com transação explícita ou [diagnóstico](troubleshooting.md) para analisar falhas.
+
+</div>

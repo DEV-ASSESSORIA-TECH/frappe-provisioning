@@ -2,13 +2,20 @@
 
 This guide automates provisioning in a **consumer's delivery pipeline**.
 
+<div class="admonition note" markdown>
+<p class="admonition-title">Validation goal</p>
+
+After apply, prove the plan has no remaining writes or violations. A plan that exits 0 alone does not prove convergence.
+
+</div>
+
 ## Validate on a disposable site
 
 Use an isolated Bench/site with the supported Frappe version, database and Redis. Install the consumer and its dependencies. For the CLI path, also register and install the Provisioning app. A complete Bench bootstrap is available in the project's [integration workflow](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/.github/workflows/ci.yml).
 
 Add this step after your existing Frappe pipeline has created that environment. Replace the Bench path, site and consumer package with your fixture values:
 
-```yaml
+```yaml title=".github/workflows/consumer-ci.yml"
 - name: Verify provisioning on a disposable site
   working-directory: /home/runner/frappe-bench
   env:
@@ -23,7 +30,7 @@ Add this step after your existing Frappe pipeline has created that environment. 
 
 The CLI collects every installed consumer. Keep only the intended fixtures on this test site. Put this read-only assertion in the consumer's `provisioning_ci.py`:
 
-```python
+```python title="consumer_app/provisioning_ci.py"
 from frappe_provisioning.api import Provisioner
 from frappe_provisioning.engine.resource import ProvisioningError
 
@@ -42,7 +49,7 @@ PR jobs should use disposable hosted runners or equally isolated runners without
 
 The coordinating app is unnecessary when the consumer owns invocation. In `consumer_app/provisioning_ci.py`, this wrapper owns its transaction explicitly:
 
-```python
+```python title="consumer_app/provisioning_ci.py"
 import frappe
 
 from frappe_provisioning.api import Provisioner
@@ -68,7 +75,7 @@ Call it with `bench --site "$SITE" execute consumer_app.provisioning_ci.apply_an
 
 Use a separate deployment job for a reviewed commit/tag, with an approved environment and deployment credentials unavailable to PRs. Install that exact consumer version and compatible dependencies first, perform required native migrations, then invoke one coordinator:
 
-```bash
+```bash title="Deployment job"
 set -euo pipefail
 bench --site "$SITE" provisioning plan
 bench --site "$SITE" provisioning apply

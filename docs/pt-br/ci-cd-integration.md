@@ -2,13 +2,20 @@
 
 Este guia automatiza o provisionamento na **esteira de entrega de um consumidor**.
 
+<div class="admonition note" markdown>
+<p class="admonition-title">Objetivo da verificação</p>
+
+Depois de aplicar, comprovar que o plano não tem escritas nem violações restantes. Um `plan` com saída 0, sozinho, não comprova convergência.
+
+</div>
+
 ## Valide em site descartável
 
 Use Bench/site isolados com Frappe compatível, banco e Redis. Instale o consumidor e suas dependências. Para o CLI, registre e instale também o app Provisioning. O [workflow de integração](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/.github/workflows/ci.yml) contém um bootstrap completo do Bench.
 
 Adicione esta etapa depois que sua esteira Frappe criar esse ambiente. Substitua caminho do Bench, site e pacote consumidor pelos valores de suas fixtures:
 
-```yaml
+```yaml title=".github/workflows/consumer-ci.yml"
 - name: Verify provisioning on a disposable site
   working-directory: /home/runner/frappe-bench
   env:
@@ -23,7 +30,7 @@ Adicione esta etapa depois que sua esteira Frappe criar esse ambiente. Substitua
 
 O CLI reúne todos os consumidores instalados. Mantenha somente as fixtures pretendidas nesse site. Coloque esta verificação sem escritas em `provisioning_ci.py` do consumidor:
 
-```python
+```python title="consumer_app/provisioning_ci.py"
 from frappe_provisioning.api import Provisioner
 from frappe_provisioning.engine.resource import ProvisioningError
 
@@ -42,7 +49,7 @@ Jobs de PR usam runners hospedados descartáveis ou isolamento equivalente, sem 
 
 O app coordenador é dispensável quando o consumidor controla o acionamento. Em `consumer_app/provisioning_ci.py`, este wrapper controla sua transação explicitamente:
 
-```python
+```python title="consumer_app/provisioning_ci.py"
 import frappe
 
 from frappe_provisioning.api import Provisioner
@@ -68,7 +75,7 @@ Chame com `bench --site "$SITE" execute consumer_app.provisioning_ci.apply_and_c
 
 Use job de deploy separado para commit/tag revisado, com ambiente aprovado e credenciais indisponíveis às PRs. Instale essa versão exata do consumidor e dependências compatíveis, execute as migrações nativas necessárias e acione um coordenador:
 
-```bash
+```bash title="Deployment job"
 set -euo pipefail
 bench --site "$SITE" provisioning plan
 bench --site "$SITE" provisioning apply

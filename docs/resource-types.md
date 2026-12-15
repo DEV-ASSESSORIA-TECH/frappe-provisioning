@@ -2,6 +2,50 @@
 
 Resource types shipped with Frappe Provisioning. Consumer apps can register more (see [architecture.md](architecture.md#handlers)).
 
+<div class="grid" markdown>
+
+<div class="card" markdown>
+
+**Custom Field**
+
+Add a field to an existing DocType.
+
+[`custom_field`](#custom_field)
+
+</div>
+
+<div class="card" markdown>
+
+**Property Setter**
+
+Override a field or DocType property.
+
+[`property_setter`](#property_setter)
+
+</div>
+
+<div class="card" markdown>
+
+**Document**
+
+Create or reconcile a record and its child tables.
+
+[`document`](#document)
+
+</div>
+
+<div class="card" markdown>
+
+**Single**
+
+Configure fields of a single-document DocType.
+
+[`singleton`](#singleton)
+
+</div>
+
+</div>
+
 ## `custom_field`
 
 A Custom Field. The spec uses the attributes of the Custom Field DocType.
@@ -68,7 +112,12 @@ A Property Setter: overrides one property of a DocType, or of one of its fields.
 
 Creates and partially configures ordinary documents through native ORM `insert()` and `save()`.
 
+<div class="admonition note" markdown>
+<p class="admonition-title">Admission is not permission</p>
+
 Consumer apps admit DocTypes through `provisioning_document_doctypes` in `hooks.py`. `Provisioner.from_apps()` combines admission from selected apps only; explicit handlers receive admission through `default_handlers(admitted_doctypes=...)`. No DocType is admitted by default. Admission does not grant permissions.
+
+</div>
 
 ```python
 provisioning_document_doctypes = ["Role"]
@@ -200,3 +249,10 @@ provisioning_document_doctypes = ["Print Settings"]
 Custom Field and Property Setter planning requires native DocType read permission before lookup. Existing records require document read permission and read access to every consulted field, including internally used `property_type`. An inaccessible record raises `PermissionError`; it is never treated as missing. Native insert/save permissions remain mandatory. Ownership is independent of these checks and remains in the roadmap.
 
 Property Setter properties must exist in the native DocField or DocType definition even when `property_type` is explicit. A field target must exist in the planning schema: a future Custom Field requires an explicit dependency ancestor. The actual target is checked again before create/update; invalid declarations cannot silently produce unused setters.
+
+<div class="admonition tip" markdown>
+<p class="admonition-title">Continue from here</p>
+
+Choose a [recipe manifest](recipes.md), or consult [troubleshooting](troubleshooting.md) if a declaration is rejected.
+
+</div>

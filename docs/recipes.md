@@ -2,9 +2,22 @@
 
 These manifests use native handlers. Register the manifest directory as in the [Quick Start](quick-start.md); each example is a separate choice, not a set of manifests to load together. Test on a disposable site and use the [resource reference](resource-types.md) for the complete contract.
 
+<div class="admonition tip" markdown>
+<p class="admonition-title">Choose by goal</p>
+
+- [Set a property on a declared Custom Field](#set-a-property-on-a-declared-custom-field)
+- [Seed a record while preserving later edits](#seed-a-record-while-preserving-later-edits)
+- [Configure a Single](#configure-a-single)
+- [Merge a child table](#merge-a-child-table)
+- [Scope an embedded invocation](#scope-an-embedded-invocation)
+
+</div>
+
 ## Set a property on a declared Custom Field
 
-```json
+**When to use:** Apply a property to a field created by another resource in the manifest.
+
+```json title="manifests/field-property.json"
 {
   "policy": "managed",
   "resources": [
@@ -34,11 +47,20 @@ These manifests use native handlers. Register the manifest directory as in the [
 
 The dependency makes the planned field available while validating the Property Setter. A handler's default priority alone does not provide dependency-scoped schema. Native permissions and valid property names remain mandatory.
 
+<div class="admonition success" markdown>
+<p class="admonition-title">Expected result</p>
+
+The field is created before its Property Setter; its `bold` property becomes `1`.
+
+</div>
+
 ## Seed a record while preserving later edits
+
+**When to use:** Seed a configuration without overwriting later edits.
 
 Admit `Role` in `provisioning_document_doctypes`:
 
-```json
+```json title="manifests/initial-role.json"
 {
   "resources": [
     {
@@ -56,11 +78,20 @@ Admit `Role` in `provisioning_document_doctypes`:
 
 The unique role name locates the record. An existing record is preserved, including its declared values. Change the policy to `managed` only when subsequent applies should reconcile those values. Use `validate` when the record must already exist and match.
 
+<div class="admonition success" markdown>
+<p class="admonition-title">Expected result</p>
+
+If missing, the role is created with `desk_access` equal to `1`; an existing role stays untouched.
+
+</div>
+
 ## Configure a Single
+
+**When to use:** Manage a value in Single settings.
 
 Admit `Print Settings`. Changing a Single affects the site, so choose the values deliberately:
 
-```json
+```json title="manifests/print-settings.json"
 {
   "resources": [
     {
@@ -77,11 +108,20 @@ Admit `Print Settings`. Changing a Single affects the site, so choose the values
 
 Only `with_letterhead` is managed. A Single logically exists even before values are persisted; `default` therefore preserves it instead of initializing it.
 
+<div class="admonition success" markdown>
+<p class="admonition-title">Expected result</p>
+
+`with_letterhead` converges to `1`, preserving omitted fields.
+
+</div>
+
 ## Merge a child table
+
+**When to use:** Add or update declared rows while preserving other rows.
 
 Admit `User`. This example uses the existing `Administrator` only on a disposable site; choose an existing test user when adapting it. Only the table is managed, not credentials or identity fields:
 
-```json
+```json title="manifests/user-modules.json"
 {
   "policy": "managed",
   "resources": [
@@ -106,11 +146,20 @@ Admit `User`. This example uses the existing `Administrator` only on a disposabl
 
 `merge` adds missing keys and updates declared fields, preserving undeclared rows. `append` adds only missing keys and preserves existing rows completely. `replace` makes membership and order authoritative and can remove rows. All require explicit opt-in; omitted tables are untouched. See [child tables](resource-types.md#child-tables).
 
+<div class="admonition success" markdown>
+<p class="admonition-title">Expected result</p>
+
+The table contains a row for module `Core`; undeclared rows remain.
+
+</div>
+
 ## Scope an embedded invocation
+
+**When to use:** Plan only the consumers selected by the caller.
 
 Inside an initialized and connected Frappe context:
 
-```python
+```python title="consumer_app/provisioning.py"
 from frappe_provisioning.api import Provisioner
 
 provisioner = Provisioner.from_apps("consumer_app")
@@ -118,3 +167,17 @@ plan = provisioner.plan()
 ```
 
 Only selected installed consumers contribute manifests, handlers and admission. Dependencies outside the selection fail instead of including another consumer implicitly. Use [explicit sources and handlers](api.md#explicit-configuration) when discovery is inappropriate; the library never commits automatically.
+
+<div class="admonition success" markdown>
+<p class="admonition-title">Expected result</p>
+
+`plan()` considers only selected apps and performs no site writes.
+
+</div>
+
+<div class="admonition tip" markdown>
+<p class="admonition-title">Continue from here</p>
+
+See the [manifest format](manifest-format.md) for policies and dependencies, and the [Python API](api.md) for explicit configuration.
+
+</div>

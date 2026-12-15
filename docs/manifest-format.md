@@ -2,11 +2,18 @@
 
 A manifest is a JSON file shipped by a consumer app.
 
+<div class="admonition tip" markdown>
+<p class="admonition-title">Reading a declaration</p>
+
+`type` selects the handler, `policy` determines how to react to current state, and `spec` defines the configuration. Use `id` and `depends_on` for explicit prerequisites.
+
+</div>
+
 ## Declaring manifests
 
 In the consumer app's `hooks.py`:
 
-```python
+```python title="consumer_app/hooks.py"
 provisioning_manifests = ["manifests"]
 ```
 
@@ -21,7 +28,7 @@ Apps are read in installation order.
 
 ## Structure
 
-```json
+```json title="manifests/example.json"
 {
 	"policy": "managed",
 	"resources": [
@@ -76,7 +83,7 @@ An optional `id` identifies a declaration within its consumer app, across manife
 - Repeated targets (including qualified/unqualified aliases), missing targets, self-dependencies and cycles are errors.
 - Every loaded resource participates, including unchanged and validate-only resources. A violation blocks the complete apply.
 
-```json
+```json title="manifests/review.json"
 {
   "policy": "managed",
   "resources": [
@@ -113,7 +120,7 @@ Dependencies guarantee execution order; they do not make schema available during
 
 A document or Singleton can use Custom Fields declared in its direct or transitive `depends_on` ancestors. The DocType still requires admission. For example, admit `ToDo` before using this manifest:
 
-```json
+```json title="manifests/schema.json"
 {
   "policy": "managed",
   "resources": [
@@ -148,3 +155,10 @@ When a dependency is a violation, a dependent resource whose read fails reports 
 MariaDB DDL can commit preceding writes as well as schema changes. A later failure does not roll back those commits. The caller owns the transaction and recovery; neither library mode nor the app promises an atomic schema-and-data operation.
 
 See [execution diagnostics](api.md#execution-diagnostics) for failure stages, incomplete batches and rollback limits.
+
+<div class="admonition tip" markdown>
+<p class="admonition-title">Continue from here</p>
+
+Choose a [resource type](resource-types.md) to fill in `spec`, or adapt a [recipe manifest](recipes.md).
+
+</div>

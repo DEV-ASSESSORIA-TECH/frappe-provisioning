@@ -2,6 +2,17 @@
 
 Comece com `bench --site <site> provisioning plan`. Preserve o identificador completo da origem (`app:path#index`) ao relatar um erro. Remova valores sensíveis dos relatórios antes de compartilhá-los.
 
+<div class="admonition tip" markdown>
+<p class="admonition-title">Encontre pelo sintoma</p>
+
+- [Comando indisponível ou nenhum manifest encontrado](#comando-indisponivel-ou-nenhum-manifest-encontrado)
+- [Declarações ou dependências inválidas](#declaracoes-ou-dependencias-invalidas)
+- [Permissão negada](#permissao-negada)
+- [Código de saída 1](#codigo-de-saida-1)
+- [Aplicação falha após alterar schema](#aplicacao-falha-apos-alterar-schema)
+
+</div>
+
 ## Comando indisponível ou nenhum manifest encontrado
 
 | Sintoma                             | Verificação                                                                                                                                                         |
@@ -42,7 +53,13 @@ A biblioteca preserva exceções nativas e deixa as transações com o chamador.
 
 ## Aplicação falha após alterar schema
 
-O MariaDB pode confirmar metadados de Custom Field ou Property Setter e escritas anteriores antes de executar `ALTER TABLE`. Mesmo uma alteração que falha pode deixar esses registros persistidos. O rollback do CLI alcança somente a transação aberta.
+O <div class="admonition warning" markdown>
+
+<p class="admonition-title">Não presuma reversão completa</p>
+
+MariaDB pode confirmar metadados de Custom Field ou Property Setter e escritas anteriores antes de executar `ALTER TABLE`. Mesmo uma alteração que falha pode deixar esses registros persistidos. O rollback do CLI alcança somente a transação aberta.
+
+</div>
 
 1. Preserve a exceção e o relatório. `current_batch` pode estar parcial; lotes `applied` concluídos não comprovam commits individuais.
 1. Inspecione registros, metadados nativos e schema físico em reprodução descartável ou por administração autorizada.
@@ -52,4 +69,9 @@ Criações ou atualizações restantes no plano podem ser divergências esperada
 
 ## Relate um problema reproduzível
 
+<details class="note" markdown>
+<summary>O que incluir no relato</summary>
+
 Inclua versões do pacote e Frappe, modo de adoção, manifest mínimo e dependências, comando/código de saída, exceção e relatório. Reproduza problemas de schema somente em site descartável. [Relatos sensíveis de segurança](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/security/policy) seguem a política do repositório.
+
+</details>

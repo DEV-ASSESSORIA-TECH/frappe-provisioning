@@ -2,22 +2,35 @@
 
 ## Fluxo
 
+### Preparação e planejamento
+
 ```mermaid
-flowchart TD
-    accTitle: Provisioning engine flow
-    accDescr: Installed-app hooks register handlers and manifests. Validated resources and handlers feed the planner. The executor applies planned changes through handler create and update methods.
-    hooks["Hooks of installed apps"] -->|provisioning_handlers| registry["Registry"]
-    hooks -->|provisioning_manifests| manifest["Manifest"]
-    explicit["Explicit sources and registrations"] --> registry
-    explicit --> manifest
-    registry --> handlers["One handler per resource type"]
-    manifest --> resources["Resources<br/>validated and keyed"]
-    handlers --> planner["Planner<br/>handler.read + handler.compare + policy"]
-    resources --> planner
-    planner --> plan["Plan"]
-    plan --> executor["Executor"]
-    executor --> writes["handler.create / handler.update"]
+%%{init: {"flowchart": {"curve": "basis", "rankSpacing": 20, "nodeSpacing": 24, "padding": 10, "wrappingWidth": 96, "minNodeWidth": 64}, "themeVariables": {"fontFamily": "Inter, Arial, sans-serif", "fontSize": "16px"}}}%%
+flowchart LR
+    accTitle: Entradas e planejamento
+    accDescr: Hooks ou fontes explícitas fornecem manifests e handlers; recursos validados alimentam o planejador.
+    inputs("Entradas"):::input --> resources("Validação"):::process --> plan("Plano"):::output
+    classDef input stroke:#3b82f6,stroke-width:1.5px
+    classDef process stroke-width:1.25px
+    classDef output stroke:#10b981,stroke-width:1.5px
 ```
+
+A descoberta transforma hooks em fontes e registros explícitos. O registro escolhe um handler por tipo; o leitor carrega manifests, valida recursos e resolve suas chaves. O planejador combina `read`, `compare` e a política, sem escrever.
+
+### Aplicação e verificação
+
+```mermaid
+%%{init: {"flowchart": {"curve": "basis", "rankSpacing": 20, "nodeSpacing": 24, "padding": 10, "wrappingWidth": 96, "minNodeWidth": 64}, "themeVariables": {"fontFamily": "Inter, Arial, sans-serif", "fontSize": "16px"}}}%%
+flowchart LR
+    accTitle: Execução do plano recalculado
+    accDescr: O executor grava lotes na ordem de dependências e verifica as políticas finais.
+    plan("Plano"):::input --> writes("Escritas"):::process --> verify("Releitura"):::output
+    classDef input stroke:#3b82f6,stroke-width:1.5px
+    classDef process stroke-width:1.25px
+    classDef output stroke:#10b981,stroke-width:1.5px
+```
+
+O executor chama `create` e `update` por lotes. A [verificação final](#verificacao-final-das-politicas) relê os recursos e registra violações e instabilidade.
 
 ## Módulos
 
@@ -43,7 +56,7 @@ flowchart TD
 
 A [referência da API](api.md) descreve os dois modos e a configuração explícita.
 
-```python
+```python title="consumer_app/provisioning.py"
 from frappe_provisioning import engine
 
 plan = engine.plan()  # compares manifests with the site
@@ -85,7 +98,7 @@ Um handler herda de `frappe_provisioning.engine.handler.Handler`:
 
 Os handlers são registrados em `hooks.py`:
 
-```python
+```python title="consumer_app/hooks.py"
 provisioning_handlers = {"my_type": "my_app.provisioning.MyTypeHandler"}
 ```
 

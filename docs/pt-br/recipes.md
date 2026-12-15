@@ -2,9 +2,22 @@
 
 Estes manifests usam os handlers nativos. Registre o diretório conforme o [início rápido](quick-start.md); cada exemplo é uma opção separada, não um conjunto para carregar simultaneamente. Teste em site descartável e consulte a [referência dos recursos](resource-types.md) para o contrato completo.
 
+<div class="admonition tip" markdown>
+<p class="admonition-title">Escolha pelo objetivo</p>
+
+- [Defina uma propriedade de um Custom Field declarado](#defina-uma-propriedade-de-um-custom-field-declarado)
+- [Inicialize um registro preservando edições posteriores](#inicialize-um-registro-preservando-edicoes-posteriores)
+- [Configure um Single](#configure-um-single)
+- [Mescle uma tabela filha](#mescle-uma-tabela-filha)
+- [Delimite uma chamada incorporada](#delimite-uma-chamada-incorporada)
+
+</div>
+
 ## Defina uma propriedade de um Custom Field declarado
 
-```json
+**Quando usar:** Aplicar uma propriedade a um campo criado por outro recurso do mesmo manifest.
+
+```json title="manifests/field-property.json"
 {
   "policy": "managed",
   "resources": [
@@ -34,11 +47,20 @@ Estes manifests usam os handlers nativos. Registre o diretório conforme o [iní
 
 A dependência disponibiliza o campo planejado durante a validação do Property Setter. A prioridade padrão do handler não oferece schema de dependências por si só. Permissões nativas e propriedades válidas continuam obrigatórias.
 
+<div class="admonition success" markdown>
+<p class="admonition-title">Resultado esperado</p>
+
+O campo é criado antes do Property Setter; sua propriedade `bold` fica em `1`.
+
+</div>
+
 ## Inicialize um registro preservando edições posteriores
+
+**Quando usar:** Criar uma configuração inicial sem sobrescrever edições posteriores.
 
 Admita `Role` em `provisioning_document_doctypes`:
 
-```json
+```json title="manifests/initial-role.json"
 {
   "resources": [
     {
@@ -56,11 +78,20 @@ Admita `Role` em `provisioning_document_doctypes`:
 
 O nome único do papel localiza o registro. Um registro existente é preservado, inclusive nos atributos declarados. Troque a política para `managed` somente quando aplicações posteriores devem reconciliar esses atributos. Use `validate` quando o registro já deve existir e corresponder à declaração.
 
+<div class="admonition success" markdown>
+<p class="admonition-title">Resultado esperado</p>
+
+Se ausente, o papel é criado com `desk_access` igual a `1`; se já existe, permanece intacto.
+
+</div>
+
 ## Configure um Single
+
+**Quando usar:** Gerenciar um valor nas configurações de um Single.
 
 Admita `Print Settings`. Alterar um Single afeta o site; escolha os valores deliberadamente:
 
-```json
+```json title="manifests/print-settings.json"
 {
   "resources": [
     {
@@ -77,11 +108,20 @@ Admita `Print Settings`. Alterar um Single afeta o site; escolha os valores deli
 
 Somente `with_letterhead` é gerenciado. Um Single existe logicamente mesmo antes de persistir valores; por isso `default` o preserva em vez de inicializá-lo.
 
+<div class="admonition success" markdown>
+<p class="admonition-title">Resultado esperado</p>
+
+O valor de `with_letterhead` converge para `1`, preservando campos omitidos.
+
+</div>
+
 ## Mescle uma tabela filha
+
+**Quando usar:** Adicionar ou atualizar linhas declaradas preservando as demais.
 
 Admita `User`. Este exemplo usa o `Administrator` existente somente em site descartável; escolha um usuário de teste existente ao adaptá-lo. Somente a tabela é gerenciada, sem credenciais ou campos de identidade:
 
-```json
+```json title="manifests/user-modules.json"
 {
   "policy": "managed",
   "resources": [
@@ -106,11 +146,20 @@ Admita `User`. Este exemplo usa o `Administrator` existente somente em site desc
 
 `merge` adiciona chaves ausentes e atualiza atributos declarados, preservando linhas não declaradas. `append` adiciona somente chaves ausentes e preserva inteiramente as linhas existentes. `replace` torna composição e ordem autoritativas e pode remover linhas. Todas exigem opção explícita; tabelas omitidas permanecem intactas. Consulte [tabelas filhas](resource-types.md#tabelas-filhas).
 
+<div class="admonition success" markdown>
+<p class="admonition-title">Resultado esperado</p>
+
+A tabela contém uma linha para o módulo `Core`; linhas não declaradas permanecem.
+
+</div>
+
 ## Delimite uma chamada incorporada
+
+**Quando usar:** Planejar somente os consumidores escolhidos pelo chamador.
 
 Dentro de um contexto Frappe inicializado e conectado:
 
-```python
+```python title="consumer_app/provisioning.py"
 from frappe_provisioning.api import Provisioner
 
 provisioner = Provisioner.from_apps("consumer_app")
@@ -118,3 +167,17 @@ plan = provisioner.plan()
 ```
 
 Somente os consumidores instalados selecionados fornecem manifests, handlers e admissão. Dependências fora da seleção causam erro, sem incluir outros consumidores implicitamente. Use [fontes e handlers explícitos](api.md#configuracao-explicita) quando a descoberta não for adequada; a biblioteca nunca confirma transações automaticamente.
+
+<div class="admonition success" markdown>
+<p class="admonition-title">Resultado esperado</p>
+
+`plan()` considera apenas os apps selecionados e não escreve no site.
+
+</div>
+
+<div class="admonition tip" markdown>
+<p class="admonition-title">Continue daqui</p>
+
+Consulte o [formato dos manifests](manifest-format.md) para políticas e dependências e a [API Python](api.md) para configuração explícita.
+
+</div>

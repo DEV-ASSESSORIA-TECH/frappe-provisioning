@@ -2,6 +2,50 @@
 
 Tipos incluídos no Frappe Provisioning. Aplicações consumidoras podem registrar outros; consultar [arquitetura](architecture.md#handlers).
 
+<div class="grid" markdown>
+
+<div class="card" markdown>
+
+**Custom Field**
+
+Adicione um campo a um DocType existente.
+
+[`custom_field`](#custom_field)
+
+</div>
+
+<div class="card" markdown>
+
+**Property Setter**
+
+Altere uma propriedade de campo ou DocType.
+
+[`property_setter`](#property_setter)
+
+</div>
+
+<div class="card" markdown>
+
+**Documento**
+
+Crie ou reconcilie um registro e suas tabelas filhas.
+
+[`document`](#document)
+
+</div>
+
+<div class="card" markdown>
+
+**Single**
+
+Configure os campos de um DocType de documento único.
+
+[`singleton`](#singleton)
+
+</div>
+
+</div>
+
 ## `custom_field`
 
 Um Custom Field. A spec utiliza os atributos do DocType Custom Field.
@@ -68,7 +112,12 @@ Um Property Setter: substitui uma propriedade de um DocType ou de um de seus cam
 
 Cria e configura parcialmente documentos comuns pelo ORM nativo com `insert()` e `save()`.
 
+<div class="admonition note" markdown>
+<p class="admonition-title">Admissão não é permissão</p>
+
 Aplicações consumidoras admitem DocTypes por `provisioning_document_doctypes` em `hooks.py`. `Provisioner.from_apps()` combina admissão apenas dos apps selecionados; handlers explícitos recebem admissão por `default_handlers(admitted_doctypes=...)`. Nenhum DocType é admitido por padrão. A admissão não concede permissões.
+
+</div>
 
 ```python
 provisioning_document_doctypes = ["Role"]
@@ -200,3 +249,10 @@ provisioning_document_doctypes = ["Print Settings"]
 O planejamento de Custom Field e Property Setter exige permissão nativa de leitura do DocType antes da busca. Registros existentes exigem permissão de leitura do documento e de cada campo consultado, incluindo `property_type` usado internamente. Um registro inacessível provoca `PermissionError`; nunca é tratado como ausente. Permissões nativas de insert/save permanecem obrigatórias. Ownership é independente destas verificações e permanece no roadmap.
 
 Propriedades de Property Setter precisam existir na definição nativa de DocField ou DocType mesmo com `property_type` explícito. O campo-alvo precisa existir no schema de planejamento: um Custom Field futuro exige ancestral de dependência explícito. O alvo real é verificado novamente antes de create/update; declarações inválidas não podem produzir setters sem uso silenciosamente.
+
+<div class="admonition tip" markdown>
+<p class="admonition-title">Continue daqui</p>
+
+Escolha um [manifest das receitas](recipes.md) ou consulte [diagnóstico](troubleshooting.md) se uma declaração for rejeitada.
+
+</div>

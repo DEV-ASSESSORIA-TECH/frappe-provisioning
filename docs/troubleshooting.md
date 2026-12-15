@@ -2,6 +2,17 @@
 
 Start with `bench --site <site> provisioning plan`. Keep the full source identifier (`app:path#index`) when reporting an error. Remove sensitive values from reports before sharing them.
 
+<div class="admonition tip" markdown>
+<p class="admonition-title">Find your symptom</p>
+
+- [Command unavailable or no manifests found](#command-unavailable-or-no-manifests-found)
+- [Invalid declarations or dependencies](#invalid-declarations-or-dependencies)
+- [Permission denied](#permission-denied)
+- [Exit code 1](#exit-code-1)
+- [Failed apply after a schema change](#failed-apply-after-a-schema-change)
+
+</div>
+
 ## Command unavailable or no manifests found
 
 | Symptom                            | Check                                                                                                                                                              |
@@ -42,7 +53,12 @@ The library raises native exceptions unchanged and leaves transaction handling t
 
 ## Failed apply after a schema change
 
+<div class="admonition warning" markdown>
+<p class="admonition-title">Do not assume complete reversal</p>
+
 MariaDB may commit Custom Field or Property Setter metadata and preceding writes before `ALTER TABLE` runs. Even a failed alteration can leave those records persisted. The CLI's rollback reaches only the open transaction.
+
+</div>
 
 1. Save the exception and execution report. `current_batch` can be partial; completed `applied` batches are not proof of individual commits.
 1. Inspect the actual records, native metadata and physical schema on a disposable reproduction or through authorized administration.
@@ -52,4 +68,9 @@ A remaining create or update in a plan can be expected drift. Unexpected instabi
 
 ## Report a reproducible issue
 
+<details class="note" markdown>
+<summary>What to include in a report</summary>
+
 Include the package/Frappe versions, adoption mode, minimal manifest and dependencies, command/exit code, exception and execution report. Reproduce schema problems only on a disposable site. [Security-sensitive reports](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/security/policy) follow the repository security policy.
+
+</details>

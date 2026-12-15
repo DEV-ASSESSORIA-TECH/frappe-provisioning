@@ -1,6 +1,81 @@
 # Conceitos
 
-Termos usados no código, nos testes e na documentação. No código, utilizar os termos em inglês, sem sinônimos. Adicionar o termo à fonte em inglês antes de utilizá-lo no código.
+O manifest declara a configuração desejada. O plano compara essa declaração com o site; a aplicação executa as mudanças permitidas pela política.
+
+<div class="grid fp-concepts" markdown>
+
+<div class="card" markdown>
+
+**Manifest**
+
+Arquivo JSON do consumidor com declarações de recursos.
+
+[Estrutura e políticas](manifest-format.md)
+
+</div>
+
+<div class="card" markdown>
+
+**Recurso**
+
+Uma configuração: campo, propriedade, documento ou Single.
+
+[Escolher um tipo](resource-types.md)
+
+</div>
+
+<div class="card" markdown>
+
+**Handler**
+
+Implementação que valida, lê e escreve um tipo de recurso.
+
+[Contrato dos handlers](architecture.md#handlers)
+
+</div>
+
+</div>
+
+## Relações
+
+### Do estado desejado ao plano
+
+```mermaid
+%%{init: {"flowchart": {"curve": "basis", "rankSpacing": 20, "nodeSpacing": 24, "padding": 10, "wrappingWidth": 96, "minNodeWidth": 64}, "themeVariables": {"fontFamily": "Inter, Arial, sans-serif", "fontSize": "16px"}}}%%
+flowchart LR
+    accTitle: Planejamento sem escritas
+    accDescr: O manifest e o estado atual do site produzem um plano, sem gravar dados.
+    inputs("Manifest + site"):::input --> plan("Plano"):::output
+    classDef input stroke:#3b82f6,stroke-width:1.5px
+    classDef process stroke-width:1.25px
+    classDef output stroke:#10b981,stroke-width:1.5px
+```
+
+O plano identifica criações, atualizações, recursos inalterados e violações. **Divergência** é a diferença entre declaração e estado atual; a política decide o que fazer com ela.
+
+### Da aplicação à verificação
+
+```mermaid
+%%{init: {"flowchart": {"curve": "basis", "rankSpacing": 20, "nodeSpacing": 24, "padding": 10, "wrappingWidth": 96, "minNodeWidth": 64}, "themeVariables": {"fontFamily": "Inter, Arial, sans-serif", "fontSize": "16px"}}}%%
+flowchart LR
+    accTitle: Aplicação e verificação
+    accDescr: Apply recalcula o plano, executa escritas permitidas e verifica os recursos ao final.
+    plan("Plano"):::input --> apply("Aplicar"):::process --> verify("Conferir"):::output
+    classDef input stroke:#3b82f6,stroke-width:1.5px
+    classDef process stroke-width:1.25px
+    classDef output stroke:#10b981,stroke-width:1.5px
+```
+
+Antes de escrever, `apply()` recalcula o plano. Ao final, relê os recursos para verificar políticas e detectar instabilidade.
+
+O consumidor declara manifests e handlers por hooks ou fontes explícitas. O modo incorporado escolhe quando chamar a API; o adaptador Frappe lê apenas os consumidores instalados selecionados.
+
+<div class="admonition warning" markdown>
+<p class="admonition-title">Escopo e transações</p>
+
+`managed` atualiza registros correspondentes sem rastrear ownership. O estado de execução descreve progresso e o lote ativo, não a durabilidade da transação.
+
+</div>
 
 ## Termos
 
@@ -36,32 +111,4 @@ Termos usados no código, nos testes e na documentação. No código, utilizar o
 | Ownership — propriedade                     | Registro de que um recurso é gerenciado pelo Frappe Provisioning e de sua aplicação consumidora.                                               |
 | Drift — divergência                         | Diferença entre um manifest e o site.                                                                                                          |
 
-## Relações
-
-Os identificadores do diagrama mantêm a terminologia utilizada no código.
-
-```mermaid
-flowchart TD
-    accTitle: Resource declarations
-    accDescr: Consumer apps declare manifests and handlers through hooks. Manifests contain resources and each resource type has one handler.
-    app["Consumer app"] -->|configuração| manifests["Manifests"]
-    app -->|configuração| handlers["Handlers"]
-    manifests -->|contain| resources["Resources<br/>type + policy + optional ID/dependencies"]
-    handlers -->|one per| types["Resource type"]
-```
-
-```mermaid
-flowchart TD
-    accTitle: Planning and applying
-    accDescr: Manifests and site state are compared to produce a plan and identify drift. Applying the plan changes the site.
-    inputs["Manifests + site"] --> plan["Plan"]
-    inputs --> drift["Drift"]
-    plan --> apply["Apply"]
-    apply --> changes["Site changes"]
-```
-
-- A aplicação consumidora declara manifests e handlers; integrações incorporadas escolhem quando chamar a API pública.
-- O motor recebe fontes e handlers explícitos; o adaptador Frappe lê consumidores instalados selecionados.
-- A política `managed` atualiza recursos existentes correspondentes sem rastrear propriedade.
-
-O estado da execução registra progresso observado e o lote ativo; não estabelece a durabilidade da transação.
+No código, utilize os termos em inglês, sem sinônimos. Adicione termos à fonte em inglês antes de utilizá-los no código.
