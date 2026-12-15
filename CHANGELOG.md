@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.3.1](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.3.0...v0.3.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **ci:** verify terminal job evidence when status lags ([bc27022](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/bc270226b273e43bb0a4f5c4d69ab1217cca26ba))
+* **docs:** validate titled examples and nested Markdown ([070fa03](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/070fa030a74ba9a5d6b53d6fbd22c281b5d00e0f))
+* **release:** publish merged releases through one verified workflow ([dff986d](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/dff986d5e1c99e85899017b42f6d8575f042dc16))
+
+
+### Documentation
+
+* add practical adoption and CI/CD guides ([ee4a2a3](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/ee4a2a3daa9e0e7e6894e90902404d4cae6b6d85))
+* brand the landing pages and clarify navigation hierarchy ([d61c0c5](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/d61c0c5ebff9c4f80492271676e3aae87e341272))
+* improve guide layouts and simplify diagrams ([e416c39](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/e416c393e7231abedaf44fd2a3c67a77c672f86d))
+* **readme:** add branded demo and maintainer credits ([9cd1dac](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/9cd1dac93b2ef690d62129dc81f48f148e410155))
+* **readme:** link published documentation and simplify credits ([158355f](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/158355f953af0cec6d5ebdcd521c5be9efa52602))
+* **roadmap:** add concise export and resource lifecycle goals ([e0aeece](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/e0aeece1b0a42778e630ef0a39ae384cb03ec0c1))
+* **roadmap:** confirm validated capabilities and remove repository operations ([e3eeb14](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/e3eeb142192890fef7b5d9c0ffa86f47f849b110))
+* simplify automation and clarify adoption paths ([d578448](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/d578448220ee8a10d4b4ca2e742f81753c53daeb))
+
 ## [0.3.0](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.2.0...v0.3.0) (2026-12-15)
 
 
