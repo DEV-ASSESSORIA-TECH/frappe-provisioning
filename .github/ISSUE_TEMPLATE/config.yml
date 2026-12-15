@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation and troubleshooting
+    url: https://dev-assessoria-tech.github.io/frappe-provisioning/
+    about: Read the guides and recipes before opening a question or report.
+  - name: Report a security vulnerability privately
+    url: https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/security/advisories/new
+    about: Use private reporting for vulnerabilities. Do not include security details in a public issue.

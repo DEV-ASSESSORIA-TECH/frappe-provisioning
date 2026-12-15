@@ -2,6 +2,21 @@
 
 This page is the single source of the project's conventions.
 
+## Report a problem or suggest an improvement
+
+Use the [issue chooser](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/issues/new/choose) for bug reports and feature requests. Search existing issues and the [documentation](https://dev-assessoria-tech.github.io/frappe-provisioning/) first. General questions can use a blank issue.
+
+Include the affected versions, adoption mode and a minimal reproduction when reporting a bug. Remove credentials, personal data and private site information from logs and examples. Security vulnerabilities follow [SECURITY.md](SECURITY.md), not public issues.
+
+## Submit a pull request
+
+1. Fork the repository and create a focused branch from the current `main`.
+1. Make the change, add relevant tests and update English/Portuguese documentation when public behavior changes.
+1. Run the [relevant checks](#standalone-checks) and record their results.
+1. Open a PR against `main` with a Conventional Commit title. Complete the PR template and link a related issue when applicable.
+
+Small fixes can go straight to a PR. An issue is useful for discussing the scope of larger behavior changes before implementation.
+
 ## Development setup
 
 ```bash
@@ -57,7 +72,7 @@ On Frappe v16, `--test-category all` explicitly selects all test categories. Omi
 
 ## Git
 
-- Commits go directly to `main`.
+- Maintainer commits go directly to `main`.
 - External contributions arrive as pull requests against `main`.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`.
   - Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`.

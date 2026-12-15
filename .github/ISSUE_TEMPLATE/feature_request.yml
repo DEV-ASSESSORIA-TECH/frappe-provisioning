@@ -1,0 +1,28 @@
+name: Feature request
+description: Propose a reusable provisioning improvement.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [roadmap](https://dev-assessoria-tech.github.io/frappe-provisioning/roadmap/) and existing issues first.
+        Describe a reusable provisioning need. Consumer-specific business rules belong in the consumer app.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: Describe what is difficult or impossible with the current behavior and who would benefit.
+    validations:
+      required: true
+  - type: textarea
+    id: proposed_behavior
+    attributes:
+      label: Proposed behavior
+      description: Explain the desired result. A small manifest or API example is helpful; a complete technical design is not required.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Optional existing APIs, hooks, workflows or approaches you have considered.

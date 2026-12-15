@@ -1,0 +1,56 @@
+name: Bug report
+description: Report a reproducible problem with provisioning, documentation or tooling.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [troubleshooting guide](https://dev-assessoria-tech.github.io/frappe-provisioning/troubleshooting/) and existing issues first.
+        Remove credentials, personal data and private site information from examples and logs.
+        Report vulnerabilities through [private security reporting](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/security/advisories/new), not a public issue.
+  - type: dropdown
+    id: adoption_mode
+    attributes:
+      label: Adoption mode
+      options:
+        - Coordinating Frappe app
+        - Embedded Python library
+        - Both modes
+        - Documentation or repository tooling
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Provisioning and Frappe versions
+      description: Include versions or commits. For documentation or tooling, identify the relevant version or commit.
+      placeholder: 'Provisioning: ...; Frappe: ...'
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Provide the smallest reproduction, including the command or API call and a minimal manifest if relevant. Reproduce schema changes only on a disposable site.
+    validations:
+      required: true
+  - type: textarea
+    id: actual_behavior
+    attributes:
+      label: Actual behavior
+      description: Describe what happened and include the error or exit code, if any.
+    validations:
+      required: true
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: Expected behavior
+      description: Describe what should happen with the same input.
+    validations:
+      required: true
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: Logs and additional context
+      description: Optional sanitized logs, screenshots or environment details. Include Python, MariaDB and installation method when relevant.
