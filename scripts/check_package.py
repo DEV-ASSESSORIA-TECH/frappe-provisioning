@@ -31,6 +31,8 @@ def check(directory, tag=None):
 		"frappe_provisioning/api.py",
 		"frappe_provisioning/defaults.py",
 		"frappe_provisioning/engine/discovery.py",
+		"frappe_provisioning/engine/export.py",
+		"frappe_provisioning/handlers/exporting.py",
 		"frappe_provisioning/handlers/document.py",
 		"frappe_provisioning/handlers/singleton.py",
 		"frappe_provisioning/handlers/document_fields.py",
