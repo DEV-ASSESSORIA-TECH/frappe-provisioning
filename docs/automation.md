@@ -8,6 +8,8 @@ Pull requests and main pushes run a lightweight change classifier and a final **
 
 Only affected groups run. Equivalent content can reuse successful checks verified through the GitHub API for up to seven days; missing or unverifiable evidence runs fresh checks. Weekly checks and manual `force_full` runs validate every group.
 
+CI also verifies the JUnit report: errors, failures, a missing report or no executed cases fail even when the native command returns exit code 0.
+
 ## Releases and PyPI
 
 Conventional Commits feed an automated release PR with the version and changelog. Merging that PR triggers CI on the final main commit, followed by one release workflow: tag and GitHub Release creation, package build and verification, then PyPI publication.
