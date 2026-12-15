@@ -84,7 +84,7 @@ bench --site "$SITE" execute consumer_app.provisioning_ci.assert_converged
 
 Keep `plan` as a reviewable log; do not parse its human-readable output as a stable API. Apply rebuilds its plan, so a previous preview is not a reservation or guaranteed identical set of writes. Redact sensitive values before storing logs or artifacts.
 
-Serialize cooperating deployments for the same site. A workflow concurrency group only coordinates that workflow; it does not lock the site against CLI users, other repositories or processes. Site-wide execution locking is not implemented.
+Serialize cooperating deployments for the same site. A workflow concurrency group only coordinates that workflow; it does not lock the site against CLI users, other repositories or processes. The CLI apply uses a database-wide MariaDB advisory lock; embedded consumers must enter the explicit [execution lock](api.md#execution-lock) before discovery and retain it through their commit/rollback. This coordinates cooperating Provisioning callers, not unrelated site writes.
 
 A failure should stop the deployment and retain diagnostics, not trigger blind retries. DDL can commit preceding work, so evaluate partial execution before rerunning. See [troubleshooting](troubleshooting.md#failed-apply-after-a-schema-change).
 

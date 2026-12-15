@@ -84,7 +84,7 @@ bench --site "$SITE" execute consumer_app.provisioning_ci.assert_converged
 
 Preserve `plan` como log revisável; não interprete sua saída humana como API estável. Apply recalcula seu plano; a prévia anterior não reserva recursos nem garante escritas idênticas. Remova valores sensíveis antes de armazenar logs ou artefatos.
 
-Serialize deploys cooperantes do mesmo site. Um grupo de concorrência do workflow só coordena aquele workflow; não bloqueia usuários do CLI, outros repositórios ou processos. Bloqueio global de execução no site não está implementado.
+Serialize deploys cooperantes do mesmo site. Um grupo de concorrência do workflow só coordena aquele workflow; não bloqueia usuários do CLI, outros repositórios ou processos. O apply do CLI usa um lock consultivo do MariaDB para o banco conectado; consumidores incorporados devem entrar no [bloqueio explícito](api.md#bloqueio-de-execucao) antes da descoberta e mantê-lo até commit/rollback. Ele coordena chamadas cooperantes do Provisioning, não escritas externas.
 
 Uma falha interrompe o deploy e preserva diagnósticos, sem tentativas cegas. DDL pode confirmar trabalho anterior; avalie a execução parcial antes de repetir. Consulte [diagnóstico](troubleshooting.md#aplicacao-falha-apos-alterar-schema).
 

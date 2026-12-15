@@ -121,3 +121,26 @@ O relatório inclui declarações, violações iniciais/finais, instabilidade, l
 `get_schema("manifest")`, `get_schema("selection")` e `get_schema("report")` retornam dicionários independentes Draft 2020-12 (`version=1`). Os arquivos canônicos acompanham wheel/sdist em `frappe_provisioning/schemas/` e estão no [repositório raw](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/manifest-v1.schema.json). Substitua `manifest` por `selection` ou `report` para os outros schemas; fixe um ref Git revisado quando necessário.
 
 Os schemas verificam a estrutura nativa e preservam um envelope genérico para handlers externos. Existência de DocTypes, permissões, resolução de dependências, relações entre chaves das tabelas e regras dos handlers continuam sendo verificações de runtime. O validador é uma ferramenta opcional, sem dependência em runtime.
+
+## Bloqueio de execução
+
+O CLI adquire um lock consultivo do MariaDB antes da descoberta e do planejamento no `apply`, mantendo-o até commit ou rollback. `--lock-timeout 0` falha imediatamente quando ocupado; um timeout finito e não negativo permite esperar. `plan` e exportação continuam como leituras sem lock.
+
+Na biblioteca, o contexto é explícito:
+
+```python
+from frappe_provisioning.api import Provisioner, execution_lock
+
+with execution_lock(timeout=0):
+    try:
+        provisioner = Provisioner.from_apps("consumer_app")
+        result = provisioner.apply()
+        frappe.db.commit()
+    except BaseException:
+        frappe.db.rollback()
+        raise
+```
+
+Entre antes das leituras, em uma transação apropriada do consumidor. O contexto não conecta, reinicia transações, altera isolamento, confirma nem desfaz dados. O nome deriva do banco conectado, compartilhado por consumidores e aliases do site. Commits do MariaDB, inclusive DDL, não liberam o lock. Contextos aninhados liberam apenas a própria aquisição; encerrar a conexão também libera locks nativos. Backend incompatível e falhas de aquisição/liberação geram erro explícito.
+
+O bloqueio é cooperativo: não impede outros escritores nem alterações após a verificação. Os limites do rollback após DDL continuam válidos. Consulte [MariaDB GET_LOCK](https://mariadb.com/docs/server/reference/sql-functions/secondary-functions/miscellaneous-functions/get_lock).

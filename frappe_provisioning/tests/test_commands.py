@@ -1,4 +1,5 @@
 import json
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -14,6 +15,9 @@ from frappe_provisioning.engine.resource import ProvisioningError, Resource, Sou
 
 class TestCommands(TestCase):
 	def setUp(self):
+		self.enterContext(
+			patch("frappe_provisioning.commands.execution_lock", side_effect=lambda **kw: nullcontext())
+		)
 		self.db = Mock()
 		self.lifecycle = {}
 		for name in ("init", "connect", "destroy"):
@@ -171,6 +175,36 @@ class TestCommands(TestCase):
 		self.db.rollback.side_effect = ValueError("cleanup")
 		self.lifecycle["destroy"].side_effect = ValueError("cleanup")
 		self.assertIs(self.invoke("apply").exception, error)
+
+	def test_apply_lock_covers_discovery_and_transaction_cleanup(self):
+		events = []
+
+		@contextmanager
+		def locked(**kwargs):
+			events.append("acquire")
+			try:
+				yield
+			finally:
+				events.append("release")
+
+		def discover():
+			events.append("discover")
+			return self.provisioner
+
+		self.db.commit.side_effect = lambda: events.append("commit")
+		self.db.rollback.side_effect = lambda: events.append("rollback")
+		for fails in (False, True):
+			events.clear()
+			self.provisioner.apply.side_effect = RuntimeError("failed") if fails else None
+			self.provisioner.apply.return_value = Plan([])
+			with (
+				patch("frappe_provisioning.commands.execution_lock", side_effect=locked),
+				patch("frappe_provisioning.commands.Provisioner.from_apps", side_effect=discover),
+			):
+				self.runner.invoke(
+					provisioning, ["apply", "--format", "json", "--lock-timeout", "0.5"], obj=self.context
+				)
+			self.assertEqual(events, ["acquire", "discover", "rollback" if fails else "commit", "release"])
 
 
 class TestExportCommand(TestCase):

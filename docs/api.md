@@ -121,3 +121,26 @@ Reports include declaration locations, initial/final violations, instability, co
 `get_schema("manifest")`, `get_schema("selection")` and `get_schema("report")` return independent Draft 2020-12 dictionaries (`version=1`). The canonical JSON files ship in wheel/sdist under `frappe_provisioning/schemas/` and are available from the [raw repository](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/manifest-v1.schema.json). Replace `manifest` with `selection` or `report` for the other schemas; pin a reviewed Git ref when needed.
 
 Schemas check native resource structure and preserve a generic envelope for external handlers. DocType existence, permissions, dependency resolution, table key relationships and handler rules remain runtime checks. A validator is optional tooling, not a runtime dependency.
+
+## Execution lock
+
+The CLI acquires a MariaDB advisory lock before discovery and planning on `apply`, retaining it through commit or rollback. `--lock-timeout 0` fails immediately when occupied; a finite non-negative timeout permits waiting. `plan` and export remain unlocked reads.
+
+The library opts in explicitly:
+
+```python
+from frappe_provisioning.api import Provisioner, execution_lock
+
+with execution_lock(timeout=0):
+    try:
+        provisioner = Provisioner.from_apps("consumer_app")
+        result = provisioner.apply()
+        frappe.db.commit()
+    except BaseException:
+        frappe.db.rollback()
+        raise
+```
+
+Enter before provisioning reads, in an appropriate consumer-owned transaction. The context does not connect, reset transactions, change isolation, commit or roll back. Its name derives from the connected database, shared across consumers and site aliases. MariaDB commits (including DDL) do not release it. Nested contexts release only their own acquisition; connection termination also releases native locks. Unsupported backends, acquisition and release failures fail explicitly.
+
+This is cooperative serialization, not protection against other writers or concurrent changes after verification. MariaDB DDL rollback limits still apply. See [MariaDB GET_LOCK](https://mariadb.com/docs/server/reference/sql-functions/secondary-functions/miscellaneous-functions/get_lock).

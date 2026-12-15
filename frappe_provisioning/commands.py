@@ -9,7 +9,7 @@ import frappe
 from frappe.commands import get_site, pass_context
 
 from frappe_provisioning import engine
-from frappe_provisioning.api import Provisioner, export_resources, format_json_report
+from frappe_provisioning.api import Provisioner, execution_lock, export_resources, format_json_report
 from frappe_provisioning.engine.json_values import dumps, loads
 from frappe_provisioning.engine.report import format_execution, format_plan
 from frappe_provisioning.engine.resource import ProvisioningError
@@ -48,36 +48,29 @@ def plan(context, output_format="text", include_values=False):
 
 
 @provisioning.command("apply")
+@click.option("--lock-timeout", type=float, default=0, show_default=True)
 @click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
 @click.option("--include-values", is_flag=True)
 @pass_context
-def apply(context, output_format="text", include_values=False):
+def apply(context, output_format="text", include_values=False, lock_timeout=0):
 	"""Apply the manifests to the site and commit.
 
 	Exits with status 1 when final state is unstable or validation fails."""
 	if output_format == "json":
-		return run_json(context, "apply", include_values=include_values)
+		return run_json(context, "apply", include_values=include_values, lock_timeout=lock_timeout)
 	if include_values:
 		raise click.UsageError("--include-values requires --format json")
-	site = get_site(context)
-	frappe.init(site)
-	connected = False
-	provisioner = None
+
+	state = {"provisioner": None}
 	try:
+		frappe.init(get_site(context))
 		frappe.connect()
-		connected = True
-		provisioner = Provisioner.from_apps()
-		result = provisioner.apply()
-		frappe.db.commit()
-	except ProvisioningError as e:
-		if connected:
-			preserve_cleanup(frappe.db.rollback)
-			preserve_cleanup(lambda: report_failure(provisioner))
-		raise click.ClickException(str(e)) from e
-	except Exception:
-		if connected:
-			preserve_cleanup(frappe.db.rollback)
-			preserve_cleanup(lambda: report_failure(provisioner))
+		result = apply_connected(state, lock_timeout)
+	except ProvisioningError as error:
+		preserve_cleanup(lambda: report_failure(state["provisioner"]))
+		raise click.ClickException(str(error)) from error
+	except BaseException:
+		preserve_cleanup(lambda: report_failure(state["provisioner"]))
 		raise
 	finally:
 		preserve_cleanup(frappe.destroy)
@@ -97,27 +90,31 @@ def preserve_cleanup(action):
 		primary.add_note("Cleanup failed: " + type(cleanup_error).__name__)
 
 
-def run_json(context, operation, *, include_values):
+def apply_connected(state, timeout):
+	with execution_lock(timeout=timeout):
+		try:
+			state["provisioner"] = Provisioner.from_apps()
+			result = state["provisioner"].apply()
+			frappe.db.commit()
+			return result
+		except BaseException:
+			preserve_cleanup(frappe.db.rollback)
+			raise
+
+
+def run_json(context, operation, *, include_values, lock_timeout=0):
 	result = None
-	provisioner = None
-	connected = False
+	state = {"provisioner": None}
 	error = None
 	with redirect_stdout(click.get_text_stream("stderr")):
 		try:
 			frappe.init(get_site(context))
 			frappe.connect()
-			connected = True
-			if operation == "plan":
-				result = engine.plan()
-			else:
-				provisioner = Provisioner.from_apps()
-				result = provisioner.apply()
-				frappe.db.commit()
+			result = engine.plan() if operation == "plan" else apply_connected(state, lock_timeout)
 		except BaseException as primary:
 			error = primary
+			provisioner = state["provisioner"]
 			result = provisioner.last_plan if provisioner is not None else None
-			if operation == "apply" and connected:
-				preserve_cleanup(frappe.db.rollback)
 		finally:
 			try:
 				frappe.destroy()
