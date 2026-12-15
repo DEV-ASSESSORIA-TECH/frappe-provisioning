@@ -91,3 +91,12 @@ Uma falha interrompe o deploy e preserva diagnósticos, sem tentativas cegas. DD
 ## Fixe a dependência da biblioteca
 
 Use tag, commit ou wheel verificado conforme a [instalação](index.md#biblioteca-incorporada). Use uma versão exata do PyPI somente depois que ela estiver publicada. Instalar o pacote não instala o Frappe nem aplica manifests automaticamente.
+
+## Relatórios legíveis por máquina
+
+```bash
+bench --site "$SITE" provisioning plan --format json > plan.json
+bench --site "$SITE" provisioning apply --format json > apply.json
+```
+
+Guarde relatórios como artefatos revisados do deployment. Valores ficam excluídos sem solicitação explícita.

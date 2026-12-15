@@ -1,4 +1,5 @@
 import os
+import sys
 import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -8,7 +9,7 @@ import frappe
 from frappe.commands import get_site, pass_context
 
 from frappe_provisioning import engine
-from frappe_provisioning.api import Provisioner, export_resources
+from frappe_provisioning.api import Provisioner, export_resources, format_json_report
 from frappe_provisioning.engine.json_values import dumps, loads
 from frappe_provisioning.engine.report import format_execution, format_plan
 from frappe_provisioning.engine.resource import ProvisioningError
@@ -20,11 +21,17 @@ def provisioning():
 
 
 @provisioning.command("plan")
+@click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
+@click.option("--include-values", is_flag=True)
 @pass_context
-def plan(context):
+def plan(context, output_format="text", include_values=False):
 	"""Show the changes needed to make the site match the manifests. Writes nothing.
 
 	Exits with status 1 when the plan has violations."""
+	if output_format == "json":
+		return run_json(context, "plan", include_values=include_values)
+	if include_values:
+		raise click.UsageError("--include-values requires --format json")
 	site = get_site(context)
 	frappe.init(site)
 	try:
@@ -33,7 +40,7 @@ def plan(context):
 	except ProvisioningError as e:
 		raise click.ClickException(str(e)) from e
 	finally:
-		frappe.destroy()
+		preserve_cleanup(frappe.destroy)
 
 	click.echo(format_plan(result))
 	if result.violations:
@@ -41,11 +48,17 @@ def plan(context):
 
 
 @provisioning.command("apply")
+@click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
+@click.option("--include-values", is_flag=True)
 @pass_context
-def apply(context):
+def apply(context, output_format="text", include_values=False):
 	"""Apply the manifests to the site and commit.
 
 	Exits with status 1 when final state is unstable or validation fails."""
+	if output_format == "json":
+		return run_json(context, "apply", include_values=include_values)
+	if include_values:
+		raise click.UsageError("--include-values requires --format json")
 	site = get_site(context)
 	frappe.init(site)
 	connected = False
@@ -58,19 +71,70 @@ def apply(context):
 		frappe.db.commit()
 	except ProvisioningError as e:
 		if connected:
-			frappe.db.rollback()
-			report_failure(provisioner)
+			preserve_cleanup(frappe.db.rollback)
+			preserve_cleanup(lambda: report_failure(provisioner))
 		raise click.ClickException(str(e)) from e
 	except Exception:
 		if connected:
-			frappe.db.rollback()
-			report_failure(provisioner)
+			preserve_cleanup(frappe.db.rollback)
+			preserve_cleanup(lambda: report_failure(provisioner))
 		raise
 	finally:
-		frappe.destroy()
+		preserve_cleanup(frappe.destroy)
 
 	click.echo(format_plan(result))
 	if result.unstable:
+		raise SystemExit(1)
+
+
+def preserve_cleanup(action):
+	primary = sys.exception()
+	try:
+		action()
+	except BaseException as cleanup_error:
+		if primary is None:
+			raise
+		primary.add_note("Cleanup failed: " + type(cleanup_error).__name__)
+
+
+def run_json(context, operation, *, include_values):
+	result = None
+	provisioner = None
+	connected = False
+	error = None
+	with redirect_stdout(click.get_text_stream("stderr")):
+		try:
+			frappe.init(get_site(context))
+			frappe.connect()
+			connected = True
+			if operation == "plan":
+				result = engine.plan()
+			else:
+				provisioner = Provisioner.from_apps()
+				result = provisioner.apply()
+				frappe.db.commit()
+		except BaseException as primary:
+			error = primary
+			result = provisioner.last_plan if provisioner is not None else None
+			if operation == "apply" and connected:
+				preserve_cleanup(frappe.db.rollback)
+		finally:
+			try:
+				frappe.destroy()
+			except BaseException as cleanup_error:
+				if error is None:
+					error = cleanup_error
+				else:
+					error.add_note("Cleanup failed: " + type(cleanup_error).__name__)
+	try:
+		text = format_json_report(result, operation=operation, error=error, include_values=include_values)
+	except Exception as report_error:
+		text = format_json_report(operation=operation, error=error or report_error)
+		error = error or report_error
+	click.echo(text)
+	if error is not None or (
+		result is not None and (result.violations or result.final_violations or result.unstable)
+	):
 		raise SystemExit(1)
 
 
@@ -102,7 +166,7 @@ def export(context, selection_path, policy, output, force):
 				frappe.connect()
 				manifest = export_resources(selection, policy=policy)
 			finally:
-				frappe.destroy()
+				preserve_cleanup(frappe.destroy)
 		text = dumps(manifest) + "\n"
 		if output is None:
 			click.echo(text, nl=False)

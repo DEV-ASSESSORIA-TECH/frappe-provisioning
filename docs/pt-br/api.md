@@ -107,3 +107,11 @@ O CLI informa lotes concluídos, a etapa da falha e o lote atual. Rollback alcan
 Consulte [integração CI/CD](ci-cd-integration.md#consumidores-somente-incorporados) para um wrapper com transação explícita ou [diagnóstico](troubleshooting.md) para analisar falhas.
 
 </div>
+
+## Relatórios legíveis por máquina
+
+`format_json_report(plan, operation="plan")` retorna uma string JSON versionada. O CLI aceita `plan --format json` e `apply --format json`; stdout contém um documento e mensagens auxiliares vão para stderr. Texto continua sendo o padrão, com os mesmos códigos de saída.
+
+Valores e identidades físicas são omitidos por padrão. `--include-values` (ou `include_values=True`) inclui valores autorizados da comparação, ocultando recursivamente nomes conhecidos de credenciais. Ausência usa `{"present": false}`; null usa `{"present": true, "value": null}`. Decimais preservam a precisão. Revise texto e código arbitrários antes de compartilhar relatórios.
+
+O relatório inclui declarações, violações iniciais/finais, instabilidade, lotes concluídos e execução parcial. Escritas concluídas não comprovam commits; DDL pode ter confirmado escritas anteriores. Mensagens nativas, SQL e tracebacks são excluídos. Operações Python preservam suas exceções originais; use `provisioner.last_plan` ao relatar uma falha de apply.

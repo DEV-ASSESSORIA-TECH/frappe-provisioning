@@ -91,3 +91,12 @@ A failure should stop the deployment and retain diagnostics, not trigger blind r
 ## Pin the library dependency
 
 Use a verified tag, commit or wheel as described in [installation](index.md#embedded-library). Use an exact package version from PyPI only after that version is published. A package installation does not install Frappe or automatically apply manifests.
+
+## Machine-readable reports
+
+```bash
+bench --site "$SITE" provisioning plan --format json > plan.json
+bench --site "$SITE" provisioning apply --format json > apply.json
+```
+
+Store reports as reviewed deployment artifacts. Values remain excluded unless explicitly requested.

@@ -107,3 +107,11 @@ The CLI reports completed batches, the failure stage and the current batch. Roll
 See [CI/CD Integration](ci-cd-integration.md#embedded-only-consumers) for a wrapper with explicit transactions, or [troubleshooting](troubleshooting.md) to investigate failures.
 
 </div>
+
+## Machine-readable reports
+
+`format_json_report(plan, operation="plan")` returns a versioned JSON string. The CLI accepts `plan --format json` and `apply --format json`; stdout contains one document and auxiliary output goes to stderr. Text remains the default, with unchanged exit codes.
+
+Values and physical record identities are omitted by default. `--include-values` (or `include_values=True`) includes authorized comparison values, with known credential names redacted recursively. Missing values use `{"present": false}`; JSON null uses `{"present": true, "value": null}`. Decimals retain their precision. Review arbitrary text and code before sharing reports.
+
+Reports include declaration locations, initial/final violations, instability, completed batches and partial execution state. Completed writes do not establish committed transactions; DDL may already have committed preceding writes. Native exception messages, SQL and tracebacks are excluded. Python operations still raise their original exceptions; use `provisioner.last_plan` to report a failed apply.

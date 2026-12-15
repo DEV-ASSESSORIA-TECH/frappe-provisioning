@@ -131,6 +131,47 @@ class TestCommands(TestCase):
 		self.db.rollback.assert_called_once_with()
 		self.db.commit.assert_not_called()
 
+	def test_json_stdout_and_native_diagnostics_are_separate(self):
+		def noisy_plan():
+			print("native diagnostic")
+			return Plan([])
+
+		with patch("frappe_provisioning.commands.engine.plan", side_effect=noisy_plan):
+			result = self.runner.invoke(provisioning, ["plan", "--format", "json"], obj=self.context)
+		self.assertEqual(result.exit_code, 0, result.output)
+		self.assertEqual(json.loads(result.stdout)["status"], "success")
+		self.assertIn("native diagnostic", result.stderr)
+		self.db.commit.assert_not_called()
+
+	def test_json_failure_before_plan_and_cleanup_errors(self):
+		self.lifecycle["connect"].side_effect = RuntimeError("private SQL password")
+		self.lifecycle["destroy"].side_effect = ValueError("private cleanup")
+		result = self.runner.invoke(provisioning, ["apply", "--format", "json"], obj=self.context)
+		self.assertEqual(result.exit_code, 1)
+		report = json.loads(result.stdout)
+		self.assertEqual(report["error"], {"type": "RuntimeError"})
+		self.assertIsNone(report["summary"])
+		self.assertNotIn("private", result.stdout)
+		self.db.rollback.assert_not_called()
+
+	def test_json_apply_rolls_back_and_retains_last_plan(self):
+		self.provisioner.last_plan = Plan([], applied=[], execution=ExecutionState(status="failed"))
+		self.provisioner.apply.side_effect = RuntimeError("secret SQL")
+		self.db.rollback.side_effect = ValueError("rollback failed")
+		result = self.runner.invoke(provisioning, ["apply", "--format", "json"], obj=self.context)
+		self.assertEqual(result.exit_code, 1)
+		report = json.loads(result.stdout)
+		self.assertEqual(report["execution"]["status"], "failed")
+		self.assertEqual(report["error"], {"type": "RuntimeError"})
+		self.db.commit.assert_not_called()
+
+	def test_text_cleanup_does_not_replace_native_error(self):
+		error = RuntimeError("original")
+		self.provisioner.apply.side_effect = error
+		self.db.rollback.side_effect = ValueError("cleanup")
+		self.lifecycle["destroy"].side_effect = ValueError("cleanup")
+		self.assertIs(self.invoke("apply").exception, error)
+
 
 class TestExportCommand(TestCase):
 	def test_stdout_is_one_manifest_and_does_not_control_transactions(self):
