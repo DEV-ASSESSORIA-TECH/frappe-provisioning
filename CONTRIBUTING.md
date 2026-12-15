@@ -75,8 +75,27 @@ On Frappe v16, `--test-category all` explicitly selects all test categories. Omi
 - Maintainer commits go directly to `main`.
 - External contributions arrive as pull requests against `main`.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`.
-  - Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`.
+  - Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `chore`, `ci`.
   - Scope: the area changed (`engine`, `handlers`, `docs`, ...). Optional.
+
+### Branch names
+
+Working branches use `type/short-english-description`: one slash, lowercase English and hyphen-separated words describing the intended change.
+
+| Prefix      | Purpose                         | Example                       |
+| ----------- | ------------------------------- | ----------------------------- |
+| `feat/`     | Functionality                   | `feat/export-manifests`       |
+| `fix/`      | Bug fix, including urgent fixes | `fix/schema-read-permissions` |
+| `docs/`     | Documentation                   | `docs/improve-quick-start`    |
+| `refactor/` | Code restructuring              | `refactor/manifest-loading`   |
+| `perf/`     | Performance                     | `perf/reduce-planner-memory`  |
+| `test/`     | Tests                           | `test/embedded-permissions`   |
+| `ci/`       | Automation                      | `ci/selective-validation`     |
+| `chore/`    | Maintenance                     | `chore/update-dependencies`   |
+
+Use `fix/` for urgent corrections; there is no separate `hotfix/` workflow. Prefixes identify the change type, never its author or tool. AI, assistant and IDE prefixes such as `codex/`, `claude/` and `cursor/` are prohibited.
+
+This convention applies to working branches. The default `main` branch and release-please's generated release branches retain their established names.
 
 ## Documentation
 

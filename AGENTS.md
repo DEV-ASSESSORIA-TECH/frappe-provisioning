@@ -40,4 +40,5 @@ Conventions are in [CONTRIBUTING.md](CONTRIBUTING.md). Terms are in [docs/concep
 - **Domain neutrality.** No business, product or country specific logic or vocabulary.
 - **Explicit integration.** Consumers use hooks through `Provisioner.from_apps()` or explicit sources and handlers. Never add a special case for a consumer app.
 - **Use the framework.** Use Frappe APIs. Do not monkey-patch Frappe.
+- **Branch names.** When creating a working branch, follow `type/short-english-description` with one slash and a lowercase English kebab-case description. Allowed prefixes are `feat/`, `fix/`, `docs/`, `refactor/`, `perf/`, `test/`, `ci/` and `chore/`; use `fix/` for urgent fixes. Never use AI, model, assistant, IDE or agent names as prefixes: `codex/`, `claude/`, `cursor/` and similar names are explicitly prohibited, including when suggested by a tool default. See [branch conventions](CONTRIBUTING.md#branch-names).
 - **Documentation is current truth.** Update it in the same change as the behaviour. See the documentation rules in CONTRIBUTING.md.
