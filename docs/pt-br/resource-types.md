@@ -52,6 +52,9 @@ Um Property Setter: substitui uma propriedade de um DocType ou de um de seus cam
 - `value` pode ser texto, número, booleano ou null.
 - Um Property Setter existente é localizado por `doc_type`, `field_name` e `property`, ou por seu nome.
 - `row_name`, usado nas propriedades de links, ações e estados de DocType, não tem suporte.
+- Propriedades de armazenamento de um campo (`fieldtype`, `length`, `precision`, `default`, `unique`, `search_index`) definem sua coluna e seus índices. Cada lote contíguo grava seus Property Setters e depois altera uma vez cada tabela cuja definição efetiva de coluna mudou. No MariaDB a alteração confirma a transação. Lotes sem essa mudança não alteram tabelas.
+- A troca de tipo de campo precisa ficar em um grupo permitido pelo Customize Form (`Data` e `Small Text`, `Currency`, `Float` e `Percent`, ...). Um tipo ou `length` que estreita a coluna falha enquanto houver valores armazenados maiores que o novo tamanho, contado em caracteres. Essas verificações executam no planejamento e novamente antes da escrita do lote.
+- Versões do Frappe em que criar um Property Setter apaga todos os Property Setters do DocType com a mesma propriedade também apagam os de campo e de linha quando um Property Setter de DocType é criado. Nessas versões, criar um Property Setter de DocType falha no planejamento se esses Property Setters existirem, e eles são listados. A detecção usa a função nativa de exclusão, não o número da versão.
 
 ```json
 {

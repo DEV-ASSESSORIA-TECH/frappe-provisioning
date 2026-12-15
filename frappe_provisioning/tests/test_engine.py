@@ -147,6 +147,48 @@ class TestExecute(TestCase):
 		self.assertEqual([str(change.resource) for change in plan.unstable], ["memory a"])
 		self.assertEqual(plan.unstable[0].differences, {"label": ("A", "a")})
 
+	def test_default_creates_that_differ_after_save_are_unstable(self):
+		handler = MemoryHandler(
+			{"old": {"label": "kept"}}, on_save=lambda record: {**record, "label": record["label"].upper()}
+		)
+		resources, _ = parse(
+			{
+				"resources": [
+					resource("new", "default", label="a"),
+					resource("same", "default", label="B"),
+					resource("old", "default", label="other"),
+				]
+			},
+			handler,
+		)
+		plan = build_plan(resources, {"memory": handler})
+		execute(plan, {"memory": handler})
+		self.assertEqual([str(change.resource) for change in plan.unstable], ["memory new"])
+		self.assertEqual(plan.unstable[0].differences, {"label": ("A", "a")})
+		self.assertEqual(build_plan(resources, {"memory": handler}).writes, [])
+
+	def test_write_checks_run_while_planning_and_before_each_batch(self):
+		checked = []
+
+		class CheckedHandler(MemoryHandler):
+			def check_write(self, change):
+				checked.append((change.resource.key, change.action))
+				if self.store.get("blocked"):
+					raise ProvisioningError("blocked")
+
+		handler = CheckedHandler({"b": {"label": "Old"}, "c": {"label": "C"}})
+		resources, _ = parse(
+			{"resources": [resource("a", label="A"), resource("b", label="New"), resource("c", label="C")]},
+			handler,
+		)
+		plan = build_plan(resources, {"memory": handler})
+		self.assertEqual(checked, [("a", "create"), ("b", "update")])
+		handler.store["blocked"] = {"label": "x"}
+		with self.assertRaisesRegex(ProvisioningError, "blocked"):
+			execute(plan, {"memory": handler})
+		self.assertEqual(handler.calls, [])
+		self.assertEqual(plan.execution.stage, "preflight")
+
 	def test_apply_twice_is_idempotent(self):
 		handler = MemoryHandler()
 		resources, _ = parse({"resources": [resource("a", label="A")]}, handler)

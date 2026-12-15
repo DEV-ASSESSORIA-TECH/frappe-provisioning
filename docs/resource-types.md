@@ -52,6 +52,9 @@ A Property Setter: overrides one property of a DocType, or of one of its fields.
 - `value` is a string, number, boolean or null.
 - An existing property setter is found by `doc_type`, `field_name` and `property`, or by its name.
 - `row_name` (properties of DocType links, actions and states) is not supported.
+- Storage properties of a field (`fieldtype`, `length`, `precision`, `default`, `unique`, `search_index`) define its column and indexes. Each contiguous batch writes its property setters, then alters once each table whose effective column definition changed. On MariaDB the alteration commits the transaction. Batches without such a change alter nothing.
+- A field type change must stay within a group that Customize Form allows (`Data` and `Small Text`, `Currency`, `Float` and `Percent`, ...). A field type or `length` that narrows the column fails while stored values are longer than the new length, counted in characters. These checks run while planning and again before the batch is written.
+- Frappe versions whose Property Setter creation deletes every Property Setter of the DocType with the same property also delete field and row setters when a DocType setter is created. On those versions, creating a DocType setter fails while planning if such setters exist, and lists them. Detection uses the native deletion function, not the version number.
 
 ```json
 {

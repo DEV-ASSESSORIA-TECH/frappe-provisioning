@@ -113,6 +113,8 @@ def build_plan(resources: list[Resource], handlers: dict[str, Handler]) -> Plan:
 				f"{resource.source}: {resource} cannot be planned while its dependencies are violations "
 				f"({blocking}): {error}"
 			) from error
+		if change.action in (policies.CREATE, policies.UPDATE):
+			reader.check_write(change)
 		changes.append(change)
 		effect = handler.planning_effect(change)
 		if resource.id is not None:

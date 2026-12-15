@@ -42,6 +42,8 @@ def apply_batches(plan, handlers, state):
 				+ "\n".join(f"- {change.resource} ({change.resource.source})" for change in batch.violations)
 			)
 		register_targets(targets, batch.changes)
+		for change in batch.writes:
+			handler.check_write(change)
 		if batch.writes:
 			state.stage = "apply"
 			state.current_batch = batch.writes
@@ -55,6 +57,7 @@ def apply_batches(plan, handlers, state):
 def verify(plan, handlers, state):
 	state.stage = "verify"
 	written = {id(change.resource) for change in plan.applied}
+	created = {id(change.resource) for change in plan.applied if change.action == "create"}
 	for change in plan.changes:
 		if change.resource.policy not in {"managed", "validate"} and id(change.resource) not in written:
 			continue
@@ -64,6 +67,9 @@ def verify(plan, handlers, state):
 			plan.unstable.append(check)
 		elif check.action == "violation":
 			plan.final_violations.append(check)
+		elif id(change.resource) in created and check.differences:
+			# Policies that never update existing resources still report differences of their own creates.
+			plan.unstable.append(check)
 	if plan.final_violations:
 		state.current_batch = plan.final_violations[:]
 		raise ProvisioningError(

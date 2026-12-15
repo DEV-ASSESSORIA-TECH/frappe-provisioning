@@ -1,4 +1,6 @@
+import inspect
 from copy import copy
+from functools import cache
 from typing import Any, ClassVar
 
 import frappe
@@ -9,6 +11,12 @@ from frappe_provisioning.handlers.schema import FieldEffect, planning_meta
 from frappe_provisioning.handlers.schema_reads import check_read, read_record
 
 ATTRIBUTES = {"doc_type", "field_name", "property", "value", "property_type"}
+
+# DocField properties that define the database column or its indexes.
+STORAGE_PROPERTIES = frozenset({"fieldtype", "length", "precision", "default", "unique", "search_index"})
+
+# Rows listed when stored values do not fit a narrower column.
+REPORTED_ROWS = 5
 
 
 def doctype_or_field(spec: dict[str, Any]) -> str:
@@ -38,21 +46,56 @@ class PropertySetterHandler(Handler):
 		reader.planning_cache = {} if cache is None else cache
 		return reader
 
+	def target_meta(self, spec):
+		if not self.planning_effects:
+			return frappe.get_meta(spec["doc_type"])
+		return planning_meta(
+			spec["doc_type"],
+			self.planning_effects,
+			self.planning_cache,
+			metadata_cache=self.planning_metadata,
+		)
+
 	def check_target(self, spec):
 		if errors := self.validate(spec):
 			raise ProvisioningError("; ".join(errors))
-		meta = (
-			planning_meta(
-				spec["doc_type"],
-				self.planning_effects,
-				self.planning_cache,
-				metadata_cache=self.planning_metadata,
-			)
-			if self.planning_effects
-			else frappe.get_meta(spec["doc_type"])
-		)
-		if spec.get("field_name") and not meta.get_field(spec["field_name"]):
+		if spec.get("field_name") and not self.target_meta(spec).get_field(spec["field_name"]):
 			raise ProvisioningError(f"field '{spec['doc_type']}.{spec['field_name']}' does not exist")
+
+	def check_write(self, change):
+		"""Reject writes that Customize Form rejects for the column, or that Frappe would turn into deletions."""
+		from frappe_provisioning.engine.policies import CREATE
+
+		spec = change.resource.spec
+		self.check_target(spec)
+		if spec.get("field_name"):
+			if spec["property"] in STORAGE_PROPERTIES:
+				check_storage_change(spec, self.target_meta(spec), self.declared_value(spec))
+		elif change.action == CREATE:
+			check_native_deletions(spec)
+
+	def declared_value(self, spec):
+		from frappe.utils import cast
+
+		return cast(spec.get("property_type") or self.property_type(spec), spec["value"])
+
+	def apply_changes(self, changes: list) -> None:
+		"""Write the batch, then alter each table whose column definition the batch changed.
+
+		The table is altered once per DocType after all writes, as Customize Form does. Batches that
+		change no column definition alter nothing, because the alteration commits on MariaDB.
+		"""
+		altered = []
+		for change in changes:
+			spec = change.resource.spec
+			if spec.get("field_name") and spec["property"] in STORAGE_PROPERTIES:
+				df = frappe.get_meta(spec["doc_type"]).get_field(spec["field_name"])
+				if df and df.get(spec["property"]) != self.declared_value(spec):
+					altered.append(spec["doc_type"])
+		super().apply_changes(changes)
+		for doctype in dict.fromkeys(altered):
+			frappe.clear_cache(doctype=doctype)
+			frappe.db.updatedb(doctype)
 
 	def validate(self, spec: dict[str, Any]) -> list[str]:
 		errors = super().validate(spec) + non_scalar_errors(spec)
@@ -149,3 +192,93 @@ class PropertySetterHandler(Handler):
 	def property_type(self, spec: dict[str, Any]) -> str | None:
 		df = frappe.get_meta(doctype_or_field(spec)).get_field(spec["property"])
 		return df.fieldtype if df else None
+
+
+def check_storage_change(spec, meta, declared):
+	"""Apply the Customize Form checks for a field type change or a narrower column."""
+	from frappe.custom.doctype.customize_form.customize_form import ALLOWED_FIELDTYPE_CHANGE
+
+	df = meta.get_field(spec["field_name"])
+	if df.get("is_virtual"):
+		return
+	label = f"'{meta.name}.{spec['field_name']}'"
+	if spec["property"] == "fieldtype":
+		if declared == df.fieldtype:
+			return
+		if not any(df.fieldtype in group and declared in group for group in ALLOWED_FIELDTYPE_CHANGE):
+			raise ProvisioningError(
+				f"field type of {label} cannot be changed from {df.fieldtype} to {declared}"
+			)
+		before = column_length(df.fieldtype, df.get("length"))
+		after = column_length(declared, df.get("length"))
+	elif spec["property"] == "length":
+		before = column_length(df.fieldtype, df.get("length"))
+		after = column_length(df.fieldtype, declared)
+	else:
+		return
+	if after and (not before or after < before):
+		check_stored_lengths(meta, spec["field_name"], after)
+
+
+def column_length(fieldtype, length):
+	"""Effective column length: the declared length, else the type's default; 0 means not length-bound."""
+	from frappe.utils import cint
+
+	size = (frappe.db.type_map.get(fieldtype) or (None, None))[1]
+	if not cint(size):
+		return 0
+	return cint(length) or cint(size)
+
+
+def check_stored_lengths(meta, fieldname, length):
+	"""Fail while stored values are longer than `length` characters, before any table alteration."""
+	from pypika.terms import Function
+
+	native = frappe.get_meta(meta.name)
+	if native.issingle or native.is_virtual or not native.get_field(fieldname):
+		return
+	table = frappe.qb.DocType(meta.name)
+	rows = (
+		frappe.qb.from_(table)
+		.select(table.name)
+		.where(Function("CHAR_LENGTH", table[fieldname]) > length)
+		.limit(REPORTED_ROWS)
+		.run(pluck=True)
+	)
+	if rows:
+		raise ProvisioningError(
+			f"values of '{meta.name}.{fieldname}' are longer than {length} characters: " + ", ".join(rows)
+		)
+
+
+@cache
+def native_deletion_is_scoped() -> bool:
+	"""Whether Frappe limits the deletion on Property Setter creation to the same `doctype_or_field`."""
+	from frappe.custom.doctype.property_setter.property_setter import delete_property_setter
+
+	return "doctype_or_field" in inspect.signature(delete_property_setter).parameters
+
+
+def check_native_deletions(spec):
+	"""Refuse a DocType Property Setter whose native creation would delete other Property Setters.
+
+	Without the scoped deletion, Frappe deletes every Property Setter of the DocType with the same
+	property when it creates one without a field, including field and row setters created elsewhere.
+	"""
+	if native_deletion_is_scoped():
+		return
+	names = [
+		setter.name
+		for setter in frappe.get_all(
+			"Property Setter",
+			filters={"doc_type": spec["doc_type"], "property": spec["property"]},
+			fields=["name", "doctype_or_field"],
+			order_by="name",
+		)
+		if setter.doctype_or_field != "DocType"
+	]
+	if names:
+		raise ProvisioningError(
+			f"creating the DocType Property Setter '{spec['doc_type']}.{spec['property']}' would make Frappe "
+			"delete these Property Setters: " + ", ".join(names)
+		)

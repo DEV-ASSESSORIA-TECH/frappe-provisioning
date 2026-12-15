@@ -61,6 +61,12 @@ class Handler:
 		"""Describe a planned schema write, or None; never mutate the site or this handler."""
 		return None
 
+	def check_write(self, change: "Change") -> None:
+		"""Raise if a planned create or update cannot be written; read the site only.
+
+		Runs while planning, with the planning reader, and again before the batch is written.
+		"""
+
 	def read(self, spec: dict[str, Any]) -> dict[str, Any] | None:
 		"""Return the current value of every compared attribute, or None if the resource does not exist."""
 		raise NotImplementedError
