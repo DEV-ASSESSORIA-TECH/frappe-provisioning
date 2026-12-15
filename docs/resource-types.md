@@ -195,3 +195,5 @@ provisioning_document_doctypes = ["System Settings"]
 ## Schema record read permissions
 
 Custom Field and Property Setter planning requires native DocType read permission before lookup. Existing records require document read permission and read access to every consulted field, including internally used `property_type`. An inaccessible record raises `PermissionError`; it is never treated as missing. Native insert/save permissions remain mandatory. Ownership is independent of these checks and remains in the roadmap.
+
+Property Setter properties must exist in the native DocField or DocType definition even when `property_type` is explicit. A field target must exist in the planning schema: a future Custom Field requires an explicit dependency ancestor. The actual target is checked again before create/update; invalid declarations cannot silently produce unused setters.

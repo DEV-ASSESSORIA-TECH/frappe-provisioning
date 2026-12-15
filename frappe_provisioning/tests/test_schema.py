@@ -354,3 +354,20 @@ class TestSchemaPlanning(IntegrationTestCase):
 		for name in ("fields", "get_valid_columns", "get"):
 			with self.subTest(name=name), self.assertRaisesRegex(AttributeError, "does not provide"):
 				getattr(meta, name)
+
+	def test_property_setter_uses_only_explicit_future_field_dependencies(self):
+		setter = {
+			"id": "setter",
+			"type": "property_setter",
+			"policy": "managed",
+			"spec": {"doc_type": DOCTYPE, "field_name": FIELD, "property": "bold", "value": 1},
+		}
+		with self.assertRaisesRegex(ProvisioningError, "does not exist"):
+			self.plan(self.schema(), setter)
+		setter["depends_on"] = ["schema"]
+		entries = [self.schema(), setter, self.document(depends=("setter",))]
+		plan = self.plan(*entries)
+		execute(plan, self.handlers)
+		self.assertEqual(plan.unstable, [])
+		self.assertEqual(frappe.get_meta(DOCTYPE).get_field(FIELD).bold, 1)
+		self.assertEqual(self.plan(*entries).writes, [])

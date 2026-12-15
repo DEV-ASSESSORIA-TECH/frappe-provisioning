@@ -95,3 +95,24 @@ class TestPropertySetterHandler(IntegrationTestCase):
 			with self.subTest(value=value):
 				_, errors = self.parse({**FIELD_SETTER, "property_type": value})
 				self.assertTrue(errors)
+
+	def test_explicit_type_cannot_bypass_property_validation(self):
+		_, errors = self.parse({**FIELD_SETTER, "property": "property_typo", "property_type": "Check"})
+		self.assertTrue(errors)
+		self.assertIn("not a property", errors[0])
+
+	def test_missing_target_is_rejected_before_plan_or_write(self):
+		from frappe_provisioning.engine.resource import ProvisioningError
+
+		spec = {**FIELD_SETTER, "field_name": "field_typo"}
+		resources, errors = self.parse(spec)
+		self.assertEqual(errors, [])
+		with self.assertRaisesRegex(ProvisioningError, "field_typo.*does not exist"):
+			build_plan(resources, self.handlers)
+		for operation in (
+			lambda: self.handlers["property_setter"].create(spec),
+			lambda: self.handlers["property_setter"].update(spec, {"value": 0}),
+		):
+			with self.assertRaisesRegex(ProvisioningError, "field_typo.*does not exist"):
+				operation()
+		self.assertFalse(frappe.db.exists("Property Setter", "ToDo-field_typo-bold"))

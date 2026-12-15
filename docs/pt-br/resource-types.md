@@ -195,3 +195,5 @@ provisioning_document_doctypes = ["System Settings"]
 ## Permissões de leitura dos registros de schema
 
 O planejamento de Custom Field e Property Setter exige permissão nativa de leitura do DocType antes da busca. Registros existentes exigem permissão de leitura do documento e de cada campo consultado, incluindo `property_type` usado internamente. Um registro inacessível provoca `PermissionError`; nunca é tratado como ausente. Permissões nativas de insert/save permanecem obrigatórias. Ownership é independente destas verificações e permanece no roadmap.
+
+Propriedades de Property Setter precisam existir na definição nativa de DocField ou DocType mesmo com `property_type` explícito. O campo-alvo precisa existir no schema de planejamento: um Custom Field futuro exige ancestral de dependência explícito. O alvo real é verificado novamente antes de create/update; declarações inválidas não podem produzir setters sem uso silenciosamente.

@@ -60,7 +60,7 @@ class TestSchemaReadPermissions(TestCase):
 		doc = Mock()
 		with (
 			patch("frappe.has_permission"),
-			patch("frappe.db.get_value", return_value="test"),
+			patch.object(PropertySetterHandler, "existing_name", return_value="test"),
 			patch("frappe.get_doc", return_value=doc),
 			patch("frappe_provisioning.handlers.schema_reads.get_permitted_fields", return_value=["value"]),
 		):
