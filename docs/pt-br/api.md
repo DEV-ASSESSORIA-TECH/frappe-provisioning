@@ -116,6 +116,8 @@ Valores e identidades físicas são omitidos por padrão. `--include-values` (ou
 
 O relatório inclui declarações, violações iniciais/finais, instabilidade, lotes concluídos e execução parcial. Escritas concluídas não comprovam commits; DDL pode ter confirmado escritas anteriores. Mensagens nativas, SQL e tracebacks são excluídos. Operações Python preservam suas exceções originais; use `provisioner.last_plan` ao relatar uma falha de apply.
 
+Defaults de schema recebem filtragem conservadora: defaults de Custom Field sem tipo explícito e Property Setters para `default` continuam ocultos mesmo com valores habilitados. Isso evita expor defaults de Password quando o relatório já não tem contexto ativo de metadados.
+
 ## JSON schemas offline
 
 `get_schema("manifest")`, `get_schema("selection")` e `get_schema("report")` retornam dicionários independentes Draft 2020-12 (`version=1`). Os arquivos canônicos acompanham wheel/sdist em `frappe_provisioning/schemas/` e estão no [repositório raw](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/manifest-v1.schema.json). Substitua `manifest` por `selection` ou `report` para os outros schemas; fixe um ref Git revisado quando necessário.

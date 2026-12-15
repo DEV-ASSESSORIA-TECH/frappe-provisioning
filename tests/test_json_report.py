@@ -96,6 +96,8 @@ class TestJSONReport(TestCase):
 	def test_password_schema_defaults_and_setters_are_redacted(self):
 		for kind, spec in (
 			("custom_field", {"fieldtype": "Password"}),
+			("custom_field", {}),
+			("property_setter", {"property": "default"}),
 			("property_setter", {"field_name": "api_key"}),
 			("property_setter", {"property_type": "Password"}),
 		):

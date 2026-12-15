@@ -73,12 +73,18 @@ def change_report(change, include_values):
 		"exists": change.exists,
 		"differences": [],
 	}
+	protected = protected or (
+		resource.type == "property_setter" and resource.spec.get("property") == "default"
+	)
 	for name, (before, after) in change.differences.items():
 		item = {"field": name}
 		if include_values:
+			hide = protected or (
+				resource.type == "custom_field" and name == "default" and not resource.spec.get("fieldtype")
+			)
 			item.update(
-				before=field_value("password" if protected else name, before),
-				after=field_value("password" if protected else name, after),
+				before=field_value("password" if hide else name, before),
+				after=field_value("password" if hide else name, after),
 			)
 		result["differences"].append(item)
 	return result
