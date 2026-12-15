@@ -52,21 +52,22 @@ The coordinating app is unnecessary when the consumer owns invocation. In `consu
 ```python title="consumer_app/provisioning_ci.py"
 import frappe
 
-from frappe_provisioning.api import Provisioner
+from frappe_provisioning.api import Provisioner, execution_lock
 from frappe_provisioning.engine.resource import ProvisioningError
 
 
 def apply_and_check():
-    provisioner = Provisioner.from_apps("consumer_app")
-    try:
-        result = provisioner.apply()
-        if result.unstable:
-            raise ProvisioningError("Provisioning is unstable")
-        assert_converged()
-        frappe.db.commit()
-    except Exception:
-        frappe.db.rollback()
-        raise
+    with execution_lock():
+        try:
+            provisioner = Provisioner.from_apps("consumer_app")
+            result = provisioner.apply()
+            if result.unstable:
+                raise ProvisioningError("Provisioning is unstable")
+            assert_converged()
+            frappe.db.commit()
+        except BaseException:
+            frappe.db.rollback()
+            raise
 ```
 
 Call it with `bench --site "$SITE" execute consumer_app.provisioning_ci.apply_and_check` instead of the CLI step. Bench supplies the connected site context; the consumer supplies the commit/rollback. This wrapper treats instability as a failure and requests rollback, unlike the CLI's instability behavior. MariaDB DDL commits remain irreversible by that rollback in both modes.

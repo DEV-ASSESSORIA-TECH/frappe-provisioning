@@ -52,21 +52,22 @@ O app coordenador é dispensável quando o consumidor controla o acionamento. Em
 ```python title="consumer_app/provisioning_ci.py"
 import frappe
 
-from frappe_provisioning.api import Provisioner
+from frappe_provisioning.api import Provisioner, execution_lock
 from frappe_provisioning.engine.resource import ProvisioningError
 
 
 def apply_and_check():
-    provisioner = Provisioner.from_apps("consumer_app")
-    try:
-        result = provisioner.apply()
-        if result.unstable:
-            raise ProvisioningError("Provisioning is unstable")
-        assert_converged()
-        frappe.db.commit()
-    except Exception:
-        frappe.db.rollback()
-        raise
+    with execution_lock():
+        try:
+            provisioner = Provisioner.from_apps("consumer_app")
+            result = provisioner.apply()
+            if result.unstable:
+                raise ProvisioningError("Provisioning is unstable")
+            assert_converged()
+            frappe.db.commit()
+        except BaseException:
+            frappe.db.rollback()
+            raise
 ```
 
 Chame com `bench --site "$SITE" execute consumer_app.provisioning_ci.apply_and_check` em vez da etapa CLI. O Bench fornece contexto conectado; o consumidor fornece commit/rollback. Este wrapper trata instabilidade como falha e solicita rollback, diferentemente do comportamento do CLI. Commits de DDL do MariaDB continuam irreversíveis por esse rollback nos dois modos.
