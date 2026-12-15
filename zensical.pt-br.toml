@@ -23,6 +23,7 @@ nav = [
   { "Referência" = [
     { "Arquitetura" = "architecture.md" },
     { "Compatibilidade" = "compatibility.md" },
+    { "Automação" = "automation.md" },
   ] },
   { "Roadmap" = "roadmap.md" },
 ]
@@ -44,6 +45,8 @@ alternate = [
 ]
 
 [project.markdown_extensions]
+attr_list = {}
+md_in_html = {}
 pymdownx.superfences.custom_fences = [
   { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
 ]

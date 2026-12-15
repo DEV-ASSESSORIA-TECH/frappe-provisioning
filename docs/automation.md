@@ -1,5 +1,25 @@
-# Repository maintenance
+# Repository automation
 
-CI, releases, PyPI and site publication procedures live in the [repository maintenance guide](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/MAINTAINING.md).
+This page summarizes this repository's checks and publications. To automate provisioning in your own app, see [CI/CD Integration](ci-cd-integration.md).
 
-To automate your own consumer app, see [CI/CD Integration](ci-cd-integration.md).
+## CI
+
+Pull requests and main pushes run a lightweight change classifier and a final **Required checks** gate. Code checks cover lint, unit tests, packages and Frappe v15/v16 integration; documentation checks cover formatting, translations, links and both language builds.
+
+Only affected groups run. Equivalent content can reuse successful checks verified through the GitHub API for up to seven days; missing or unverifiable evidence runs fresh checks. Weekly checks and manual `force_full` runs validate every group.
+
+## Releases and PyPI
+
+Conventional Commits feed an automated release PR with the version and changelog. Merging that PR triggers CI on the final main commit, followed by one release workflow: tag and GitHub Release creation, package build and verification, then PyPI publication.
+
+GitHub and PyPI receive the same verified wheel and source distribution. PyPI uses Trusted Publishing, without a stored API token. An unsuccessful check blocks publication; existing tags are never moved. Manual dispatch supports recovery of an existing release.
+
+## Documentation
+
+Documentation approval triggers the site publication independently of server tests. An unchanged site is not redeployed, and an older build cannot replace newer documentation. Publication verifies pages and referenced assets over HTTP.
+
+English and Portuguese sources are maintained together. Existing page URLs remain stable.
+
+## Follow execution
+
+See [GitHub Actions](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/actions) for check results and publication logs, and [Releases](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/releases) for published versions and packages.

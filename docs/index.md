@@ -1,5 +1,3 @@
-# Frappe Provisioning
-
 <div class="fp-hero">
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="200" viewBox="0 0 880 200" role="img" aria-labelledby="title desc">
   <title id="title">Frappe Provisioning</title>
@@ -20,15 +18,41 @@
     <text class="tagline" x="220" y="140" font-size="24" font-weight="400">Configuration as Code for Frappe.</text>
   </g>
 </svg>
-<p class="fp-lead">Declare. Preview. Apply.</p>
-<p>Frappe configuration in JSON, with change previews, native API application and drift detection.</p>
-<a class="md-button md-button--primary" href="https://dev-assessoria-tech.github.io/frappe-provisioning/quick-start/">Get started</a>
-<a class="md-button" href="https://dev-assessoria-tech.github.io/frappe-provisioning/recipes/">Explore recipes</a>
 </div>
+
+# Declare. Preview. Apply.
+
+Frappe configuration in JSON, with change previews, native API application and drift detection.
 
 ## Installation
 
 Choose who coordinates provisioning. Both modes use the same manifests, policies and native handlers.
+
+<div class="grid fp-paths" markdown>
+
+<div class="card" markdown>
+
+**Coordinating app**
+
+Use Bench commands to collect manifests from installed consumers.
+
+[Install and use the app on this page](#coordinating-app)
+
+</div>
+
+<div class="card" markdown>
+
+**Embedded library**
+
+Call the API in your app and choose its scope, execution timing and transaction.
+
+[Embed the library on this page](#embedded-library)
+
+</div>
+
+</div>
+
+Need a complete example? The [Quick Start](quick-start.md) walks through a manifest, planning, application and verification.
 
 ### Coordinating app
 
@@ -90,10 +114,52 @@ The consumer chooses when to call this code and whether to commit or roll back. 
 
 Choose one coordinator for each resource set. Selected consumers do not implicitly include other apps; dependencies outside the selection fail. See the [Python API](api.md) for explicit sources, handlers and admission.
 
+## Explore the guides
+
+<div class="grid" markdown>
+
+<div class="card" markdown>
+
+**Recipes**
+
+Examples of fields, properties, documents and child tables.
+
+[Browse practical manifests](recipes.md)
+
+</div>
+
+<div class="card" markdown>
+
+**Troubleshooting**
+
+Permissions, dependencies, drift and partial failures.
+
+[Investigate a problem](troubleshooting.md)
+
+</div>
+
+<div class="card" markdown>
+
+**CI/CD Integration**
+
+Automate plan and apply in your consumer app's pipeline.
+
+[Integrate your pipeline](ci-cd-integration.md)
+
+</div>
+
+<div class="card" markdown>
+
+**Python API**
+
+Consumer selection, explicit sources and execution control.
+
+[Read the API reference](api.md)
+
+</div>
+
+</div>
+
 ## References
 
-- [Concepts](concepts.md)
-- [Resource types](resource-types.md)
-- [CI/CD Integration](ci-cd-integration.md)
-- [Compatibility](compatibility.md)
-- [Roadmap](roadmap.md)
+[Concepts](concepts.md) · [Resource types](resource-types.md) · [Compatibility](compatibility.md) · [Roadmap](roadmap.md)

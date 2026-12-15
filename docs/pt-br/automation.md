@@ -1,5 +1,25 @@
-# Manutenção do repositório
+# Automação do repositório
 
-Os procedimentos de CI, releases, PyPI e publicação do site ficam no [guia de manutenção no repositório](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/MAINTAINING.md).
+Esta página resume as verificações e publicações deste repositório. Para automatizar o provisionamento no seu próprio app, consulte [integração CI/CD](ci-cd-integration.md).
 
-Para automatizar seu próprio app consumidor, consulte [integração CI/CD](ci-cd-integration.md).
+## CI
+
+PRs e pushes na main executam um classificador leve de mudanças e a verificação final **Required checks**. As verificações de código cobrem lint, testes unitários, pacotes e integração Frappe v15/v16; as de documentação cobrem formatação, traduções, links e builds nos dois idiomas.
+
+Somente os grupos afetados são executados. Conteúdo equivalente pode reaproveitar verificações bem-sucedidas, conferidas pela API do GitHub, por até sete dias; evidência ausente ou não verificável exige nova execução. As verificações semanais e o disparo manual com `force_full` executam todos os grupos.
+
+## Releases e PyPI
+
+Conventional Commits alimentam uma PR automática com a versão e o changelog. O merge dessa PR dispara a CI no commit final da main e, depois, um único workflow de release: criação da tag e GitHub Release, build e verificação dos pacotes e publicação no PyPI.
+
+GitHub e PyPI recebem o mesmo wheel e pacote-fonte verificados. O PyPI utiliza Trusted Publishing, sem token de API armazenado. Uma verificação malsucedida bloqueia a publicação; tags existentes nunca são movidas. O disparo manual permite recuperar uma release existente.
+
+## Documentação
+
+A aprovação da documentação dispara a publicação do site independentemente dos testes de servidor. Um site sem alterações não é publicado novamente, e um build antigo não substitui documentação mais recente. A publicação verifica páginas e assets referenciados por HTTP.
+
+Os fontes em inglês e português são mantidos juntos. Os endereços das páginas existentes permanecem estáveis.
+
+## Acompanhar execuções
+
+Consulte [GitHub Actions](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/actions) para resultados das verificações e logs de publicação, e [Releases](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/releases) para versões e pacotes publicados.

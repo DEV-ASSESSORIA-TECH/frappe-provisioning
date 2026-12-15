@@ -1,5 +1,3 @@
-# Frappe Provisioning
-
 <div class="fp-hero">
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="200" viewBox="0 0 880 200" role="img" aria-labelledby="title desc">
   <title id="title">Frappe Provisioning</title>
@@ -20,15 +18,41 @@
     <text class="tagline" x="220" y="140" font-size="24" font-weight="400">Configuration as Code for Frappe.</text>
   </g>
 </svg>
-<p class="fp-lead">Declare. Confira. Aplique.</p>
-<p>Configurações Frappe em JSON, com prévia das mudanças, aplicação pelas APIs nativas e detecção de desvios.</p>
-<a class="md-button md-button--primary" href="https://dev-assessoria-tech.github.io/frappe-provisioning/pt-br/quick-start/">Começar</a>
-<a class="md-button" href="https://dev-assessoria-tech.github.io/frappe-provisioning/pt-br/recipes/">Ver receitas</a>
 </div>
+
+# Declare. Confira. Aplique.
+
+Configurações Frappe em JSON, com prévia das mudanças, aplicação pelas APIs nativas e detecção de desvios.
 
 ## Instalação
 
 Escolha quem coordena o provisionamento. Os dois modos usam os mesmos manifests, políticas e handlers nativos.
+
+<div class="grid fp-paths" markdown>
+
+<div class="card" markdown>
+
+**App coordenador**
+
+Use os comandos Bench para reunir os manifests dos consumidores instalados.
+
+[Instalar e usar o app nesta página](#app-coordenador)
+
+</div>
+
+<div class="card" markdown>
+
+**Biblioteca incorporada**
+
+Chame a API no seu app e escolha o escopo, o momento de execução e a transação.
+
+[Incorporar a biblioteca nesta página](#biblioteca-incorporada)
+
+</div>
+
+</div>
+
+Precisa de um exemplo completo? O [início rápido](quick-start.md) percorre manifest, planejamento, aplicação e verificação.
 
 ### App coordenador
 
@@ -90,10 +114,52 @@ O consumidor escolhe quando chamar e quando confirmar ou desfazer a transação.
 
 Escolha um coordenador para cada conjunto de recursos. Consumidores selecionados não incluem outros apps implicitamente; dependências fora da seleção falham. A [API Python](api.md) descreve fontes, handlers e admissão explícitos.
 
+## Explore os guias
+
+<div class="grid" markdown>
+
+<div class="card" markdown>
+
+**Receitas**
+
+Exemplos de campos, propriedades, documentos e tabelas filhas.
+
+[Ver manifests práticos](recipes.md)
+
+</div>
+
+<div class="card" markdown>
+
+**Diagnóstico**
+
+Permissões, dependências, divergências e falhas parciais.
+
+[Investigar um problema](troubleshooting.md)
+
+</div>
+
+<div class="card" markdown>
+
+**Integração CI/CD**
+
+Automatize plan e apply na esteira do seu app consumidor.
+
+[Integrar à sua esteira](ci-cd-integration.md)
+
+</div>
+
+<div class="card" markdown>
+
+**API Python**
+
+Seleção de consumidores, fontes explícitas e controle de execução.
+
+[Consultar a API](api.md)
+
+</div>
+
+</div>
+
 ## Referências
 
-- [Conceitos](concepts.md)
-- [Tipos de recurso](resource-types.md)
-- [Integração CI/CD](ci-cd-integration.md)
-- [Compatibilidade](compatibility.md)
-- [Roadmap](roadmap.md)
+[Conceitos](concepts.md) · [Tipos de recurso](resource-types.md) · [Compatibilidade](compatibility.md) · [Roadmap](roadmap.md)
