@@ -1,11 +1,14 @@
 """Schema tests use disposable sites: native DDL may commit independently of rollback."""
 
+import json
 from decimal import Decimal
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import frappe
 
-from frappe_provisioning.api import default_handlers
+from frappe_provisioning.api import ManifestSource, Provisioner, default_handlers
 from frappe_provisioning.engine.executor import execute
 from frappe_provisioning.engine.manifest import parse_manifest
 from frappe_provisioning.engine.planner import build_plan
@@ -354,3 +357,130 @@ class TestSchemaPlanning(IntegrationTestCase):
 		for name in ("fields", "get_valid_columns", "get"):
 			with self.subTest(name=name), self.assertRaisesRegex(AttributeError, "does not provide"):
 				getattr(meta, name)
+
+	def test_property_setter_uses_only_explicit_future_field_dependencies(self):
+		setter = {
+			"id": "setter",
+			"type": "property_setter",
+			"policy": "managed",
+			"spec": {"doc_type": DOCTYPE, "field_name": FIELD, "property": "bold", "value": 1},
+		}
+		with self.assertRaisesRegex(ProvisioningError, "does not exist"):
+			self.plan(self.schema(), setter)
+		setter["depends_on"] = ["schema"]
+		entries = [self.schema(), setter, self.document(depends=("setter",))]
+		plan = self.plan(*entries)
+		execute(plan, self.handlers)
+		self.assertEqual(plan.unstable, [])
+		self.assertEqual(frappe.get_meta(DOCTYPE).get_field(FIELD).bold, 1)
+		self.assertEqual(self.plan(*entries).writes, [])
+
+	def test_overlays_are_reader_local_but_setter_reads_are_shared(self):
+		from frappe_provisioning.handlers.schema import planning_meta
+
+		effects = [FieldEffect(DOCTYPE, FIELD, {"fieldtype": "Data"})]
+		shared, first, second = {}, {}, {}
+		one = planning_meta(DOCTYPE, effects, shared, metadata_cache=first)
+		self.assertIs(one, planning_meta(DOCTYPE, effects, shared, metadata_cache=first))
+		two = planning_meta(DOCTYPE, effects, shared, metadata_cache=second)
+		self.assertIsNot(one, two)
+		self.assertEqual(list(shared), [("property_setters", DOCTYPE)])
+		self.assertIs(planning_meta(CHILD, effects, shared, metadata_cache=first), frappe.get_meta(CHILD))
+		self.assertNotIn(CHILD, first)
+
+	def cli_apply(self, entries):
+		from click.testing import CliRunner
+
+		from frappe_provisioning.commands import provisioning
+
+		with TemporaryDirectory() as directory:
+			root = Path(directory)
+			(root / "safety.json").write_text(json.dumps({"resources": entries}))
+			provisioner = Provisioner(
+				manifests=[ManifestSource("app", root, ("safety.json",))], handlers=self.handlers
+			)
+			with (
+				patch("frappe_provisioning.commands.frappe.init"),
+				patch("frappe_provisioning.commands.frappe.connect"),
+				patch("frappe_provisioning.commands.frappe.destroy"),
+				patch("frappe_provisioning.commands.Provisioner.from_apps", return_value=provisioner),
+			):
+				result = CliRunner().invoke(
+					provisioning, ["apply"], obj=frappe._dict(sites=["disposable_test"], profile=False)
+				)
+		return provisioner, result
+
+	def test_failed_native_ddl_retains_metadata_and_preceding_data_after_cli_rollback(self):
+		field = self.schema()["spec"]
+		self.handlers["custom_field"].create(field)
+		frappe.get_doc({"doctype": DOCTYPE, "title": "existing", FIELD: "not-a-number"}).insert(
+			set_name="ddl-existing"
+		)
+		frappe.db.commit()
+		frappe.delete_doc("Custom Field", f"{DOCTYPE}-{FIELD}")
+		frappe.db.commit()
+		self.assertIsNone(frappe.get_meta(DOCTYPE).get_field(FIELD))
+		schema = self.schema(fieldtype="Int")
+		schema["depends_on"] = ["record"]
+		seed = self.document(depends=(), fields={"title": "seed before DDL"})
+		provisioner, result = self.cli_apply([seed, schema])
+		self.assertNotEqual(result.exit_code, 0)
+		self.assertNotIsInstance(result.exception, ProvisioningError)
+		error = result.exception
+		while error is not None and (not error.args or error.args[0] not in (1265, 1292, 1366)):
+			error = error.__cause__ or error.__context__
+		self.assertIsNotNone(error, repr(result.exception))
+		plan = provisioner.last_plan
+		self.assertEqual(plan.execution.status, "failed")
+		self.assertEqual(plan.execution.stage, "apply")
+		self.assertTrue(plan.execution.schema_attempted)
+		self.assertEqual([change.resource.id for change in plan.applied], ["record"])
+		self.assertEqual([change.resource.id for change in plan.execution.current_batch], ["schema"])
+		self.assertTrue(frappe.db.exists("Custom Field", f"{DOCTYPE}-{FIELD}"))
+		self.assertEqual(frappe.db.get_value(DOCTYPE, "schema-record", "title"), "seed before DDL")
+		column_type = next(row[1] for row in frappe.db.describe(DOCTYPE) if row[0] == FIELD)
+		self.assertTrue(column_type.startswith("varchar"), column_type)
+		self.assertIn("not confirmed commits", result.output)
+		self.assertIn("possibly partial", result.output)
+		self.assertIn("only the open transaction", result.output)
+
+	def cli_save_side_effect(self, policy):
+		from frappe.model.document import Document
+
+		frappe.get_doc({"doctype": DOCTYPE, "title": "expected"}).insert(set_name="watched")
+		frappe.db.commit()
+		original = Document.run_before_save_methods
+
+		def saved(doc):
+			original(doc)
+			if doc.doctype == DOCTYPE and doc.name == "trigger":
+				frappe.db.set_value(DOCTYPE, "watched", "title", "drifted", update_modified=False)
+
+		trigger = {
+			**self.document(depends=(), identity={"name": "trigger"}, fields={"title": "trigger"}),
+			"id": "trigger",
+		}
+		watched = {
+			**self.document(depends=(), identity={"name": "watched"}, fields={"title": "expected"}),
+			"id": "watched",
+			"policy": policy,
+		}
+		with patch.object(Document, "run_before_save_methods", saved):
+			return self.cli_apply([trigger, watched])
+
+	def test_cli_final_validate_violation_rolls_back_native_save_effects(self):
+		provisioner, result = self.cli_save_side_effect("validate")
+		self.assertEqual(result.exit_code, 1)
+		self.assertEqual(len(provisioner.last_plan.final_violations), 1)
+		self.assertEqual(provisioner.last_plan.execution.stage, "verify")
+		self.assertFalse(provisioner.last_plan.execution.schema_attempted)
+		self.assertFalse(frappe.db.exists(DOCTYPE, "trigger"))
+		self.assertEqual(frappe.db.get_value(DOCTYPE, "watched", "title"), "expected")
+
+	def test_cli_managed_instability_keeps_commit_and_exit_one(self):
+		provisioner, result = self.cli_save_side_effect("managed")
+		self.assertEqual(result.exit_code, 1)
+		self.assertEqual([change.resource.id for change in provisioner.last_plan.unstable], ["watched"])
+		self.assertEqual(provisioner.last_plan.execution.status, "completed")
+		self.assertTrue(frappe.db.exists(DOCTYPE, "trigger"))
+		self.assertEqual(frappe.db.get_value(DOCTYPE, "watched", "title"), "drifted")

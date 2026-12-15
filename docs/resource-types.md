@@ -52,6 +52,9 @@ A Property Setter: overrides one property of a DocType, or of one of its fields.
 - `value` is a string, number, boolean or null.
 - An existing property setter is found by `doc_type`, `field_name` and `property`, or by its name.
 - `row_name` (properties of DocType links, actions and states) is not supported.
+- Storage properties of a field (`fieldtype`, `length`, `precision`, `default`, `unique`, `search_index`) define its column and indexes. Each contiguous batch writes its property setters, then alters once each table whose effective column definition changed. On MariaDB the alteration commits the transaction. Batches without such a change alter nothing.
+- A field type change must stay within a group that Customize Form allows (`Data` and `Small Text`, `Currency`, `Float` and `Percent`, ...). A field type or `length` that narrows the column fails while stored values are longer than the new length, counted in characters. These checks run while planning and again before the batch is written.
+- Frappe versions whose Property Setter creation deletes every Property Setter of the DocType with the same property also delete field and row setters when a DocType setter is created. On those versions, creating a DocType setter fails while planning if such setters exist, and lists them. Detection uses the native deletion function, not the version number.
 
 ```json
 {
@@ -191,3 +194,9 @@ provisioning_document_doctypes = ["System Settings"]
 - `managed` updates differing declared fields and tables; `validate` reports violations; `default` preserves the existing logical Single, including when storage is empty. There is no create action.
 - Omitted fields and tables survive. All scalar and child changes share one parent save and the caller's transaction; the handler never commits.
 - Native controllers may change values or have side effects. The same stability and transaction limits as documents apply.
+
+## Schema record read permissions
+
+Custom Field and Property Setter planning requires native DocType read permission before lookup. Existing records require document read permission and read access to every consulted field, including internally used `property_type`. An inaccessible record raises `PermissionError`; it is never treated as missing. Native insert/save permissions remain mandatory. Ownership is independent of these checks and remains in the roadmap.
+
+Property Setter properties must exist in the native DocField or DocType definition even when `property_type` is explicit. A field target must exist in the planning schema: a future Custom Field requires an explicit dependency ancestor. The actual target is checked again before create/update; invalid declarations cannot silently produce unused setters.

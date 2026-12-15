@@ -146,3 +146,5 @@ Após um lote de schema, a aplicação relê os lotes restantes com metadados re
 Quando uma dependência é uma violação, um recurso dependente cuja leitura falha informa essa dependência junto com o erro. Um plano com violações não aplica nada.
 
 DDL no MariaDB pode confirmar escritas anteriores além das alterações de schema. Uma falha posterior não desfaz esses commits. O chamador controla a transação e a recuperação; nem o modo biblioteca nem o app prometem atomicidade entre schema e dados.
+
+Consultar [diagnóstico de execução](api.md#diagnostico-de-execucao) para etapas de falha, lotes incompletos e limites de rollback.

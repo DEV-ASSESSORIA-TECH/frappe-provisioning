@@ -5,7 +5,7 @@ import frappe
 from click.testing import CliRunner
 
 from frappe_provisioning.commands import provisioning
-from frappe_provisioning.engine.planner import Change, Plan
+from frappe_provisioning.engine.planner import Change, ExecutionState, Plan
 from frappe_provisioning.engine.resource import ProvisioningError, Resource, Source
 
 
@@ -16,6 +16,10 @@ class TestCommands(TestCase):
 		for name in ("init", "connect", "destroy"):
 			self.lifecycle[name] = self.enterContext(patch(f"frappe_provisioning.commands.frappe.{name}"))
 		self.enterContext(patch("frappe_provisioning.commands.frappe.db", self.db))
+		self.provisioner = Mock(last_plan=None)
+		self.enterContext(
+			patch("frappe_provisioning.commands.Provisioner.from_apps", return_value=self.provisioner)
+		)
 		self.runner = CliRunner()
 		self.context = frappe._dict(sites=["disposable_test"], profile=False)
 
@@ -45,7 +49,7 @@ class TestCommands(TestCase):
 		self.lifecycle["destroy"].assert_called_once_with()
 
 	def test_apply_commits(self):
-		with patch("frappe_provisioning.commands.engine.apply", return_value=Plan([])):
+		with patch.object(self.provisioner, "apply", return_value=Plan([])):
 			result = self.invoke("apply")
 		self.assertEqual(result.exit_code, 0, result.output)
 		self.db.commit.assert_called_once_with()
@@ -57,7 +61,7 @@ class TestCommands(TestCase):
 			with self.subTest(error=error):
 				self.db.reset_mock()
 				self.lifecycle["destroy"].reset_mock()
-				with patch("frappe_provisioning.commands.engine.apply", side_effect=error):
+				with patch.object(self.provisioner, "apply", side_effect=error):
 					result = self.invoke("apply")
 				self.assertNotEqual(result.exit_code, 0)
 				self.db.commit.assert_not_called()
@@ -75,7 +79,7 @@ class TestCommands(TestCase):
 	def test_unstable_apply_commits_and_returns_one(self):
 		resource = Resource("memory", "managed", {}, Source("app", "test.json", 0), "unstable")
 		check = Change(resource, "update", True, {"label": ("ACTUAL", "actual")})
-		with patch("frappe_provisioning.commands.engine.apply", return_value=Plan([], unstable=[check])):
+		with patch.object(self.provisioner, "apply", return_value=Plan([], unstable=[check])):
 			result = self.invoke("apply")
 		self.assertEqual(result.exit_code, 1)
 		self.assertIn("unstable", result.output)
@@ -91,3 +95,35 @@ class TestCommands(TestCase):
 				self.assertNotEqual(result.exit_code, 0)
 				self.db.rollback.assert_not_called()
 				self.lifecycle["destroy"].assert_called_once_with()
+
+	def test_native_failure_reports_partial_batch_without_claiming_commits(self):
+		resource = Resource("memory", "managed", {}, Source("app", "test.json", 0), "partial")
+		change = Change(resource, "create", False)
+		self.provisioner.last_plan = Plan(
+			[change],
+			applied=[],
+			execution=ExecutionState(
+				status="failed", stage="apply", current_batch=[change], schema_attempted=True
+			),
+		)
+		error = RuntimeError("DDL failed")
+		self.provisioner.apply.side_effect = error
+		result = self.invoke("apply")
+		self.assertIs(result.exception, error)
+		self.assertIn("possibly partial", result.output)
+		self.assertIn("not confirmed commits", result.output)
+		self.assertIn("may already be committed", result.output)
+		self.assertIn("only the open transaction", result.output)
+		self.db.commit.assert_not_called()
+		self.db.rollback.assert_called_once_with()
+
+	def test_final_validate_failure_rolls_back_without_final_commit(self):
+		self.provisioner.last_plan = Plan(
+			[], applied=[], execution=ExecutionState(status="failed", stage="verify")
+		)
+		self.provisioner.apply.side_effect = ProvisioningError("final validation failed")
+		result = self.invoke("apply")
+		self.assertEqual(result.exit_code, 1)
+		self.assertIn("during verify", result.output)
+		self.db.rollback.assert_called_once_with()
+		self.db.commit.assert_not_called()

@@ -152,13 +152,17 @@ def stored_property_setters(doctype, cache):
 	return cache[key]
 
 
-def planning_meta(doctype, effects, cache):
-	"""One overlay per DocType and effect set, shared by the readers of a plan."""
-	key = ("planning_meta", doctype, tuple(id(effect) for effect in effects))
-	if key not in cache:
-		# The effects are kept with the overlay so their ids stay unique while the cache lives.
-		cache[key] = (effects, PlanningMeta(frappe.get_meta(doctype), effects, cache=cache))
-	return cache[key][1]
+def planning_meta(doctype, effects, cache, *, metadata_cache=None):
+	"""Build at most one relevant overlay per DocType within the current reader."""
+	relevant = tuple(
+		effect for effect in effects if isinstance(effect, FieldEffect) and effect.doctype == doctype
+	)
+	if not relevant:
+		return frappe.get_meta(doctype)
+	metadata_cache = {} if metadata_cache is None else metadata_cache
+	if doctype not in metadata_cache:
+		metadata_cache[doctype] = PlanningMeta(frappe.get_meta(doctype), relevant, cache=cache)
+	return metadata_cache[doctype]
 
 
 def permitted_fields(meta, native_fields, *, parenttype=None):

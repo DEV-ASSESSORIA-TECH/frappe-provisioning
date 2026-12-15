@@ -14,7 +14,7 @@ result = provisioner.apply()
 
 Selection reads only the selected installed apps, in installation order. No arguments selects all installed apps. Native handlers are always available, even when the Provisioning app is not installed. Identical handler paths consolidate; conflicting implementations fail. Missing dependencies outside the selection fail before handler reads.
 
-`plan()` writes nothing. `apply()` reloads manifests and builds a fresh plan; it never connects, commits, rolls back or disconnects. The return type is `Plan`, including violations and unstable resources. Violations block apply. MariaDB schema changes retain native implicit-commit limits.
+`plan()` writes nothing. `apply()` reloads manifests and builds a fresh plan; it does not manage connections or call commit/rollback itself. The return type is `Plan`, including violations and unstable resources. Violations block apply. MariaDB schema changes retain native implicit-commit limits.
 
 ## Explicit configuration
 
@@ -37,3 +37,13 @@ Document handlers accept `admitted_doctypes=` and expose `set_admitted_doctypes(
 ## Coordination
 
 The app's Bench commands and `engine.plan()` / `engine.apply()` coordinate every installed consumer. Embedded consumers choose their own invocation and scope. Choose one coordinator for a resource set; installing the app does not automatically execute provisioning. Overlapping explicit calls remain the caller's responsibility.
+
+## Execution diagnostics
+
+`Provisioner.last_plan` is the plan of the latest apply attempt. It is reset before planning, stays `None` if planning fails, and remains available when execution raises. Exceptions keep their native types. A successful apply returns this same plan; calling `plan()` alone does not replace it.
+
+Before execution, `Plan.execution` and `Plan.applied` are `None`. Execution initializes `applied` to an empty list and updates it after each completed batch. `Plan.execution` is an `ExecutionState`, also exported by `frappe_provisioning.api`: `status` is running/completed/failed, `stage` is preflight/apply/verify, `current_batch` identifies resources at that stage, and `schema_attempted` conservatively records attempts by schema-changing handlers. Completed means execution finished; inspect `unstable` for drift.
+
+`applied` describes completed writes, not confirmed commits. If a batch fails internally, its individual writes are unknown: earlier batches remain in `applied`, and the failed batch remains identified without claiming all or none of it was written. `final_violations` records validate-policy failures after writes; initial `violations` stays unchanged.
+
+The CLI reports completed batches, the failure stage and the current batch. Rollback affects only the open transaction. After schema attempts, metadata and preceding writes may remain committed even when DDL fails. The library adds no commit, rollback or compensation and preserves dependency order. Native hooks and external handlers may also commit; a false `schema_attempted` is not a guarantee of atomicity.

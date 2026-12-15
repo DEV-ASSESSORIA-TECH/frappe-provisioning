@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from frappe_provisioning.engine import policies
 from frappe_provisioning.engine.comparison import diff as diff
@@ -22,12 +22,24 @@ class Change:
 
 
 @dataclass
+class ExecutionState:
+	"""Observed execution progress; completed writes do not establish commit status."""
+
+	status: Literal["running", "completed", "failed"] = "running"
+	stage: Literal["preflight", "apply", "verify"] = "preflight"
+	current_batch: list[Change] = field(default_factory=list)
+	schema_attempted: bool = False
+
+
+@dataclass
 class Plan:
 	changes: list[Change]
-	# Filled by the executor: writes after which the site still differs from the manifest.
+	# Final managed drift and disappeared writes, including initially unchanged managed resources.
 	unstable: list[Change] = field(default_factory=list)
-	# Filled by the executor: writes performed, as reread after schema writes. None before apply.
+	# Completed batches, updated during execution. Does not establish which writes were committed.
 	applied: list[Change] | None = None
+	final_violations: list[Change] = field(default_factory=list)
+	execution: ExecutionState | None = None
 
 	def by_action(self, action: str) -> list[Change]:
 		return [change for change in self.changes if change.action == action]
@@ -41,38 +53,74 @@ class Plan:
 		return [change for change in self.changes if change.action in (policies.CREATE, policies.UPDATE)]
 
 
+@dataclass(frozen=True)
+class PlanningNode:
+	position: int
+	parents: tuple["PlanningNode", ...]
+	effect: Any
+	violation: Resource | None
+	has_context: bool = field(init=False)
+
+	def __post_init__(self):
+		object.__setattr__(
+			self,
+			"has_context",
+			self.effect is not None
+			or self.violation is not None
+			or any(parent.has_context for parent in self.parents),
+		)
+
+
+def ancestor_context(parents):
+	"""Materialize only the current reader's context from shared direct dependency edges."""
+	seen = set()
+	stack = list(parents)
+	effects, violations = [], []
+	while stack:
+		node = stack.pop()
+		if node.position in seen or not node.has_context:
+			continue
+		seen.add(node.position)
+		if node.effect is not None:
+			effects.append(node)
+		if node.violation is not None:
+			violations.append(node)
+		stack.extend(node.parents)
+	return (
+		[node.effect for node in sorted(effects, key=lambda node: node.position)],
+		[node.violation for node in sorted(violations, key=lambda node: node.position)],
+	)
+
+
 def build_plan(resources: list[Resource], handlers: dict[str, Handler]) -> Plan:
 	"""Compare every resource with the site. Writes nothing."""
 	ordered = order_resources(resources, handlers)
 	changes = []
-	# Resource ID -> (planning effects by plan position, violations among the resource and its ancestors).
-	ancestors = {}
+	nodes = {}
 	cache = {}
 	for resource in ordered:
-		inherited, violated = {}, {}
-		for reference in resource.depends_on:
-			effects, violations = ancestors[qualify(resource.source.app, reference)]
-			inherited.update(effects)
-			violated.update(violations)
+		parents = tuple(nodes[qualify(resource.source.app, reference)] for reference in resource.depends_on)
+		effects, violated = ancestor_context(parents)
 		handler = handlers[resource.type]
-		reader = handler.for_plan([effect for _, effect in sorted(inherited.items())], cache=cache)
+		reader = handler.for_plan(effects, cache=cache)
 		try:
 			change = plan_resource(resource, reader)
 		except ProvisioningError as error:
 			if not violated:
 				raise
-			blocking = ", ".join(str(item) for item in violated.values())
+			blocking = ", ".join(str(item) for item in violated)
 			raise ProvisioningError(
 				f"{resource.source}: {resource} cannot be planned while its dependencies are violations "
 				f"({blocking}): {error}"
 			) from error
+		if change.action in (policies.CREATE, policies.UPDATE):
+			reader.check_write(change)
 		changes.append(change)
-		if (effect := handler.planning_effect(change)) is not None:
-			inherited[len(changes)] = effect
-		if change.action == policies.VIOLATION:
-			violated[len(changes)] = resource
+		effect = handler.planning_effect(change)
 		if resource.id is not None:
-			ancestors[qualify(resource.source.app, resource.id)] = (inherited, violated)
+			nodes[qualify(resource.source.app, resource.id)] = PlanningNode(
+				len(changes), parents, effect, resource if change.action == policies.VIOLATION else None
+			)
 	register_targets({}, changes)
 	return Plan(changes)
 

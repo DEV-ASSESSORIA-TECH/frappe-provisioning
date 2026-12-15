@@ -345,3 +345,110 @@ class TestSchemaReread(TestCase):
 		with self.assertRaisesRegex(ProvisioningError, "duplicate resolved targets"):
 			execute(plan, handlers)
 		self.assertEqual(records.calls, [])
+
+
+class TestExecutionProgress(TestCase):
+	def test_first_batch_failure_is_partial_and_preserves_native_exception(self):
+		handler = MemoryHandler()
+		original = handler.create
+		error = RuntimeError("second save failed")
+
+		def create(spec):
+			if spec["name"] == "b":
+				raise error
+			original(spec)
+
+		handler.create = create
+		plan = build_plan([declaration("a"), declaration("b")], {"memory": handler})
+		with self.assertRaises(RuntimeError) as raised:
+			execute(plan, {"memory": handler})
+		self.assertIs(raised.exception, error)
+		self.assertEqual(plan.applied, [])
+		self.assertIn("a", handler.store)
+		self.assertEqual(plan.execution.status, "failed")
+		self.assertEqual(plan.execution.stage, "apply")
+		self.assertEqual(len(plan.execution.current_batch), 2)
+		self.assertIn("possibly partial", format_plan(plan))
+
+	def test_later_failure_retains_completed_schema_batch(self):
+		records = MemoryHandler({"record": {"name": "record", "value": "declared"}})
+		schema = SchemaHandler(records)
+		handlers = {"memory": records, "schema": schema}
+		plan = build_plan(
+			[
+				declaration("field", kind="schema"),
+				declaration("record", policy="validate", requires=["field"], value="declared"),
+			],
+			handlers,
+		)
+		with self.assertRaises(ProvisioningError):
+			execute(plan, handlers)
+		self.assertEqual([c.resource.id for c in plan.applied], ["field"])
+		self.assertTrue(plan.execution.schema_attempted)
+		self.assertEqual(plan.execution.stage, "preflight")
+		self.assertIn("not started", format_plan(plan))
+
+	def test_verification_failure_retains_completed_writes(self):
+		handler = MemoryHandler()
+		original = handler.read
+		error = ValueError("read failed")
+
+		def read(spec):
+			if handler.calls:
+				raise error
+			return original(spec)
+
+		handler.read = read
+		plan = build_plan([declaration("a")], {"memory": handler})
+		with self.assertRaises(ValueError) as raised:
+			execute(plan, {"memory": handler})
+		self.assertIs(raised.exception, error)
+		self.assertEqual(len(plan.applied), 1)
+		self.assertEqual(plan.execution.stage, "verify")
+		self.assertFalse(plan.execution.schema_attempted)
+
+	def test_initial_violation_has_no_attempted_writes(self):
+		handler = MemoryHandler()
+		plan = build_plan([declaration("a", policy="validate")], {"memory": handler})
+		with self.assertRaises(ProvisioningError):
+			execute(plan, {"memory": handler})
+		self.assertEqual(plan.applied, [])
+		self.assertEqual(plan.execution.current_batch, [])
+		self.assertFalse(plan.execution.schema_attempted)
+
+
+class TestSharedAncestry(TestCase):
+	def test_iterative_context_preserves_order_and_deduplicates_diamonds(self):
+		from frappe_provisioning.engine.planner import PlanningNode, ancestor_context
+
+		root = PlanningNode(1, (), "root", declaration("blocked", policy="validate"))
+		left = PlanningNode(2, (root,), "left", None)
+		right = PlanningNode(3, (root,), "right", None)
+		effects, violations = ancestor_context((right, left))
+		self.assertEqual(effects, ["root", "left", "right"])
+		self.assertEqual([resource.id for resource in violations], ["blocked"])
+		self.assertIs(left.parents[0], right.parents[0])
+
+	def test_long_chain_does_not_recurse_or_retain_transitive_maps(self):
+		from frappe_provisioning.engine.planner import PlanningNode, ancestor_context
+
+		node = PlanningNode(0, (), "start", None)
+		for index in range(1, 3000):
+			node = PlanningNode(index, (node,), None, None)
+		self.assertEqual(ancestor_context((node,)), (["start"], []))
+
+	def test_empty_context_prunes_dependency_traversal(self):
+		from frappe_provisioning.engine.planner import PlanningNode, ancestor_context
+
+		iterations = []
+
+		class Parents(tuple):
+			def __iter__(self):
+				iterations.append(True)
+				return super().__iter__()
+
+		root = PlanningNode(0, (), None, None)
+		leaf = PlanningNode(1, Parents((root,)), None, None)
+		iterations.clear()
+		self.assertEqual(ancestor_context((leaf,)), ([], []))
+		self.assertEqual(iterations, [])

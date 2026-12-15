@@ -54,8 +54,8 @@ plan = engine.apply()  # plans and applies; the caller commits
 
 - **Order.** The complete dependency graph is validated before handler reads. Dependencies take precedence; ready resources use handler `order`, type and declaration position as tie-breakers. See [manifest dependencies](manifest-format.md#resource-ids-and-dependencies).
 - **Violations block.** A plan with any violation applies nothing.
-- **Transactions.** The engine never commits. The caller commits or rolls back; `bench provisioning apply` commits on success and rolls back on error. Schema changes made by a failed apply stay, because they commit on MariaDB.
-- **Stability check.** After writing, the executor compares written resources again in the validated order, without rebuilding a partial dependency graph. A resource that still differs is *unstable*: the site changed a declared value on save (for example, Frappe turns `translatable` off for numeric fields). Unstable resources are reported and make `bench provisioning apply` exit with status 1; their manifest must be fixed.
+- **Transactions.** The engine does not call commit or rollback. Native schema operations can commit; see [execution diagnostics](api.md#execution-diagnostics) for partial failures and CLI rollback limits.
+- **Stability check.** See [final policy verification](#final-policy-verification) for post-apply checks and CLI failure behavior.
 - **Connections.** The CLI closes its context even when connection setup fails; rollback runs only after a successful connection.
 - **Idempotence.** Applying a stable plan, then planning again, gives a plan with no writes.
 
@@ -74,6 +74,7 @@ A handler subclasses `frappe_provisioning.engine.handler.Handler`:
 | `changes_schema`                   | Whether writes of this type change metadata; later batches are reread after them. The base is `False`.                                                            |
 | `for_plan(effects, cache=)`        | Reader scoped to effects from explicit dependency ancestors. `cache` is shared by the readers of one plan. The base returns the same handler.                     |
 | `planning_effect(change)`          | Optional description of a schema write; the base returns `None`.                                                                                                  |
+| `check_write(change)`              | Raise if a planned create or update cannot be written. Reads only; runs while planning and again before each batch. The base accepts every write.                 |
 | `read(spec)`                       | Current values of the compared attributes, or `None` if missing.                                                                                                  |
 | `resolved_identity(spec, current)` | Optional physical target identity; duplicate targets fail before writes.                                                                                          |
 | `compare(spec, current)`           | Field → (current, desired) differences; called for existing resources during planning and stability checks.                                                       |
@@ -113,8 +114,14 @@ The public [Python API](api.md) supports selected consumer hooks and explicit ma
 
 ## Planning metadata
 
-`handlers/schema.py` contains immutable effect envelopes and per-resource metadata overlays. Native handlers describe planned Custom Field and Property Setter writes. The planner deduplicates transitive effects in execution order and passes them only to descendants. Document and Singleton readers use independent scoped copies; cached Frappe metadata and registered handlers are unchanged. One plan reads stored Property Setters once per DocType and builds one overlay per DocType and effect set. An overlay reflects planned fields only through `get_field`; members that list fields raise `AttributeError`. Numeric reads use the stored schema, avoiding queries against future columns.
+`handlers/schema.py` contains immutable effect envelopes and per-resource metadata overlays. Native handlers describe planned Custom Field and Property Setter writes. The planner deduplicates transitive effects in execution order and passes them only to descendants. Document and Singleton readers use independent scoped copies; cached Frappe metadata and registered handlers are unchanged. One plan reads stored Property Setters once per DocType. Overlays live only in the current reader and include effects for their DocType; unrelated effects do not allocate overlays. An overlay reflects planned fields only through `get_field`; members that list fields raise `AttributeError`. Numeric reads use the stored schema, avoiding queries against future columns.
 
 After the first write by a handler with `changes_schema`, the executor rereads later batches against native metadata. A handler that changes schema declares `changes_schema` even without `planning_effect`. Runs without schema writes keep the ordinary read path. See [schema-aware dependencies](manifest-format.md#schema-aware-dependencies) for transactional limits.
 
 Projected Custom Field attributes use native DocField storage coercion, so numeric flags declared as strings follow the same rules as apply. Property Setter values retain their explicit or inferred native property type.
+
+## Final policy verification
+
+After all batches, the executor rereads every `managed` and `validate` resource, including initially unchanged ones, and written `default` resources. Managed differences enter `Plan.unstable`, as do resources created by this apply that differ or disappeared, whatever their policy. `default` resources that already existed are not compared. Final validate failures enter `Plan.final_violations` and raise `ProvisioningError`; initial `Plan.violations` is preserved. The CLI requests rollback instead of its final commit for these failures. Ordinary instability retains commit and exit code 1. Verification does not provide isolation against later concurrent changes.
+
+Dependency ancestry uses shared nodes with direct parent edges, a resource effect and an optional violation. An iterative traversal materializes and deduplicates only the current resource context in execution order. No transitive maps or global cache of overlay prefixes are retained; context traversal time can still grow with the number of reachable ancestors.

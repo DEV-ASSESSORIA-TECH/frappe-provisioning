@@ -54,8 +54,8 @@ plan = engine.apply()  # plans and applies; the caller commits
 
 - **Ordem.** O grafo completo de dependências é validado antes das leituras dos handlers. Dependências têm precedência; entre recursos disponíveis, o desempate utiliza `order` do handler, tipo e posição da declaração. Consultar [dependências nos manifests](manifest-format.md#ids-de-recursos-e-dependencias).
 - **Violações bloqueiam.** Um plano com qualquer violação não aplica alterações.
-- **Transações.** O motor não executa commit. O chamador confirma ou desfaz a transação; `bench provisioning apply` confirma em caso de sucesso e executa rollback em caso de erro. Alterações de schema feitas por uma aplicação malsucedida permanecem, pois causam commit no MariaDB.
-- **Verificação de estabilidade.** Após gravar, o executor compara novamente os recursos escritos na ordem validada, sem reconstruir um grafo parcial de dependências. Um recurso que ainda difere é *instável*: o site alterou um valor declarado ao salvar. Por exemplo, o Frappe desativa `translatable` para campos numéricos. Recursos instáveis são apresentados no relatório e fazem `bench provisioning apply` encerrar com código 1; o manifest precisa ser corrigido.
+- **Transações.** O motor não chama commit nem rollback. Operações nativas de schema podem confirmar transações; consultar [diagnóstico de execução](api.md#diagnostico-de-execucao) para falhas parciais e limites do rollback no CLI.
+- **Verificação de estabilidade.** Consultar [verificação final das políticas](#verificacao-final-das-politicas) para verificações após a aplicação e comportamento do CLI nas falhas.
 - **Conexões.** A CLI encerra seu contexto mesmo quando a conexão falha; o rollback ocorre somente após uma conexão bem-sucedida.
 - **Idempotência.** Aplicar um plano estável e planejar novamente resulta em um plano sem escritas.
 
@@ -63,24 +63,25 @@ plan = engine.apply()  # plans and applies; the caller commits
 
 Um handler herda de `frappe_provisioning.engine.handler.Handler`:
 
-| Membro                             | Finalidade                                                                                                                                                          |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `resource_type`                    | Nome utilizado nos manifests.                                                                                                                                       |
-| `order`                            | Posição do tipo de recurso na aplicação.                                                                                                                            |
-| `identity_fields`                  | Atributos que identificam o recurso; não são comparados nem atualizados. A validação base exige textos não vazios; handlers podem definir identidades estruturadas. |
-| `optional_identity_fields`         | Atributos de identidade que podem ser omitidos.                                                                                                                     |
-| `validate(spec)`                   | Erros na spec.                                                                                                                                                      |
-| `key(spec)`                        | Identidade do recurso.                                                                                                                                              |
-| `changes_schema`                   | Indica se escritas desse tipo alteram metadados; os lotes posteriores são relidos depois delas. A base é `False`.                                                   |
-| `for_plan(effects, cache=)`        | Leitor restrito aos efeitos de ancestrais explícitos. `cache` é compartilhado pelos leitores de um plano. A base retorna o mesmo handler.                           |
-| `planning_effect(change)`          | Descrição opcional de uma escrita de schema; a base retorna `None`.                                                                                                 |
-| `read(spec)`                       | Valores atuais dos atributos comparados ou `None` se o recurso não existir.                                                                                         |
-| `resolved_identity(spec, current)` | Identidade física opcional do alvo; alvos duplicados causam erro antes das escritas.                                                                                |
-| `compare(spec, current)`           | Diferenças no formato campo → (atual, desejado); chamado para recursos existentes no planejamento e na verificação de estabilidade.                                 |
-| `compare_missing(spec)`            | Diferenças opcionais de criação; a base retorna um objeto vazio.                                                                                                    |
-| `create(spec)`                     | Cria o recurso.                                                                                                                                                     |
-| `update(spec, changes)`            | Grava os atributos diferentes.                                                                                                                                      |
-| `apply_changes(changes)`           | Grava um lote contíguo do tipo. Dependências podem dividir o tipo em várias chamadas. A implementação base chama `create` e `update`.                               |
+| Membro                             | Finalidade                                                                                                                                                              |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resource_type`                    | Nome utilizado nos manifests.                                                                                                                                           |
+| `order`                            | Posição do tipo de recurso na aplicação.                                                                                                                                |
+| `identity_fields`                  | Atributos que identificam o recurso; não são comparados nem atualizados. A validação base exige textos não vazios; handlers podem definir identidades estruturadas.     |
+| `optional_identity_fields`         | Atributos de identidade que podem ser omitidos.                                                                                                                         |
+| `validate(spec)`                   | Erros na spec.                                                                                                                                                          |
+| `key(spec)`                        | Identidade do recurso.                                                                                                                                                  |
+| `changes_schema`                   | Indica se escritas desse tipo alteram metadados; os lotes posteriores são relidos depois delas. A base é `False`.                                                       |
+| `for_plan(effects, cache=)`        | Leitor restrito aos efeitos de ancestrais explícitos. `cache` é compartilhado pelos leitores de um plano. A base retorna o mesmo handler.                               |
+| `planning_effect(change)`          | Descrição opcional de uma escrita de schema; a base retorna `None`.                                                                                                     |
+| `check_write(change)`              | Gera erro se uma criação ou atualização planejada não puder ser gravada. Apenas lê; executa no planejamento e novamente antes de cada lote. A base aceita toda escrita. |
+| `read(spec)`                       | Valores atuais dos atributos comparados ou `None` se o recurso não existir.                                                                                             |
+| `resolved_identity(spec, current)` | Identidade física opcional do alvo; alvos duplicados causam erro antes das escritas.                                                                                    |
+| `compare(spec, current)`           | Diferenças no formato campo → (atual, desejado); chamado para recursos existentes no planejamento e na verificação de estabilidade.                                     |
+| `compare_missing(spec)`            | Diferenças opcionais de criação; a base retorna um objeto vazio.                                                                                                        |
+| `create(spec)`                     | Cria o recurso.                                                                                                                                                         |
+| `update(spec, changes)`            | Grava os atributos diferentes.                                                                                                                                          |
+| `apply_changes(changes)`           | Grava um lote contíguo do tipo. Dependências podem dividir o tipo em várias chamadas. A implementação base chama `create` e `update`.                                   |
 
 Os handlers são registrados em `hooks.py`:
 
@@ -113,8 +114,14 @@ A [API Python](api.md) aceita hooks de consumidores selecionados e fontes explí
 
 ## Metadados de planejamento
 
-`handlers/schema.py` contém descrições de efeitos e projeções de metadados por recurso. Handlers nativos descrevem escritas planejadas de Custom Field e Property Setter. O planejador consolida efeitos transitivos na ordem de execução e os fornece somente aos descendentes. Leitores de Document e Singleton usam cópias independentes com esse escopo; metadados Frappe em cache e handlers registrados permanecem inalterados. Um plano lê os Property Setters armazenados uma vez por DocType e monta uma projeção por DocType e conjunto de efeitos. A projeção reflete campos planejados somente em `get_field`; membros que listam campos lançam `AttributeError`. Leituras numéricas usam o schema armazenado, evitando consultas a colunas futuras.
+`handlers/schema.py` contém descrições de efeitos e projeções de metadados por recurso. Handlers nativos descrevem escritas planejadas de Custom Field e Property Setter. O planejador consolida efeitos transitivos na ordem de execução e os fornece somente aos descendentes. Leitores de Document e Singleton usam cópias independentes com esse escopo; metadados Frappe em cache e handlers registrados permanecem inalterados. Um plano lê os Property Setters armazenados uma vez por DocType. Projeções pertencem somente ao leitor atual e incluem efeitos do seu DocType; efeitos de outros DocTypes não alocam projeções. A projeção reflete campos planejados somente em `get_field`; membros que listam campos lançam `AttributeError`. Leituras numéricas usam o schema armazenado, evitando consultas a colunas futuras.
 
 Após a primeira escrita de um handler com `changes_schema`, o executor relê os lotes posteriores com metadados nativos. Um handler que altera schema declara `changes_schema` mesmo sem `planning_effect`. Execuções sem escritas de schema preservam o caminho de leitura habitual. Consultar [dependências de schema](manifest-format.md#dependencias-de-schema) para limites transacionais.
 
 Atributos projetados de Custom Field usam a conversão nativa de armazenamento do DocField; flags numéricas declaradas como texto seguem as mesmas regras da aplicação. Valores de Property Setter preservam o tipo nativo da propriedade, explícito ou inferido.
+
+## Verificação final das políticas
+
+Após todos os lotes, o executor relê cada recurso `managed` e `validate`, inclusive os inicialmente inalterados, e recursos `default` escritos. Diferenças managed entram em `Plan.unstable`, assim como recursos criados por esta aplicação que diferem ou desapareceram, qualquer que seja a política. Recursos `default` que já existiam não são comparados. Violações finais de validate entram em `Plan.final_violations` e provocam `ProvisioningError`; `Plan.violations` inicial é preservado. O CLI solicita rollback em vez do commit final nessas falhas. Instabilidade comum preserva commit e código de saída 1. A verificação não oferece isolamento contra alterações concorrentes posteriores.
+
+A ancestralidade usa nós compartilhados com arestas diretas aos pais, o efeito do recurso e uma violação opcional. Uma travessia iterativa materializa e consolida somente o contexto do recurso atual, na ordem de execução. Não são retidos mapas transitivos nem cache global de prefixos de projeções; o tempo de travessia ainda pode crescer com o número de ancestrais alcançáveis.

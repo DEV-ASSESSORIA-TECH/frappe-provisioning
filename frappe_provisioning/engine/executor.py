@@ -1,42 +1,78 @@
 from itertools import groupby
 
 from frappe_provisioning.engine.handler import Handler
-from frappe_provisioning.engine.planner import Plan, plan_resource, register_targets
+from frappe_provisioning.engine.planner import ExecutionState, Plan, plan_resource, register_targets
 from frappe_provisioning.engine.resource import ProvisioningError
 
 
 def execute(plan: Plan, handlers: dict[str, Handler]) -> None:
-	"""Write the plan's creates and updates, in plan order, then check that the site matches.
+	"""Apply and verify a plan, retaining progress on failure; the caller owns transactions."""
+	plan.applied = []
+	plan.unstable = []
+	plan.final_violations = []
+	plan.execution = state = ExecutionState()
+	try:
+		apply_batches(plan, handlers, state)
+		verify(plan, handlers, state)
+	except BaseException:
+		state.status = "failed"
+		raise
+	state.current_batch = []
+	state.status = "completed"
 
-	A plan with violations writes nothing. Changes that still differ after the writes are stored in
-	`plan.unstable`: the site changed the declared value on save. After a write by a handler that changes
-	schema, later batches are reread against the site before writing; `plan.applied` holds the writes
-	performed. The caller owns the transaction: this function does not commit.
-	"""
+
+def apply_batches(plan, handlers, state):
 	if plan.violations:
 		raise ProvisioningError(
 			"plan has violations; nothing was applied:\n"
 			+ "\n".join(f"- {change.resource} ({change.resource.source})" for change in plan.violations)
 		)
-
-	writes = []
 	targets = {}
 	refresh = False
 	for resource_type, changes in groupby(plan.changes, key=lambda change: change.resource.type):
 		handler = handlers[resource_type]
-		batch = Plan([plan_resource(change.resource, handler) if refresh else change for change in changes])
+		state.stage = "preflight"
+		state.current_batch = list(changes)
+		batch = Plan(
+			[plan_resource(change.resource, handler) if refresh else change for change in state.current_batch]
+		)
 		if batch.violations:
 			raise ProvisioningError(
 				"site changed after planning; remaining resources were not applied:\n"
 				+ "\n".join(f"- {change.resource} ({change.resource.source})" for change in batch.violations)
 			)
 		register_targets(targets, batch.changes)
+		for change in batch.writes:
+			handler.check_write(change)
 		if batch.writes:
+			state.stage = "apply"
+			state.current_batch = batch.writes
+			state.schema_attempted |= handler.changes_schema
 			handler.apply_changes(batch.writes)
-			refresh = refresh or handler.changes_schema
-			writes.extend(batch.writes)
-	plan.applied = writes
+			plan.applied.extend(batch.writes)
+			refresh |= handler.changes_schema
+		state.current_batch = []
 
-	if writes:
-		check = Plan([plan_resource(change.resource, handlers[change.resource.type]) for change in writes])
-		plan.unstable = check.writes
+
+def verify(plan, handlers, state):
+	state.stage = "verify"
+	written = {id(change.resource) for change in plan.applied}
+	created = {id(change.resource) for change in plan.applied if change.action == "create"}
+	for change in plan.changes:
+		if change.resource.policy not in {"managed", "validate"} and id(change.resource) not in written:
+			continue
+		state.current_batch = [change]
+		check = plan_resource(change.resource, handlers[change.resource.type])
+		if check.action in {"create", "update"}:
+			plan.unstable.append(check)
+		elif check.action == "violation":
+			plan.final_violations.append(check)
+		elif id(change.resource) in created and check.differences:
+			# Policies that never update existing resources still report differences of their own creates.
+			plan.unstable.append(check)
+	if plan.final_violations:
+		state.current_batch = plan.final_violations[:]
+		raise ProvisioningError(
+			"final validation failed after apply:\n"
+			+ "\n".join(f"- {change.resource} ({change.resource.source})" for change in plan.final_violations)
+		)

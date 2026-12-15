@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import frappe
@@ -29,8 +30,10 @@ class TestTransactions(IntegrationTestCase):
 			patch("frappe_provisioning.commands.frappe.connect"),
 			patch("frappe_provisioning.commands.frappe.destroy"),
 			patch(
-				"frappe_provisioning.commands.engine.apply",
-				side_effect=lambda: execute(plan, {"memory": handler}),
+				"frappe_provisioning.commands.Provisioner.from_apps",
+				return_value=SimpleNamespace(
+					last_plan=plan, apply=lambda: execute(plan, {"memory": handler})
+				),
 			),
 		):
 			result = CliRunner().invoke(

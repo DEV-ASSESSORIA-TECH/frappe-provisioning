@@ -147,6 +147,48 @@ class TestExecute(TestCase):
 		self.assertEqual([str(change.resource) for change in plan.unstable], ["memory a"])
 		self.assertEqual(plan.unstable[0].differences, {"label": ("A", "a")})
 
+	def test_default_creates_that_differ_after_save_are_unstable(self):
+		handler = MemoryHandler(
+			{"old": {"label": "kept"}}, on_save=lambda record: {**record, "label": record["label"].upper()}
+		)
+		resources, _ = parse(
+			{
+				"resources": [
+					resource("new", "default", label="a"),
+					resource("same", "default", label="B"),
+					resource("old", "default", label="other"),
+				]
+			},
+			handler,
+		)
+		plan = build_plan(resources, {"memory": handler})
+		execute(plan, {"memory": handler})
+		self.assertEqual([str(change.resource) for change in plan.unstable], ["memory new"])
+		self.assertEqual(plan.unstable[0].differences, {"label": ("A", "a")})
+		self.assertEqual(build_plan(resources, {"memory": handler}).writes, [])
+
+	def test_write_checks_run_while_planning_and_before_each_batch(self):
+		checked = []
+
+		class CheckedHandler(MemoryHandler):
+			def check_write(self, change):
+				checked.append((change.resource.key, change.action))
+				if self.store.get("blocked"):
+					raise ProvisioningError("blocked")
+
+		handler = CheckedHandler({"b": {"label": "Old"}, "c": {"label": "C"}})
+		resources, _ = parse(
+			{"resources": [resource("a", label="A"), resource("b", label="New"), resource("c", label="C")]},
+			handler,
+		)
+		plan = build_plan(resources, {"memory": handler})
+		self.assertEqual(checked, [("a", "create"), ("b", "update")])
+		handler.store["blocked"] = {"label": "x"}
+		with self.assertRaisesRegex(ProvisioningError, "blocked"):
+			execute(plan, {"memory": handler})
+		self.assertEqual(handler.calls, [])
+		self.assertEqual(plan.execution.stage, "preflight")
+
 	def test_apply_twice_is_idempotent(self):
 		handler = MemoryHandler()
 		resources, _ = parse({"resources": [resource("a", label="A")]}, handler)
@@ -191,8 +233,63 @@ class TestReport(TestCase):
 		self.assertEqual(
 			format_plan(plan).splitlines()[1:],
 			[
-				"? unstable memory a (app:manifests/test.json#0): the site changed the value on save",
+				"? unstable memory a (app:manifests/test.json#0): the site differs after apply",
 				"    label: 'changed' -> 'A'",
 				"Plan: 1 to create, 0 to update, 0 unchanged, 0 violations, 1 unstable.",
 			],
 		)
+
+
+class TestFinalPolicyVerification(TestCase):
+	def side_effect_plan(self, policy):
+		handler = MemoryHandler(
+			{"a": {"name": "a", "value": "before"}, "b": {"name": "b", "value": "expected"}}
+		)
+
+		def saved(record):
+			if record["name"] == "a":
+				handler.store["b"]["value"] = "drifted"
+			return record
+
+		handler.on_save = saved
+		resources, errors = parse(
+			{"resources": [resource("a", "managed", value="after"), resource("b", policy, value="expected")]},
+			handler,
+		)
+		self.assertEqual(errors, [])
+		return build_plan(resources, {"memory": handler}), handler
+
+	def test_initially_unchanged_validate_detects_save_side_effect(self):
+		plan, handler = self.side_effect_plan("validate")
+		self.assertEqual(plan.changes[1].action, "unchanged")
+		with self.assertRaisesRegex(ProvisioningError, "final validation failed"):
+			execute(plan, {"memory": handler})
+		self.assertEqual(plan.violations, [])
+		self.assertEqual([change.resource.key for change in plan.final_violations], ["b"])
+		self.assertIn("Final validation:", format_plan(plan))
+
+	def test_initially_unchanged_managed_resource_is_unstable(self):
+		plan, handler = self.side_effect_plan("managed")
+		execute(plan, {"memory": handler})
+		self.assertEqual([change.resource.key for change in plan.unstable], ["b"])
+		self.assertEqual(handler.calls, [("update", "a")])
+
+	def test_default_keeps_existing_record_without_enforcement(self):
+		plan, handler = self.side_effect_plan("default")
+		execute(plan, {"memory": handler})
+		self.assertEqual(plan.unstable, [])
+		self.assertEqual(plan.final_violations, [])
+
+	def test_created_default_resource_disappearance_is_unstable(self):
+		handler = MemoryHandler()
+
+		def saved(record):
+			if record["name"] == "b":
+				handler.store.pop("a", None)
+			return record
+
+		handler.on_save = saved
+		resources, _ = parse({"resources": [resource("a", "default"), resource("b", "default")]}, handler)
+		plan = build_plan(resources, {"memory": handler})
+		execute(plan, {"memory": handler})
+		self.assertEqual([change.resource.key for change in plan.unstable], ["a"])

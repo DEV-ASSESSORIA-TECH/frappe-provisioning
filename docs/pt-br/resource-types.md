@@ -52,6 +52,9 @@ Um Property Setter: substitui uma propriedade de um DocType ou de um de seus cam
 - `value` pode ser texto, número, booleano ou null.
 - Um Property Setter existente é localizado por `doc_type`, `field_name` e `property`, ou por seu nome.
 - `row_name`, usado nas propriedades de links, ações e estados de DocType, não tem suporte.
+- Propriedades de armazenamento de um campo (`fieldtype`, `length`, `precision`, `default`, `unique`, `search_index`) definem sua coluna e seus índices. Cada lote contíguo grava seus Property Setters e depois altera uma vez cada tabela cuja definição efetiva de coluna mudou. No MariaDB a alteração confirma a transação. Lotes sem essa mudança não alteram tabelas.
+- A troca de tipo de campo precisa ficar em um grupo permitido pelo Customize Form (`Data` e `Small Text`, `Currency`, `Float` e `Percent`, ...). Um tipo ou `length` que estreita a coluna falha enquanto houver valores armazenados maiores que o novo tamanho, contado em caracteres. Essas verificações executam no planejamento e novamente antes da escrita do lote.
+- Versões do Frappe em que criar um Property Setter apaga todos os Property Setters do DocType com a mesma propriedade também apagam os de campo e de linha quando um Property Setter de DocType é criado. Nessas versões, criar um Property Setter de DocType falha no planejamento se esses Property Setters existirem, e eles são listados. A detecção usa a função nativa de exclusão, não o número da versão.
 
 ```json
 {
@@ -191,3 +194,9 @@ provisioning_document_doctypes = ["System Settings"]
 - `managed` atualiza campos e tabelas declarados com diferenças; `validate` reporta violações; `default` preserva o Single lógico existente, inclusive com armazenamento vazio. Não há ação de criação.
 - Campos e tabelas omitidos são preservados. Alterações escalares e filhas compartilham um save do pai e a transação do chamador; o handler não executa commit.
 - Controllers nativos podem modificar valores ou ter efeitos colaterais. Aplicam-se os mesmos limites de estabilidade e transação dos documentos.
+
+## Permissões de leitura dos registros de schema
+
+O planejamento de Custom Field e Property Setter exige permissão nativa de leitura do DocType antes da busca. Registros existentes exigem permissão de leitura do documento e de cada campo consultado, incluindo `property_type` usado internamente. Um registro inacessível provoca `PermissionError`; nunca é tratado como ausente. Permissões nativas de insert/save permanecem obrigatórias. Ownership é independente destas verificações e permanece no roadmap.
+
+Propriedades de Property Setter precisam existir na definição nativa de DocField ou DocType mesmo com `property_type` explícito. O campo-alvo precisa existir no schema de planejamento: um Custom Field futuro exige ancestral de dependência explícito. O alvo real é verificado novamente antes de create/update; declarações inválidas não podem produzir setters sem uso silenciosamente.

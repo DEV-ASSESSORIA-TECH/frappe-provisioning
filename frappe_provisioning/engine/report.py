@@ -14,11 +14,14 @@ def format_plan(plan: Plan) -> str:
 		lines.append("Applied after rereading the site:")
 		for change in plan.applied:
 			lines.extend(format_change(change))
+	for change in plan.final_violations:
+		lines.append("Final validation:")
+		lines.extend(format_change(change))
 	for change in plan.unstable:
-		lines.append(
-			f"? unstable {change.resource} ({change.resource.source}): the site changed the value on save"
-		)
+		lines.append(f"? unstable {change.resource} ({change.resource.source}): the site differs after apply")
 		lines.extend(format_differences(change))
+	if plan.execution and plan.execution.status == "failed":
+		lines.append(format_execution(plan))
 	lines.append(summary(plan))
 	return "\n".join(lines)
 
@@ -41,6 +44,9 @@ def format_differences(change: Change) -> list[str]:
 def applied_differs(plan: Plan) -> bool:
 	"""Whether the writes performed differ from the planned writes, after a schema reread."""
 
+	if plan.execution and plan.execution.status == "failed":
+		return False
+
 	def describe(change):
 		return id(change.resource), change.action, repr(change.differences)
 
@@ -52,6 +58,31 @@ def summary(plan: Plan) -> str:
 	return (
 		f"Plan: {counts[policies.CREATE]} to create, {counts[policies.UPDATE]} to update, "
 		f"{counts[policies.UNCHANGED]} unchanged, {counts[policies.VIOLATION]} violations"
+		+ (f", {len(plan.final_violations)} final violations" if plan.final_violations else "")
 		+ (f", {len(plan.unstable)} unstable" if plan.unstable else "")
 		+ (f", {len(plan.applied)} applied after reread." if applied_differs(plan) else ".")
 	)
+
+
+def format_execution(plan: Plan) -> str:
+	"""Failure diagnostics without claiming that writes committed or rolled back."""
+	state = plan.execution
+	if state is None:
+		return ""
+	lines = [
+		f"Execution {state.status} during {state.stage}.",
+		f"Completed writes (not confirmed commits): {len(plan.applied or [])}.",
+	]
+	for change in plan.applied or []:
+		lines.append(f"- completed {change.resource} ({change.resource.source})")
+	if state.current_batch:
+		label = {"apply": "possibly partial", "preflight": "not started", "verify": "being verified"}[
+			state.stage
+		]
+		lines.append(f"Current batch ({label}):")
+		lines.extend(f"- {change.resource} ({change.resource.source})" for change in state.current_batch)
+	if state.schema_attempted:
+		lines.append(
+			"Schema writes were attempted; metadata and preceding writes may already be committed, even if DDL failed."
+		)
+	return "\n".join(lines)
