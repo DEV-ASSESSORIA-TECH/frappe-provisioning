@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/assets/brand/wordmark.svg" alt="Frappe Provisioning — Configuration as Code for Frappe" width="760">
+  <img src="https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/docs/assets/brand/wordmark.svg" alt="Frappe Provisioning — Configuration as Code for Frappe" width="760">
 </p>
 
 <p align="center">
   <a href="https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/releases"><img src="https://img.shields.io/github/v/release/DEV-ASSESSORIA-TECH/frappe-provisioning" alt="Release"></a>
   <a href="https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/actions/workflows/ci.yml"><img src="https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://dev-assessoria-tech.github.io/frappe-provisioning/compatibility/"><img src="https://img.shields.io/badge/Frappe-v15%20%7C%20v16-3B82F6" alt="Frappe v15 and v16"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-10B981" alt="Apache 2.0 license"></a>
+  <a href="https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-10B981" alt="Apache 2.0 license"></a>
 </p>
 
 Declare your Frappe configuration in JSON. Preview changes, apply them through native Frappe APIs, and detect drift when the site changes.
@@ -17,7 +17,7 @@ Use it as a **Python library** inside your app or install the **coordinating Fra
 
 ## See it work
 
-![Real Frappe CLI: declare, plan, apply, reconcile, validate, manage child tables and use the embedded library](docs/assets/demo/provisioning.gif)
+![Real Frappe CLI: declare, plan, apply, reconcile, validate, manage child tables and use the embedded library](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/docs/assets/demo/provisioning.gif)
 
 ## What you can manage
 
@@ -140,4 +140,4 @@ Bug reports and focused contributions are welcome. Include the Frappe version, a
 
 [Project organization](https://github.com/DEV-ASSESSORIA-TECH) · [Contributors](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/graphs/contributors)
 
-[Security policy](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Apache License 2.0](LICENSE)
+[Security policy](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/SECURITY.md) · [Code of conduct](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/CODE_OF_CONDUCT.md) · [Apache License 2.0](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/LICENSE)

@@ -70,9 +70,41 @@ Manual publication accepts `source_sha` and `validation_run_id` to retry an appr
 
 Release-please maintains a release PR from Conventional Commits, the release manifest and Python version. The maintainer merges it after required checks. The publisher verifies that exact main commit and creates its tag and GitHub Release; tags pointing elsewhere are never moved.
 
-Exact-commit main approval may incorporate content-equivalent validated PR jobs. Release assets are rebuilt from the tag and checked for version and package contents. Publication does not upload to PyPI. A manual existing `tag` rebuilds its assets; an empty tag updates the release PR. Reruns replace same-named assets.
+Exact-commit main approval may incorporate content-equivalent validated PR jobs. Release assets are rebuilt from the tag and checked for version and package contents. PyPI upload is a separate, opt-in job using the same verified distributions. A manual existing `tag` rebuilds its assets; an empty tag updates the release PR. Reruns replace same-named assets.
 
 Flit reads the version from `frappe_provisioning/__init__.py`. Before 1.0, features increment the minor version. Release-please updates the version, release manifest and changelog.
+
+## PyPI distribution
+
+PyPI distribution is optional and disabled for automatic releases unless `PYPI_PUBLISH_ENABLED=true` is set in repository variables. The project name is `frappe-provisioning` (`frappe_provisioning` is the equivalent normalized package name). Frappe remains installed and managed by Bench, not as a PyPI runtime dependency.
+
+The release assets job builds once from the exact CI-approved tag, checks version/metadata/content, uploads to GitHub and stores those same distributions as an Actions artifact. A separate publisher downloads only that artifact: it has no checkout or build step and is the only release job with `id-token: write`. The official PyPA action uses OIDC and produces attestations; no PyPI password or long-lived token is configured.
+
+### Registry setup
+
+1. Create/verify the maintainer's PyPI account and configure two-factor authentication. Personal or organization ownership does not change the GitHub publisher identity. An existing personal project can be transferred to an approved organization using PyPI's project controls.
+1. Create a GitHub environment named `pypi`, with a reviewer and deployment branch/tag rules for trusted main releases. Create `testpypi` separately if testing that registry.
+1. In PyPI account Publishing, add a pending publisher for a project that does not exist, or configure Publishing on the existing project:
+
+| Field             | Value                 |
+| ----------------- | --------------------- |
+| Project name      | `frappe-provisioning` |
+| GitHub owner      | `DEV-ASSESSORIA-TECH` |
+| Repository        | `frappe-provisioning` |
+| Workflow filename | `release.yml`         |
+| Environment       | `pypi`                |
+
+TestPyPI has its own account/project/publisher configuration at `test.pypi.org`; use the `testpypi` environment there. A pending publisher does not reserve the name. See [creating a publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) and [organization project transfer](https://docs.pypi.org/organization-accounts/actions/project-actions/#transfer-a-project).
+
+### Publish verified distributions
+
+Use a release tag that contains this publishing configuration; existing tags are not rewritten. The first registry publication is separate from preparing the workflow.
+
+For a manual run, choose **Release**, branch **main**, an existing tag and `publish_to=testpypi` or `pypi`. Default `none` rebuilds GitHub assets without publishing to a registry. The selected environment must approve the publishing job. TestPyPI must never be used as a fallback upload destination for a failed production publish.
+
+After configuring the production publisher, set `PYPI_PUBLISH_ENABLED=true` to publish subsequent GitHub releases automatically through the `pypi` environment. Existing versions are immutable: a repeated registry upload fails instead of silently replacing or skipping files. Inspect the existing distribution and publish another version if a change is needed.
+
+After a version exists on the selected registry, verify installation in a disposable compatible Bench environment using that exact version and the embedded consumer checks. Installing the package alone does not register the coordinating app or run provisioning.
 
 ## Repository configuration
 

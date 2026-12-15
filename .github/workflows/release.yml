@@ -13,6 +13,12 @@ on:
         description: Existing release tag to rebuild assets; empty to update the release PR
         required: false
         type: string
+      publish_to:
+        description: Publish rebuilt assets to a configured registry (requires a tag)
+        required: true
+        type: choice
+        default: none
+        options: [none, testpypi, pypi]
 
 permissions:
   contents: read
@@ -98,3 +104,33 @@ jobs:
       - run: python scripts/check_package.py --tag "$RELEASE_TAG"
       - name: Upload verified packages
         run: gh release upload "$RELEASE_TAG" dist/* --clobber
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-distributions-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish_pypi:
+    name: Publish verified distributions
+    needs: assets
+    if: >-
+      (github.event_name == 'release' && vars.PYPI_PUBLISH_ENABLED == 'true') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+       inputs.tag != '' && (inputs.publish_to == 'testpypi' || inputs.publish_to == 'pypi'))
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.event_name == 'release' && 'pypi' || inputs.publish_to }}
+      url: ${{ inputs.publish_to == 'testpypi' && 'https://test.pypi.org/project/frappe-provisioning/' || 'https://pypi.org/project/frappe-provisioning/' }}
+    permissions:
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.1
+        with:
+          name: release-distributions-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/
+      - name: Publish with Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: ${{ inputs.publish_to == 'testpypi' && 'https://test.pypi.org/legacy/' || 'https://upload.pypi.org/legacy/' }}

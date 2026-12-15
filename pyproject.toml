@@ -3,6 +3,8 @@ name = "frappe_provisioning"
 authors = [
     { name = "ASSESSORIA TECNOLOGIA E GESTÃO", email = "contato@assessoriatech.com" }
 ]
+maintainers = [{ name = "Guilherme Garcia" }]
+keywords = ["frappe", "provisioning", "configuration-as-code", "declarative"]
 description = "Declarative configuration provisioning for Frappe apps"
 requires-python = ">=3.11"
 readme = "README.md"
@@ -61,7 +63,9 @@ indent-style = "tab"
 docstring-code-format = true
 
 [project.urls]
-Homepage = "https://assessoriatech.com"
+Homepage = "https://dev-assessoria-tech.github.io/frappe-provisioning/"
+Documentation = "https://dev-assessoria-tech.github.io/frappe-provisioning/"
+Changelog = "https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/releases"
 Repository = "https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning"
 "Bug Reports" = "https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/issues"
 

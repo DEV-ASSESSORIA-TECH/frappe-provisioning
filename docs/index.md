@@ -11,7 +11,7 @@ Choose who coordinates provisioning. Both modes use the same manifests, policies
 ### Coordinating app
 
 ```bash
-bench get-app https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
+bench get-app --branch v0.3.0 https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
 bench --site <site> install-app frappe_provisioning
 ```
 
@@ -24,11 +24,11 @@ Declare the package in the consumer's Python dependencies; Bench installs it in 
 ```toml
 [project]
 dependencies = [
-    "frappe_provisioning @ git+https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning.git@main",
+    "frappe_provisioning @ git+https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning.git@v0.3.0",
 ]
 ```
 
-Use a compatible pinned tag or commit instead of `main` in deployments. Release assets also provide wheels. The [release automation](automation.md#releases) publishes packages on GitHub, not PyPI.
+Use a compatible pinned tag or commit in deployments. Release assets also provide wheels. The [release automation](automation.md#pypi-distribution) describes optional PyPI publication. Until the selected version is published there, install from Git or a release wheel.
 
 Do not add `frappe_provisioning` to `required_apps` or run `install-app` for embedded use. Native handlers require an existing [compatible Frappe environment](compatibility.md). All consumers in a Bench share the installed Python package version and must have compatible dependency constraints.
 

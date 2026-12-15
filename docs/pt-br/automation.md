@@ -70,9 +70,41 @@ A publicação manual aceita `source_sha` e `validation_run_id` para repetir uma
 
 Release-please mantém um PR de release com Conventional Commits, manifest e versão Python. O mantenedor faz merge após os checks obrigatórios. O publicador verifica o commit exato da main e cria tag e GitHub Release; tags que apontam para outro commit nunca são movidas.
 
-A aprovação no commit exato pode incorporar jobs de PR com conteúdo equivalente. Assets são reconstruídos no tag e verificados por versão e conteúdo. A publicação não envia ao PyPI. Um `tag` manual existente reconstrói assets; tag vazio atualiza o PR de release. Reexecuções substituem assets de mesmo nome.
+A aprovação no commit exato pode incorporar jobs de PR com conteúdo equivalente. Assets são reconstruídos no tag e verificados por versão e conteúdo. O envio ao PyPI é um job separado e opcional que usa as mesmas distribuições verificadas. Um `tag` manual existente reconstrói assets; tag vazio atualiza o PR de release. Reexecuções substituem assets de mesmo nome.
 
 Flit lê a versão de `frappe_provisioning/__init__.py`. Antes da 1.0, funcionalidades incrementam a versão minor. Release-please atualiza versão, manifest e changelog.
+
+## Distribuição no PyPI
+
+A distribuição é opcional e permanece desativada nas releases automáticas enquanto `PYPI_PUBLISH_ENABLED=true` não estiver definido nas variáveis do repositório. O nome do projeto é `frappe-provisioning` (`frappe_provisioning` é a forma equivalente normalizada). O Frappe continua instalado e gerenciado pelo Bench, sem dependência de runtime no PyPI.
+
+O job de assets constrói uma vez a partir da tag exata aprovada pelo CI, verifica versão/metadados/conteúdo, envia ao GitHub e preserva as mesmas distribuições como artefato do Actions. O publicador separado baixa somente esse artefato: não faz checkout ou build e é o único job de release com `id-token: write`. A action oficial da PyPA usa OIDC e produz atestados; não há senha PyPI ou token de longa duração configurado.
+
+### Configuração do registro
+
+1. Crie/verifique a conta PyPI do mantenedor e configure autenticação de dois fatores. Propriedade pessoal ou por organização não altera a identidade do publicador GitHub. Um projeto pessoal existente pode ser transferido a uma organização aprovada pelos controles do PyPI.
+1. Crie o environment GitHub `pypi`, com revisor e regras de branches/tags para releases confiáveis da main. Crie `testpypi` separadamente se usar esse registro.
+1. Em Publishing da conta PyPI, adicione um pending publisher se o projeto não existir, ou configure Publishing no projeto existente:
+
+| Campo               | Valor                 |
+| ------------------- | --------------------- |
+| Nome do projeto     | `frappe-provisioning` |
+| Proprietário GitHub | `DEV-ASSESSORIA-TECH` |
+| Repositório         | `frappe-provisioning` |
+| Arquivo do workflow | `release.yml`         |
+| Environment         | `pypi`                |
+
+TestPyPI possui conta/projeto/publicador próprios em `test.pypi.org`; configure lá o environment `testpypi`. Um pending publisher não reserva o nome. Consulte [criação do publicador](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) e [transferência para organização](https://docs.pypi.org/organization-accounts/actions/project-actions/#transfer-a-project).
+
+### Publicação das distribuições verificadas
+
+Use uma tag de release que contenha esta configuração; tags existentes não são reescritas. A primeira publicação no registro é separada da preparação do workflow.
+
+Na execução manual, escolha **Release**, branch **main**, uma tag existente e `publish_to=testpypi` ou `pypi`. O padrão `none` reconstrói os assets do GitHub sem publicar em registro. O environment selecionado deve aprovar o job. TestPyPI nunca é destino alternativo automático para uma publicação de produção que falhou.
+
+Após configurar o publicador de produção, defina `PYPI_PUBLISH_ENABLED=true` para publicar releases GitHub subsequentes pelo environment `pypi`. Versões existentes são imutáveis: reenviar ao registro causa falha, sem substituir ou ignorar arquivos silenciosamente. Inspecione a distribuição existente e publique outra versão quando houver alteração.
+
+Depois que uma versão existir no registro escolhido, verifique sua instalação num Bench compatível descartável, usando a versão exata e os testes do consumidor incorporado. Instalar o pacote isoladamente não registra o app coordenador nem executa provisionamento.
 
 ## Configuração do repositório
 

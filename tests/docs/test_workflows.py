@@ -56,3 +56,33 @@ class TestPublicationGraph(TestCase):
 		)
 		self.assertLess(gate, optional)
 		self.assertEqual(pages["jobs"]["deploy"]["steps"][0]["with"]["ref"], "main")
+
+
+class TestPyPIPublication(TestCase):
+	def test_registry_publish_consumes_the_verified_release_artifact_without_checkout(self):
+		jobs = workflow("release.yml")["jobs"]
+		publish = jobs["publish_pypi"]
+		self.assertEqual(publish["needs"], "assets")
+		self.assertEqual(publish["permissions"], {"actions": "read", "id-token": "write"})
+		self.assertTrue(all("run" not in step for step in publish["steps"]))
+		self.assertFalse(any("checkout" in step.get("uses", "") for step in publish["steps"]))
+		self.assertEqual(jobs["assets"]["steps"][-1]["with"]["name"], publish["steps"][0]["with"]["name"])
+		checks = [step.get("run", "") for step in jobs["assets"]["steps"]]
+		self.assertTrue(any("scripts.check_ci" in command for command in checks))
+		self.assertTrue(any("check_package.py --tag" in command for command in checks))
+		for name, job in jobs.items():
+			if name != "publish_pypi":
+				self.assertNotIn("id-token", job.get("permissions", {}))
+
+	def test_publication_is_opt_in_with_separate_registry_environments(self):
+		release = workflow("release.yml")
+		publish = release["jobs"]["publish_pypi"]
+		self.assertIn("vars.PYPI_PUBLISH_ENABLED == 'true'", publish["if"])
+		self.assertIn("github.ref == 'refs/heads/main'", publish["if"])
+		self.assertIn("inputs.tag != ''", publish["if"])
+		self.assertIn("inputs.publish_to == 'testpypi'", publish["if"])
+		self.assertIn("inputs.publish_to == 'pypi'", publish["if"])
+		self.assertEqual(release["on"]["workflow_dispatch"]["inputs"]["publish_to"]["default"], "none")
+		self.assertIn("inputs.publish_to", publish["environment"]["name"])
+		self.assertIn("test.pypi.org", publish["steps"][-1]["with"]["repository-url"])
+		self.assertRegex(publish["steps"][-1]["uses"], r"pypa/gh-action-pypi-publish@[0-9a-f]{40}$")
