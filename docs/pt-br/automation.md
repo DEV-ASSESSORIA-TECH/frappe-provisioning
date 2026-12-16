@@ -25,3 +25,5 @@ Os fontes em inglês e português são mantidos juntos. Os endereços das págin
 ## Acompanhar execuções
 
 Consulte [GitHub Actions](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/actions) para resultados das verificações e logs de publicação, e [Releases](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/releases) para versões e pacotes publicados.
+
+A publicação da documentação aceita verificações aprovadas reaproveitadas de uma PR mesmo quando o job de build é ignorado. Continua exigindo aprovação bem-sucedida de documentação na main e não dispara após cancelamento.

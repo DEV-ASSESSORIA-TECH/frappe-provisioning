@@ -295,7 +295,7 @@ jobs:
     name: Dispatch documentation publication
     needs: docs_approval
     if: >-
-      needs.docs_approval.result == 'success' && github.ref == 'refs/heads/main' &&
+      !cancelled() && needs.docs_approval.result == 'success' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:

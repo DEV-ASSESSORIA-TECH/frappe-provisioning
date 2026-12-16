@@ -29,6 +29,32 @@ class TestPublicationGraph(TestCase):
 		self.assertIn("docs_approval", jobs["required"]["needs"])
 		self.assertNotIn("publish_docs", jobs["required"]["needs"])
 
+	def test_dispatch_runs_after_reused_docs_but_not_without_approval_or_after_cancellation(self):
+		condition = workflow("ci.yml")["jobs"]["publish_docs"]["if"]
+		self.assertIn("!cancelled()", condition)
+		for docs in ("success", "skipped"):
+			for approval, cancelled, ref, event, expected in (
+				("success", False, "refs/heads/main", "push", True),
+				("success", False, "refs/heads/main", "workflow_dispatch", True),
+				("failure", False, "refs/heads/main", "push", False),
+				("skipped", False, "refs/heads/main", "push", False),
+				("success", True, "refs/heads/main", "push", False),
+				("success", False, "refs/pull/1/merge", "pull_request", False),
+				("success", False, "refs/heads/main", "schedule", False),
+			):
+				with self.subTest(docs=docs, approval=approval, cancelled=cancelled, ref=ref, event=event):
+					expression = condition.replace("!cancelled()", repr(not cancelled))
+					for name, value in {
+						"needs.docs_approval.result": approval,
+						"github.ref": ref,
+						"github.event_name": event,
+					}.items():
+						expression = expression.replace(name, repr(value))
+					expression = " ".join(expression.split()).replace("&&", " and ").replace("||", " or ")
+					# Without a status function, GitHub's implicit success() propagates skipped ancestors.
+					implicit_success = "cancelled()" in condition or docs == "success"
+					self.assertEqual(implicit_success and eval(expression, {"__builtins__": {}}), expected)
+
 	def test_dispatch_write_permission_is_restricted_to_main_without_repo_execution(self):
 		jobs = workflow("ci.yml")["jobs"]
 		for name, job in jobs.items():

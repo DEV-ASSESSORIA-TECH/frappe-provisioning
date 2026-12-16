@@ -25,3 +25,5 @@ English and Portuguese sources are maintained together. Existing page URLs remai
 ## Follow execution
 
 See [GitHub Actions](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/actions) for check results and publication logs, and [Releases](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/releases) for published versions and packages.
+
+Documentation publication accepts verified checks reused from a PR even when the build job is skipped. It still requires successful documentation approval on main and does not dispatch after cancellation.
