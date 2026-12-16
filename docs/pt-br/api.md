@@ -167,4 +167,6 @@ Quando o nome físico futuro é conhecido, a identidade também fornece um hash 
 
 O proprietário pode recriar seu registro ausente, mantendo ownership e atualizando o token de criação somente após a finalização. Lotes de schema falhos continuam incertos mesmo quando o registro já tinha dono.
 
-Se a finalização falhar enquanto a exceção original do provisionamento ainda está sendo tratada, o callback acrescenta uma nota sanitizada à mesma exceção. Sem esse erro original ativo, a falha de finalização é propagada explicitamente.
+Se a finalização falhar enquanto a exceção original do provisionamento ainda está sendo tratada, o callback acrescenta uma nota sanitizada à mesma exceção. Após um rollback sem esse erro original ativo, a falha de finalização é propagada explicitamente. Uma falha de finalização após commit nunca é propagada por `commit()`, porque as alterações nos recursos já são duráveis: `provisioner.settlement_error` a registra, as reservas afetadas continuam pendentes e exigem adoção explícita, e o CLI informa que as alterações foram confirmadas, com status de saída 1.
+
+Durante um apply, lotes cujas chaves de ownership já foram reservadas pela mesma execução reaproveitam essas reservas em vez de ler e gravar o estado novamente; o lock de execução as mantém estáveis.

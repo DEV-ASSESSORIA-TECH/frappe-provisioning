@@ -77,7 +77,7 @@ Include the package/Frappe versions, adoption mode, minimal manifest and depende
 
 ## Ownership and adoption failures
 
-An existing managed resource needs explicit adoption when persistent state is enabled. A foreign owner cannot be overridden. Interrupted or partial batches remain unresolved; inspect the site and the declaration before explicitly adopting for the same consumer. Do not delete state records to bypass a conflict. Missing state schema requires the normal migration of the installed app; an unavailable backend never silently disables checks.
+An existing managed resource needs explicit adoption when persistent state is enabled. Adoption selects declarations by `app:ID`: when the plan says `declare an id to adopt it`, add an `id` to that declaration first. `adopt --pending` adopts every first adoption at once. A foreign owner cannot be overridden. Interrupted or partial batches remain unresolved; inspect the site and the declaration before explicitly adopting for the same consumer. Do not delete state records to bypass a conflict. Missing state schema requires the normal migration of the installed app; an unavailable backend never silently disables checks.
 
 ## Recover an abandoned reservation
 

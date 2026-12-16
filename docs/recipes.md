@@ -225,3 +225,12 @@ bench --site SITE provisioning adopt --resource consumer_app:setting --apply
 Both commands require System Manager and native read/write permissions on the selected record and fields. Confirmation holds the execution lock and changes ownership only. It never modifies resource values or transfers ownership from another consumer. Python callers use `provisioner.adopt("consumer_app:setting")` and confirm with `dry_run=False` inside `execution_lock()`, with no pending resource writes. Adoption metadata is durable independently of a later resource rollback.
 
 `--format json` emits a versioned adoption report; `get_schema("adoption")` returns its offline schema. A preview performs no state writes. Existing unchanged managed records and Singles require adoption too.
+
+When enabling persistent state on an existing site, select every resource that only awaits a first adoption instead of listing each ID:
+
+```bash
+bench --site SITE provisioning adopt --pending --app consumer_app
+bench --site SITE provisioning adopt --pending --app consumer_app --apply
+```
+
+`--pending` comes from a read-only plan and never includes foreign, replaced or unresolved ownership; those stay individual decisions. It fails while such a resource has no `id`, listing the declarations to fix. Without `--app` it covers every installed consumer. The confirmation selects the resources inside the execution lock. Python callers use `provisioner.adoption_candidates()`.

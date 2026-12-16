@@ -225,3 +225,12 @@ bench --site SITE provisioning adopt --resource consumer_app:setting --apply
 Os comandos exigem System Manager e permissões nativas de leitura/escrita no registro e nos campos selecionados. A confirmação mantém o lock e altera somente ownership. Não modifica valores nem transfere posse de outro consumidor. Na API, use `provisioner.adopt("consumer_app:setting")` e confirme com `dry_run=False` dentro de `execution_lock()`, sem escritas pendentes nos recursos. A metadata de adoção persiste independentemente de rollback posterior nos recursos.
 
 `--format json` emite relatório versionado de adoção; `get_schema("adoption")` retorna seu schema offline. A prévia não grava estado. Managed existentes sem diferenças e Singles também exigem adoção.
+
+Ao habilitar o estado persistente em um site existente, selecione todos os recursos que só aguardam a primeira adoção em vez de listar cada ID:
+
+```bash
+bench --site SITE provisioning adopt --pending --app consumer_app
+bench --site SITE provisioning adopt --pending --app consumer_app --apply
+```
+
+`--pending` vem de um plano somente leitura e nunca inclui ownership de outro consumidor, registros substituídos ou pendentes; esses continuam como decisões individuais. O comando falha enquanto algum desses recursos não tiver `id`, listando as declarações a corrigir. Sem `--app`, cobre todos os consumidores instalados. A confirmação seleciona os recursos dentro do lock de execução. Na API, use `provisioner.adoption_candidates()`.

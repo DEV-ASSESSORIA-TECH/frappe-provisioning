@@ -167,4 +167,6 @@ When the future physical name is known, the identity also supplies a candidate d
 
 An owner may recreate its missing record, retaining the same ownership while updating the incarnation token only after settlement. Failed schema batches stay uncertain even when the record was previously owned.
 
-If settlement fails while the original provisioning exception is still being handled, the callback adds a sanitized note to that same exception. A settlement failure without that active original error is raised explicitly.
+If settlement fails while the original provisioning exception is still being handled, the callback adds a sanitized note to that same exception. A settlement failure after a rollback without that active original error is raised explicitly. A settlement failure after a commit is never raised from `commit()`, because the resource changes are already durable: `provisioner.settlement_error` holds it, the affected claims stay reserved and need explicit adoption, and the CLI reports the committed changes with exit status 1.
+
+Within one apply, batches whose ownership keys are already reserved by the same run reuse those reservations instead of reading and writing the state again; the execution lock keeps them stable.

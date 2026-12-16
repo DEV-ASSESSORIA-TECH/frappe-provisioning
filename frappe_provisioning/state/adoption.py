@@ -8,7 +8,7 @@ from frappe_provisioning.engine.manifest import load_manifest_sources
 from frappe_provisioning.engine.planner import Change
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.state import Claim
-from frappe_provisioning.state.ownership import identity, require_lock
+from frappe_provisioning.state.ownership import identity, needs_adoption, require_lock
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,18 @@ class AdoptionResult:
 
 	def to_json(self):
 		return dumps({"format_version": 1, **asdict(self)})
+
+
+def adoption_candidates(provisioner):
+	"""List first adoptions from a read-only plan; foreign, replaced or unresolved claims stay manual."""
+	if provisioner.store is None:
+		raise ProvisioningError("adoption requires an explicit persistent state store")
+	pending = [change.resource for change in provisioner.plan().violations if needs_adoption(change)]
+	if missing := [resource for resource in pending if resource.id is None]:
+		raise ProvisioningError(
+			"declare an id before adopting: " + ", ".join(str(resource.source) for resource in missing)
+		)
+	return tuple(dict.fromkeys(f"{resource.source.app}:{resource.id}" for resource in pending))
 
 
 def adopt(provisioner, references, *, dry_run=True, recovery=False):

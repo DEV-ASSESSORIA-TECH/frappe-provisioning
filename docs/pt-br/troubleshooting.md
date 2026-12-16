@@ -78,7 +78,7 @@ Inclua versões do pacote e Frappe, modo de adoção, manifest mínimo e depend�
 
 ## Falhas de ownership e adoção
 
-Managed existente exige adoção explícita quando a persistência está habilitada. Não é permitido sobrescrever outro proprietário. Lotes interrompidos ou parciais permanecem pendentes; confira o site e a declaração antes de adotar explicitamente para o mesmo consumidor. Não exclua registros de estado para contornar conflitos. Schema de estado ausente exige migração normal do app instalado; backend indisponível nunca desativa as verificações silenciosamente.
+Managed existente exige adoção explícita quando a persistência está habilitada. A adoção seleciona declarações por `app:ID`: quando o plano indicar `declare an id to adopt it`, adicione primeiro um `id` à declaração. `adopt --pending` adota de uma vez todas as primeiras adoções. Não é permitido sobrescrever outro proprietário. Lotes interrompidos ou parciais permanecem pendentes; confira o site e a declaração antes de adotar explicitamente para o mesmo consumidor. Não exclua registros de estado para contornar conflitos. Schema de estado ausente exige migração normal do app instalado; backend indisponível nunca desativa as verificações silenciosamente.
 
 ## Recupere uma reserva abandonada
 
