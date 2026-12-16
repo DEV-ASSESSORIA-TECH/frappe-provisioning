@@ -90,3 +90,7 @@ bench --site SITE provisioning recover --resource consumer_app:setting --apply
 ```
 
 A recuperação exige System Manager, permissões nativas de leitura/criação, lock na confirmação e transação sem escritas pendentes. Nunca libera ownership confirmado, reserva de outro consumidor nem registro existente. Na API, use `provisioner.recover("consumer_app:setting", dry_run=False)` dentro de `execution_lock()`; `get_schema("recovery")` descreve o JSON retornado. Nenhum dado de recurso é criado ou excluído.
+
+## Histórico pendente ou interrompido
+
+Resultado transacional `pending` significa que nenhum commit/rollback final foi observado; não significa ausência de persistência. Mantenha o lock até a decisão do consumidor. Após perda da conexão/processo, a próxima mutação rastreada registra resultado desconhecido; consultas continuam somente leitura. Revise ownership pendente separadamente: adote o alvo existente ou recupere explicitamente o alvo ausente. Nunca deduza posse somente de um histórico bem-sucedido.

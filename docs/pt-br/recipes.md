@@ -225,3 +225,14 @@ bench --site SITE provisioning adopt --resource consumer_app:setting --apply
 Os comandos exigem System Manager e permissões nativas de leitura/escrita no registro e nos campos selecionados. A confirmação mantém o lock e altera somente ownership. Não modifica valores nem transfere posse de outro consumidor. Na API, use `provisioner.adopt("consumer_app:setting")` e confirme com `dry_run=False` dentro de `execution_lock()`, sem escritas pendentes nos recursos. A metadata de adoção persiste independentemente de rollback posterior nos recursos.
 
 `--format json` emite relatório versionado de adoção; `get_schema("adoption")` retorna seu schema offline. A prévia não grava estado. Managed existentes sem diferenças e Singles também exigem adoção.
+
+## Consultar histórico de execuções
+
+Com histórico persistente habilitado, consulte execuções sem carregar manifests nem alterar seus estados:
+
+```bash
+bench --site SITE provisioning history list --app consumer_app --limit 20 --format json
+bench --site SITE provisioning history show RUN_ID --limit 100 --after 0 --format json
+```
+
+Use `next_cursor` com `list --before`, e `next_event_cursor` com `show --after`. Texto é o padrão. JSON contém um único documento versionado, inclusive nas falhas tratadas de consulta; mensagens nativas são omitidas. Consulte o [contrato de histórico](api.md) para capacidades dos backends e resultados transacionais.

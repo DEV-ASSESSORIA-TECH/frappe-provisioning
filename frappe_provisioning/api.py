@@ -60,6 +60,7 @@ class Provisioner:
 			raise ProvisioningError("store must implement StateStore")
 		self.store = store
 		self._ownership_run = None
+		self.last_run_id: str | None = None
 		self.last_plan: Plan | None = None
 		self.manifests = tuple(manifests)
 		if any(not isinstance(source, ManifestSource) for source in self.manifests):
@@ -113,31 +114,51 @@ class Provisioner:
 		return result
 
 	def apply(self) -> Plan:
-		"""Build and execute a fresh plan. The caller owns the transaction."""
+		"""Apply a fresh plan; resource transactions remain caller-owned."""
 		self.last_plan = None
-		if self.store is not None:
-			from frappe_provisioning.state.ownership import require_lock
-
-			require_lock()
-		result = self.plan()
-		self.last_plan = result
+		self.last_run_id = None
 		if self.store is None:
+			result = self.plan()
+			self.last_plan = result
 			execute(result, self.handlers)
 			return result
+		from frappe_provisioning.state.journal import begin_journal, note_failure
 		from frappe_provisioning.state.ownership import OwnershipExecution, require_lock
 
-		if result.violations:
-			execute(result, self.handlers)
-		observer = self._ownership_run = OwnershipExecution(result, self.handlers, self.store)
+		require_lock()
+		journal = begin_journal(
+			self.store, "apply", [source.app for source in self.manifests if source.paths]
+		)
+		self.last_run_id = journal.run_id if journal else None
+		observer = None
 		try:
+			result = self.plan()
+			self.last_plan = result
+			if result.violations:
+				execute(result, self.handlers)
+			observer = self._ownership_run = OwnershipExecution(
+				result, self.handlers, self.store, journal=journal
+			)
 			observer.reserve(result.changes)
 			execute(result, self.handlers, observer=observer)
+			if journal:
+				journal.execution(result)
+			observer.succeeded = True
+			observer.register_outcome()
+			return result
 		except BaseException as error:
-			observer.failed(error)
+			if observer is not None:
+				observer.failed(error)
+			note_failure(journal, self.last_plan, error)
+			if journal is not None and observer is None:
+				try:
+					journal.register_outcome()
+				except BaseException as callback_error:
+					error.add_note("History callback registration failed: " + type(callback_error).__name__)
+					journal.close()
+			elif journal is not None and not observer.outcome_registered:
+				journal.close()
 			raise
-		observer.succeeded = True
-		observer.register_outcome()
-		return result
 
 	@property
 	def history_enabled(self):

@@ -225,3 +225,14 @@ bench --site SITE provisioning adopt --resource consumer_app:setting --apply
 Both commands require System Manager and native read/write permissions on the selected record and fields. Confirmation holds the execution lock and changes ownership only. It never modifies resource values or transfers ownership from another consumer. Python callers use `provisioner.adopt("consumer_app:setting")` and confirm with `dry_run=False` inside `execution_lock()`, with no pending resource writes. Adoption metadata is durable independently of a later resource rollback.
 
 `--format json` emits a versioned adoption report; `get_schema("adoption")` returns its offline schema. A preview performs no state writes. Existing unchanged managed records and Singles require adoption too.
+
+## Inspect execution history
+
+With persistent history enabled, inspect runs without loading manifests or changing their state:
+
+```bash
+bench --site SITE provisioning history list --app consumer_app --limit 20 --format json
+bench --site SITE provisioning history show RUN_ID --limit 100 --after 0 --format json
+```
+
+Use the returned `next_cursor` with `list --before`, and `next_event_cursor` with `show --after`. Text is the default. JSON contains a single versioned document, including handled read errors; native error messages are excluded. See the [history contract](api.md#history-storage-capability) for backend capabilities and transaction outcomes.

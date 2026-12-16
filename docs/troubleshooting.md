@@ -89,3 +89,7 @@ bench --site SITE provisioning recover --resource consumer_app:setting --apply
 ```
 
 Recovery requires System Manager, native read/create permissions, the execution lock on confirmation and a clean transaction. It never releases confirmed ownership, another consumer's reservation or an existing record. Python uses `provisioner.recover("consumer_app:setting", dry_run=False)` inside `execution_lock()`; `get_schema("recovery")` describes its JSON result. No resource data is created or deleted.
+
+## Pending or interrupted history
+
+A `pending` transaction outcome means no final commit/rollback was observed; it does not mean nothing was persisted. Keep the execution lock through the caller's decision. After connection/process loss, the next tracked mutation records the unknown outcome; history reads remain read-only. Review unresolved ownership separately: adopt an existing target or explicitly recover an absent target. Never infer ownership from a successful history entry alone.

@@ -172,3 +172,19 @@ An owner may recreate its missing record, retaining the same ownership while upd
 `HistoryStore` is an optional public capability alongside `StateStore`. It provides durable run creation, sequential event append, pending-outcome reads and paginated `list_runs()` / `get_run()` queries. `provisioner.history_enabled` indicates backend support; `provisioner.history` rejects unsupported backends explicitly. The native backend uses restricted `Provisioning Run` and `Provisioning Run Event` DocTypes, with independent state transactions. Events are separate records; listing summaries does not load full result payloads. Read queries never recover or modify runs.
 
 If settlement fails while the original provisioning exception is still being handled, the callback adds a sanitized note to that same exception. A settlement failure without that active original error is raised explicitly.
+
+### Recorded execution and transaction outcomes
+
+With a history-capable store, confirmed `apply`, `adopt` and `recover` record the actor, consumers, ordered batch observations and sanitized failures. `last_run_id` identifies the attempt, including failures before a plan exists. `plan`, export and adoption/recovery previews never create history. Backends implementing only `StateStore` remain supported without history.
+
+Apply records `completed` or `failed` independently of `transaction_outcome`. The latter stays `pending` until the caller commits or rolls back while still holding `execution_lock()`. `rolled_back_open_transaction` concerns only the open transaction: `schema_attempted` warns that DDL may have persisted earlier writes. Adoption/recovery use `state_committed` after the independent state transaction. These observations are not proof of atomic resource writes.
+
+Only one tracked operation may await transaction settlement on a connection. The next mutating operation under the execution lock marks abandoned running attempts `interrupted`, with an `unknown` transaction outcome. Completed/failed attempts with an unobserved outcome retain their execution status and receive `unknown`. Reading history never triggers this recovery. Ownership reservations still require explicit adoption or recovery; history does not release them.
+
+```python
+if provisioner.history_enabled:
+    page = provisioner.history.list_runs(consumer="consumer_app", limit=20)
+    detail = provisioner.history.get_run(run_id, limit=100, after=0)
+```
+
+Queries return versioned dictionaries validated by `get_schema("history")`. `list_runs` uses `before=page["next_cursor"]`; `get_run` uses `after=detail["next_event_cursor"]`. Limits are 1–200; stop when the cursor is `None`. The native store restricts reads to authorized System Managers. Reports always omit field values, selector values, SQL, tracebacks and native exception messages; enabling values in a CLI report does not enable them in persistent history. Actor names and declaration references remain operational metadata and should be access-controlled.

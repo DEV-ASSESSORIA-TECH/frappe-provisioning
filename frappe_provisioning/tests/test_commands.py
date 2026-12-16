@@ -339,3 +339,38 @@ class TestRecoveryCLI(TestCase):
 			factory.assert_called_once_with("consumer")
 			factory.return_value.recover.assert_called_once_with("consumer:setting", dry_run=False)
 			lock.assert_called_once()
+
+
+class TestHistoryCommands(TestCase):
+	def test_history_does_not_discover_manifests_and_emits_one_json_document(self):
+		from unittest.mock import create_autospec
+
+		from frappe_provisioning.state.history import HistoryStore
+
+		store = create_autospec(HistoryStore, instance=True)
+		page = {"format_version": 1, "operation": "history_list", "runs": [], "next_cursor": None}
+		store.list_runs.return_value = page
+		with (
+			patch("frappe_provisioning.state.frappe_store.configured_store", return_value=store),
+			patch(
+				"frappe_provisioning.commands.Provisioner.from_apps", side_effect=AssertionError("discovery")
+			),
+			patch("frappe_provisioning.commands.frappe.init"),
+			patch("frappe_provisioning.commands.frappe.connect"),
+			patch("frappe_provisioning.commands.frappe.destroy"),
+		):
+			runner = CliRunner()
+			context = frappe._dict(sites=["disposable_test"], profile=False)
+			result = runner.invoke(
+				provisioning, ["history", "list", "--format", "json", "--limit", "1"], obj=context
+			)
+			self.assertEqual(result.exit_code, 0, result.output)
+			self.assertEqual(json.loads(result.stdout), page)
+			store.list_runs.assert_called_once_with(consumer=None, limit=1, before=None)
+			store.get_run.side_effect = frappe.PermissionError("private native message")
+			result = runner.invoke(
+				provisioning, ["history", "show", "a" * 32, "--format", "json"], obj=context
+			)
+			self.assertEqual(result.exit_code, 1)
+			self.assertEqual(json.loads(result.stdout)["error"], {"type": "PermissionError"})
+			self.assertNotIn("private native message", result.output)

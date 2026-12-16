@@ -52,7 +52,7 @@ Status changes reflect implementation and maintainer confirmation.
 | UI-change reconciliation          | P1       | Partial   | Existing policies                    | Default preserves and managed overwrites declared values; ownership-aware decisions remain unspecified.                              |
 | Warnings for removed declarations | P2       | Pending   | Ownership                            | Missing declarations warn without deleting records.                                                                                  |
 | Warnings for unmanaged records    | P2       | Pending   | Ownership                            | UI-created records are reported without automatic adoption.                                                                          |
-| Execution history and audit       | P2       | Pending   | Structured reports, persistent state | Runs and changes are recorded with sensitive values excluded.                                                                        |
+| Execution history and audit       | P2       | In review | Structured reports, persistent state | Runs and changes are recorded with sensitive values excluded.                                                                        |
 | Execution snapshots               | P2       | Pending   | Persistent state, structured reports | Selected before/after values support diagnosis and comparison with sensitive values excluded; snapshots do not promise DDL rollback. |
 | Persistent drift tracking         | P2       | Pending   | Ownership, execution history         | Drift is tracked across runs without changing the site.                                                                              |
 

@@ -21,7 +21,7 @@ class AdoptionResult:
 		return dumps({"format_version": 1, **asdict(self)})
 
 
-def adopt(provisioner, references, *, dry_run=True, recovery=False):
+def check_request(provisioner, references, *, dry_run=True):
 	import frappe
 
 	frappe.only_for("System Manager")
@@ -39,6 +39,9 @@ def adopt(provisioner, references, *, dry_run=True, recovery=False):
 		require_lock()
 		if frappe.db.transaction_writes:
 			raise ProvisioningError("adoption requires a clean transaction; finish prior writes explicitly")
+
+
+def selection_operation(provisioner, references, *, dry_run, recovery, run_id=None):
 	resources = load_manifest_sources(provisioner.manifests, provisioner.handlers)
 	by_id = {
 		f"{resource.source.app}:{resource.id}": resource for resource in resources if resource.id is not None
@@ -79,10 +82,40 @@ def adopt(provisioner, references, *, dry_run=True, recovery=False):
 			raise ProvisioningError("cannot transfer ownership from another consumer")
 		claims.extend(Claim(key, resource.source.app, "owned", token=item.token) for key in item.keys)
 	if not dry_run:
-		run_id = uuid4().hex
+		run_id = run_id or uuid4().hex
 		provisioner.store.reserve(claims, run_id=run_id, adoption=True)
 		provisioner.store.finish(run_id, {claim.key: None if recovery else claim for claim in claims})
 		verified = provisioner.store.read([claim.key for claim in claims])
 		if any(verified.get(claim.key) != (None if recovery else claim) for claim in claims):
 			raise ProvisioningError("adoption settlement could not be verified")
 	return AdoptionResult(tuple(references), not dry_run, "recover" if recovery else "adopt")
+
+
+def adopt(provisioner, references, *, dry_run=True, recovery=False):
+	check_request(provisioner, references, dry_run=dry_run)
+	if dry_run:
+		return selection_operation(provisioner, references, dry_run=True, recovery=recovery)
+	from frappe_provisioning.state.journal import begin_journal, note_failure
+
+	journal = begin_journal(
+		provisioner.store, "recover" if recovery else "adopt", [ref.split(":", 1)[0] for ref in references]
+	)
+	provisioner.last_run_id = journal.run_id if journal else None
+	try:
+		result = selection_operation(
+			provisioner,
+			references,
+			dry_run=False,
+			recovery=recovery,
+			run_id=journal.run_id if journal else None,
+		)
+		if journal:
+			journal.execution(references=references)
+			journal.transaction("state_committed")
+		return result
+	except BaseException as error:
+		note_failure(journal, None, error, references=references, metadata=True)
+		raise
+	finally:
+		if journal:
+			journal.close()
