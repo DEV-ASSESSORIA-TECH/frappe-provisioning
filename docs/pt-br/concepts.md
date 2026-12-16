@@ -73,7 +73,7 @@ O consumidor declara manifests e handlers por hooks ou fontes explícitas. O mod
 <div class="admonition warning" markdown>
 <p class="admonition-title">Escopo e transações</p>
 
-`managed` atualiza registros correspondentes sem rastrear ownership. O estado de execução descreve progresso e o lote ativo, não a durabilidade da transação.
+Sem armazenamento explícito, `managed` atualiza registros correspondentes sem rastrear ownership. Com ownership habilitado, managed existente exige adoção antes de escritas. O estado de execução descreve progresso e o lote ativo, não a durabilidade da transação.
 
 </div>
 
@@ -112,3 +112,7 @@ O consumidor declara manifests e handlers por hooks ou fontes explícitas. O mod
 | Drift — divergência                         | Diferença entre um manifest e o site.                                                                                                          |
 
 No código, utilize os termos em inglês, sem sinônimos. Adicione termos à fonte em inglês antes de utilizá-los no código.
+
+## Ownership cooperativo
+
+As verificações se aplicam a chamadas que usam o mesmo armazenamento habilitado. Formulários nativos, escritores externos e `store=None` explícito mantêm comportamento nativo ou legado. Ownership complementa permissões nativas; não é uma fronteira de controle de acesso.

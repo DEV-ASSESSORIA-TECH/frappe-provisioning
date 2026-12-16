@@ -143,7 +143,18 @@ def check(site):
 					frappe.db.rollback()
 		from frappe_provisioning.tests.automation_fixtures import check_automation
 		from frappe_provisioning.tests.locking_fixtures import check_locking
+		from frappe_provisioning.tests.state_fixtures import (
+			SQLiteStateStore,
+			check_all_types,
+			check_state,
+			check_state_failure,
+		)
 
+		with TemporaryDirectory() as state_directory:
+			store = SQLiteStateStore(Path(state_directory) / "claims.sqlite")
+			check_state(store)
+			check_all_types(store)
+			check_state_failure(store)
 		check_automation()
 		check_locking()
 		check_execution_failure()

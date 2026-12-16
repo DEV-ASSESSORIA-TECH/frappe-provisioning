@@ -5,14 +5,14 @@ from frappe_provisioning.engine.planner import ExecutionState, Plan, plan_resour
 from frappe_provisioning.engine.resource import ProvisioningError
 
 
-def execute(plan: Plan, handlers: dict[str, Handler]) -> None:
+def execute(plan: Plan, handlers: dict[str, Handler], *, observer=None) -> None:
 	"""Apply and verify a plan, retaining progress on failure; the caller owns transactions."""
 	plan.applied = []
 	plan.unstable = []
 	plan.final_violations = []
 	plan.execution = state = ExecutionState()
 	try:
-		apply_batches(plan, handlers, state)
+		apply_batches(plan, handlers, state, observer)
 		verify(plan, handlers, state)
 	except BaseException:
 		state.status = "failed"
@@ -21,7 +21,7 @@ def execute(plan: Plan, handlers: dict[str, Handler]) -> None:
 	state.status = "completed"
 
 
-def apply_batches(plan, handlers, state):
+def apply_batches(plan, handlers, state, observer=None):
 	if plan.violations:
 		raise ProvisioningError(
 			"plan has violations; nothing was applied:\n"
@@ -42,6 +42,8 @@ def apply_batches(plan, handlers, state):
 				+ "\n".join(f"- {change.resource} ({change.resource.source})" for change in batch.violations)
 			)
 		register_targets(targets, batch.changes)
+		if observer is not None:
+			observer.reserve(batch.changes)
 		for change in batch.writes:
 			handler.check_write(change)
 		if batch.writes:
@@ -50,6 +52,8 @@ def apply_batches(plan, handlers, state):
 			state.schema_attempted |= handler.changes_schema
 			handler.apply_changes(batch.writes)
 			plan.applied.extend(batch.writes)
+			if observer is not None:
+				observer.after_batch(batch.writes)
 			refresh |= handler.changes_schema
 		state.current_batch = []
 

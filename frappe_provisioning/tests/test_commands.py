@@ -23,7 +23,7 @@ class TestCommands(TestCase):
 		for name in ("init", "connect", "destroy"):
 			self.lifecycle[name] = self.enterContext(patch(f"frappe_provisioning.commands.frappe.{name}"))
 		self.enterContext(patch("frappe_provisioning.commands.frappe.db", self.db))
-		self.provisioner = Mock(last_plan=None)
+		self.provisioner = Mock(last_plan=None, settlement_error=None)
 		self.enterContext(
 			patch("frappe_provisioning.commands.Provisioner.from_apps", return_value=self.provisioner)
 		)
@@ -239,6 +239,21 @@ class TestCommands(TestCase):
 				self.assertIn("lock timeout", result.output)
 		self.lifecycle["connect"].assert_not_called()
 
+	def test_settlement_failure_after_commit_is_reported_without_rollback(self):
+		self.provisioner.apply.return_value = Plan([])
+		self.provisioner.settlement_error = RuntimeError("private state detail")
+		result = self.invoke("apply")
+		self.assertEqual(result.exit_code, 1)
+		self.assertIn("Changes were committed", result.stderr)
+		self.assertNotIn("private", result.stderr)
+		self.db.commit.assert_called_once_with()
+		self.db.rollback.assert_not_called()
+		result = self.runner.invoke(provisioning, ["apply", "--format", "json"], obj=self.context)
+		self.assertEqual(result.exit_code, 1)
+		self.assertEqual(json.loads(result.stdout)["error"], {"type": "RuntimeError"})
+		self.assertIn("Changes were committed", result.stderr)
+		self.db.rollback.assert_not_called()
+
 
 class TestExportCommand(TestCase):
 	def test_stdout_is_one_manifest_and_does_not_control_transactions(self):
@@ -284,3 +299,111 @@ class TestExportCommand(TestCase):
 			)
 			self.assertNotEqual(result.exit_code, 0)
 			self.assertEqual(path.read_text(), "new")
+
+
+class TestAdoptionCLI(TestCase):
+	def test_preview_and_confirmation_have_separate_lock_boundaries(self):
+		from contextlib import nullcontext
+
+		from frappe_provisioning.state.adoption import AdoptionResult
+
+		for confirm in (False, True):
+			with (
+				patch("frappe_provisioning.commands.frappe.init"),
+				patch("frappe_provisioning.commands.frappe.connect"),
+				patch("frappe_provisioning.commands.frappe.destroy"),
+				patch("frappe_provisioning.commands.execution_lock", return_value=nullcontext()) as lock,
+				patch("frappe_provisioning.commands.Provisioner.from_apps") as factory,
+			):
+				factory.return_value.adopt.return_value = AdoptionResult(("consumer:setting",), confirm)
+				args = ["adopt", "--resource", "consumer:setting", "--format", "json"] + (
+					["--apply"] if confirm else []
+				)
+				result = CliRunner().invoke(
+					provisioning, args, obj=frappe._dict(sites=["disposable_test"], profile=False)
+				)
+				self.assertEqual(result.exit_code, 0, result.output)
+				self.assertEqual(json.loads(result.stdout)["applied"], confirm)
+				factory.return_value.adopt.assert_called_once_with(
+					"consumer:setting", **({"dry_run": False} if confirm else {})
+				)
+				self.assertEqual(lock.call_count, int(confirm))
+
+	def test_pending_selects_candidates_inside_the_confirmation_lock(self):
+		from contextlib import contextmanager
+
+		from frappe_provisioning.state.adoption import AdoptionResult
+
+		events = []
+
+		@contextmanager
+		def locked(**kwargs):
+			events.append("acquire")
+			yield
+			events.append("release")
+
+		for candidates, expected in (
+			(("consumer:a", "consumer:b"), "Adopted: consumer:a, consumer:b"),
+			((), "Nothing to adopt"),
+		):
+			events.clear()
+			with (
+				patch("frappe_provisioning.commands.frappe.init"),
+				patch("frappe_provisioning.commands.frappe.connect"),
+				patch("frappe_provisioning.commands.frappe.destroy"),
+				patch("frappe_provisioning.commands.execution_lock", side_effect=locked),
+				patch("frappe_provisioning.commands.Provisioner.from_apps") as factory,
+			):
+				provisioner = factory.return_value
+				provisioner.adoption_candidates.side_effect = lambda: events.append("select") or candidates
+				provisioner.adopt.return_value = AdoptionResult(candidates, True)
+				result = CliRunner().invoke(
+					provisioning,
+					["adopt", "--pending", "--app", "consumer", "--apply"],
+					obj=frappe._dict(sites=["disposable_test"], profile=False),
+				)
+				self.assertEqual(result.exit_code, 0, result.output)
+				self.assertIn(expected, result.stdout)
+				self.assertEqual(events, ["acquire", "select", "release"])
+				factory.assert_called_once_with("consumer")
+				if candidates:
+					provisioner.adopt.assert_called_once_with(*candidates, dry_run=False)
+				else:
+					provisioner.adopt.assert_not_called()
+
+	def test_selection_options_are_exclusive(self):
+		for args in (
+			["adopt"],
+			["adopt", "--pending", "--resource", "consumer:setting"],
+			["adopt", "--resource", "consumer:setting", "--app", "consumer"],
+		):
+			result = CliRunner().invoke(
+				provisioning, args, obj=frappe._dict(sites=["disposable_test"], profile=False)
+			)
+			self.assertEqual(result.exit_code, 2, result.output)
+
+
+class TestRecoveryCLI(TestCase):
+	def test_confirmation_is_explicit_and_consumer_scope_is_selected(self):
+		from contextlib import nullcontext
+
+		from frappe_provisioning.state.adoption import AdoptionResult
+
+		with (
+			patch("frappe_provisioning.commands.frappe.init"),
+			patch("frappe_provisioning.commands.frappe.connect"),
+			patch("frappe_provisioning.commands.frappe.destroy"),
+			patch("frappe_provisioning.commands.execution_lock", return_value=nullcontext()) as lock,
+			patch("frappe_provisioning.commands.Provisioner.from_apps") as factory,
+		):
+			factory.return_value.recover.return_value = AdoptionResult(("consumer:setting",), True, "recover")
+			result = CliRunner().invoke(
+				provisioning,
+				["recover", "--resource", "consumer:setting", "--apply", "--format", "json"],
+				obj=frappe._dict(sites=["disposable_test"], profile=False),
+			)
+			self.assertEqual(result.exit_code, 0, result.output)
+			self.assertEqual(json.loads(result.stdout)["operation"], "recover")
+			factory.assert_called_once_with("consumer")
+			factory.return_value.recover.assert_called_once_with("consumer:setting", dry_run=False)
+			lock.assert_called_once()

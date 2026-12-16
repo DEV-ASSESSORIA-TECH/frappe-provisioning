@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/adoption-v1.schema.json",
+  "title": "Frappe Provisioning adoption v1",
+  "type": "object",
+  "properties": {
+    "format_version": {
+      "const": 1
+    },
+    "operation": {
+      "const": "adopt"
+    },
+    "references": {
+      "type": "array",
+      "minItems": 0,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*:[A-Za-z0-9][A-Za-z0-9_.-]*$"
+      }
+    },
+    "applied": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "format_version",
+    "operation",
+    "references",
+    "applied"
+  ],
+  "additionalProperties": false
+}

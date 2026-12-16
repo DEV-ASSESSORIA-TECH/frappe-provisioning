@@ -73,7 +73,7 @@ Consumers declare manifests and handlers through hooks or explicit sources. Embe
 <div class="admonition warning" markdown>
 <p class="admonition-title">Scope and transactions</p>
 
-`managed` updates matching records without ownership tracking. Execution state describes progress and the active batch, not transaction durability.
+Without an explicit state store, `managed` updates matching records without ownership tracking. Opt-in ownership requires existing managed records to be adopted before writes. Execution state describes progress and the active batch, not transaction durability.
 
 </div>
 
@@ -112,3 +112,7 @@ Consumers declare manifests and handlers through hooks or explicit sources. Embe
 | Drift             | A difference between a manifest and the site.                                                                                                         |
 
 Use the English terms in code without synonyms. Add a term to the English source before using it in code.
+
+## Cooperative ownership
+
+Ownership checks apply to callers using the same enabled state store. Native forms, unrelated writers and explicit `store=None` retain their native or legacy behavior. Ownership supplements native permissions; it is not an access-control boundary.

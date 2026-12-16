@@ -67,7 +67,7 @@ plan = engine.apply()  # plans and applies; the caller commits
 
 - **Order.** The complete dependency graph is validated before handler reads. Dependencies take precedence; ready resources use handler `order`, type and declaration position as tie-breakers. See [manifest dependencies](manifest-format.md#resource-ids-and-dependencies).
 - **Violations block.** A plan with any violation applies nothing.
-- **Transactions.** The engine does not call commit or rollback. Native schema operations can commit; see [execution diagnostics](api.md#execution-diagnostics) for partial failures and CLI rollback limits.
+- **Transactions.** The engine does not call commit or rollback on the consumer connection. Enabled state backends own separate state transactions. Native schema operations can commit; see [execution diagnostics](api.md#execution-diagnostics) for partial failures and CLI rollback limits.
 - **Stability check.** See [final policy verification](#final-policy-verification) for post-apply checks and CLI failure behavior.
 - **Connections.** The CLI closes its context even when connection setup fails; rollback runs only after a successful connection.
 - **Idempotence.** Applying a stable plan, then planning again, gives a plan with no writes.
@@ -139,3 +139,7 @@ Projected Custom Field attributes use native DocField storage coercion, so numer
 After all batches, the executor rereads every `managed` and `validate` resource, including initially unchanged ones, and written `default` resources. Managed differences enter `Plan.unstable`, as do resources created by this apply that differ or disappeared, whatever their policy. `default` resources that already existed are not compared. Final validate failures enter `Plan.final_violations` and raise `ProvisioningError`; initial `Plan.violations` is preserved. The CLI requests rollback instead of its final commit for these failures. Ordinary instability retains commit and exit code 1. Verification does not provide isolation against later concurrent changes.
 
 Dependency ancestry uses shared nodes with direct parent edges, a resource effect and an optional violation. An iterative traversal materializes and deduplicates only the current resource context in execution order. No transitive maps or global cache of overlay prefixes are retained; context traversal time can still grow with the number of reachable ancestors.
+
+## Persistent ownership boundary
+
+The optional observer checks ownership during planning and again before each batch, reserving all initial writes before execution. State uses an isolated backend transaction; resource writes remain in the caller transaction. Batch completion records physical identity evidence, while transaction callbacks settle reservations only after the caller commits or rolls back. Failed batches do not establish ownership of possibly partial writes. Handler identities and native permissions remain mandatory.

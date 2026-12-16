@@ -67,7 +67,7 @@ plan = engine.apply()  # plans and applies; the caller commits
 
 - **Ordem.** O grafo completo de dependências é validado antes das leituras dos handlers. Dependências têm precedência; entre recursos disponíveis, o desempate utiliza `order` do handler, tipo e posição da declaração. Consultar [dependências nos manifests](manifest-format.md#ids-de-recursos-e-dependencias).
 - **Violações bloqueiam.** Um plano com qualquer violação não aplica alterações.
-- **Transações.** O motor não chama commit nem rollback. Operações nativas de schema podem confirmar transações; consultar [diagnóstico de execução](api.md#diagnostico-de-execucao) para falhas parciais e limites do rollback no CLI.
+- **Transações.** O motor não chama commit nem rollback na conexão do consumidor. Backends habilitados controlam transações separadas de estado. Operações nativas de schema podem confirmar transações; consultar [diagnóstico de execução](api.md#diagnostico-de-execucao) para falhas parciais e limites do rollback no CLI.
 - **Verificação de estabilidade.** Consultar [verificação final das políticas](#verificacao-final-das-politicas) para verificações após a aplicação e comportamento do CLI nas falhas.
 - **Conexões.** A CLI encerra seu contexto mesmo quando a conexão falha; o rollback ocorre somente após uma conexão bem-sucedida.
 - **Idempotência.** Aplicar um plano estável e planejar novamente resulta em um plano sem escritas.
@@ -139,3 +139,7 @@ Atributos projetados de Custom Field usam a conversão nativa de armazenamento d
 Após todos os lotes, o executor relê cada recurso `managed` e `validate`, inclusive os inicialmente inalterados, e recursos `default` escritos. Diferenças managed entram em `Plan.unstable`, assim como recursos criados por esta aplicação que diferem ou desapareceram, qualquer que seja a política. Recursos `default` que já existiam não são comparados. Violações finais de validate entram em `Plan.final_violations` e provocam `ProvisioningError`; `Plan.violations` inicial é preservado. O CLI solicita rollback em vez do commit final nessas falhas. Instabilidade comum preserva commit e código de saída 1. A verificação não oferece isolamento contra alterações concorrentes posteriores.
 
 A ancestralidade usa nós compartilhados com arestas diretas aos pais, o efeito do recurso e uma violação opcional. Uma travessia iterativa materializa e consolida somente o contexto do recurso atual, na ordem de execução. Não são retidos mapas transitivos nem cache global de prefixos de projeções; o tempo de travessia ainda pode crescer com o número de ancestrais alcançáveis.
+
+## Fronteira de ownership persistente
+
+O observador opcional verifica ownership no planejamento e antes de cada lote, reservando todas as escritas iniciais antes da execução. O estado usa transação isolada do backend; escritas nos recursos permanecem na transação do consumidor. A conclusão do lote registra evidências da identidade física; callbacks finalizam reservas após commit ou rollback do consumidor. Lotes falhos não comprovam ownership de escritas possivelmente parciais. Identidades dos handlers e permissões nativas continuam obrigatórias.

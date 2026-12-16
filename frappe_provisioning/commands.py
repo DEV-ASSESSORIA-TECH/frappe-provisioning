@@ -81,8 +81,23 @@ def apply(context, output_format="text", include_values=False, lock_timeout=0):
 			raise
 
 	click.echo(format_plan(result))
+	if settlement := settlement_error(state["provisioner"]):
+		report_settlement(settlement)
+		raise SystemExit(1)
 	if result.unstable:
 		raise SystemExit(1)
+
+
+def settlement_error(provisioner):
+	return getattr(provisioner, "settlement_error", None) if provisioner is not None else None
+
+
+def report_settlement(error):
+	click.echo(
+		f"Changes were committed, but ownership state could not be settled ({type(error).__name__}). "
+		"Affected resources stay reserved: review them and adopt them explicitly.",
+		err=True,
+	)
 
 
 def checked_timeout(value):
@@ -133,6 +148,9 @@ def run_json(context, operation, *, include_values, lock_timeout=0):
 			frappe.init(get_site(context))
 			frappe.connect()
 			result = engine.plan() if operation == "plan" else apply_connected(state, lock_timeout)
+			if settlement := settlement_error(state["provisioner"]):
+				report_settlement(settlement)
+				error = settlement
 		except BaseException as primary:
 			error = primary
 			provisioner = state["provisioner"]
@@ -174,6 +192,93 @@ def run_json(context, operation, *, include_values, lock_timeout=0):
 		result is not None and (result.violations or result.final_violations or result.unstable)
 	):
 		raise SystemExit(1)
+
+
+@provisioning.command("adopt")
+@click.option("--resource", "references", multiple=True, help="Explicit consumer_app:resource_id.")
+@click.option(
+	"--pending",
+	is_flag=True,
+	help="Select every existing managed resource that only awaits a first adoption.",
+)
+@click.option("--app", "apps", multiple=True, help="Limit --pending to these consumer apps.")
+@click.option(
+	"--apply", "confirm", is_flag=True, help="Record ownership; the default is a read-only preview."
+)
+@click.option(
+	"--lock-timeout", type=float, default=0, callback=lambda context, parameter, value: checked_timeout(value)
+)
+@click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
+@pass_context
+def adopt(context, references, pending, apps, confirm, lock_timeout, output_format):
+	"""Adopt explicit existing resources without modifying their values."""
+	if bool(references) == pending:
+		raise click.UsageError("use either --resource or --pending")
+	if apps and not pending:
+		raise click.UsageError("--app requires --pending")
+	selected = apps or tuple(dict.fromkeys(ref.split(":", 1)[0] for ref in references))
+
+	def operation():
+		from frappe_provisioning.state.adoption import AdoptionResult
+
+		provisioner = Provisioner.from_apps(*selected)
+		chosen = references or provisioner.adoption_candidates()
+		if not chosen:
+			return AdoptionResult((), False)
+		return provisioner.adopt(*chosen, dry_run=False) if confirm else provisioner.adopt(*chosen)
+
+	with redirect_stdout(click.get_text_stream("stderr")), cleanup_after(frappe.destroy):
+		frappe.init(get_site(context))
+		frappe.connect()
+		try:
+			if confirm:
+				with execution_lock(timeout=lock_timeout):
+					result = operation()
+			else:
+				result = operation()
+		except ProvisioningError as error:
+			raise click.ClickException(str(error)) from error
+	if output_format == "json":
+		click.echo(result.to_json())
+	elif not result.references:
+		click.echo("Nothing to adopt")
+	else:
+		click.echo(("Adopted: " if result.applied else "Would adopt: ") + ", ".join(result.references))
+
+
+@provisioning.command("recover")
+@click.option("--resource", "references", multiple=True, required=True)
+@click.option(
+	"--apply", "confirm", is_flag=True, help="Release unresolved own reservations for absent targets."
+)
+@click.option(
+	"--lock-timeout", type=float, default=0, callback=lambda context, parameter, value: checked_timeout(value)
+)
+@click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
+@pass_context
+def recover(context, references, confirm, lock_timeout, output_format):
+	"""Preview or release abandoned reservations; never release confirmed ownership."""
+	with redirect_stdout(click.get_text_stream("stderr")), cleanup_after(frappe.destroy):
+		frappe.init(get_site(context))
+		frappe.connect()
+		try:
+			if confirm:
+				with execution_lock(timeout=lock_timeout):
+					result = Provisioner.from_apps(
+						*dict.fromkeys(ref.split(":", 1)[0] for ref in references)
+					).recover(*references, dry_run=False)
+			else:
+				result = Provisioner.from_apps(
+					*dict.fromkeys(ref.split(":", 1)[0] for ref in references)
+				).recover(*references)
+		except ProvisioningError as error:
+			raise click.ClickException(str(error)) from error
+	click.echo(
+		result.to_json()
+		if output_format == "json"
+		else ("Recovered reservations: " if result.applied else "Would recover reservations: ")
+		+ ", ".join(result.references)
+	)
 
 
 @provisioning.command("export")

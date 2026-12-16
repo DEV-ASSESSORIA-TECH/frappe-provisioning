@@ -113,6 +113,22 @@ class Handler:
 
 		raise ProvisioningError(f"export is not supported for resource type '{self.resource_type}'")
 
+	def check_recovery(self, spec):
+		from frappe_provisioning.engine.resource import ProvisioningError
+
+		raise ProvisioningError(f"recovery is not supported for resource type '{self.resource_type}'")
+
+	def check_adoption(self, spec):
+		from frappe_provisioning.engine.resource import ProvisioningError
+
+		raise ProvisioningError(f"adoption is not supported for resource type '{self.resource_type}'")
+
+	def ownership_identity(self, spec):
+		"""Return a stable OwnershipIdentity; required only when persistent ownership is enabled."""
+		from frappe_provisioning.engine.resource import ProvisioningError
+
+		raise ProvisioningError(f"ownership is not supported for resource type '{self.resource_type}'")
+
 	def compared_fields(self, spec: dict[str, Any]) -> list[str]:
 		"""Return the spec attributes compared with the site."""
 		return [name for name in spec if name not in self.identity_fields]

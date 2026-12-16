@@ -14,7 +14,7 @@ result = provisioner.apply()
 
 A seleção lê apenas apps instalados selecionados, na ordem de instalação. Sem argumentos, seleciona todos. Handlers nativos ficam disponíveis mesmo sem instalar o app Provisioning. Caminhos idênticos são consolidados; implementações conflitantes falham. Dependências fora da seleção falham antes das leituras dos handlers.
 
-`plan()` não escreve. `apply()` recarrega manifests e calcula um plano novo; não gerencia conexões nem chama commit/rollback por conta própria. O retorno é `Plan`, incluindo violações e recursos instáveis. Violações bloqueiam a aplicação. Alterações de schema MariaDB mantêm limites nativos de commit implícito.
+`plan()` não escreve. `apply()` recarrega manifests e calcula um plano novo; não gerencia a conexão do consumidor nem chama commit/rollback nela. Um backend de estado habilitado controla somente sua conexão e transações separadas. O retorno é `Plan`, incluindo violações e recursos instáveis. Violações bloqueiam a aplicação. Alterações de schema MariaDB mantêm limites nativos de commit implícito.
 
 ## Configuração explícita
 
@@ -97,7 +97,7 @@ Lotes concluídos permanecem em `applied` quando um lote posterior falha. O lote
 <div class="admonition warning" markdown>
 <p class="admonition-title">Aplicado não significa confirmado</p>
 
-O CLI informa lotes concluídos, a etapa da falha e o lote atual. Rollback alcança somente a transação aberta. Após tentativas de schema, metadados e escritas anteriores podem permanecer confirmados mesmo se DDL falhar. A biblioteca não adiciona commit, rollback nem compensação e preserva a ordem de dependências. Hooks nativos e handlers externos também podem executar commit; `schema_attempted` falso não garante atomicidade.
+O CLI informa lotes concluídos, a etapa da falha e o lote atual. Rollback alcança somente a transação aberta. Após tentativas de schema, metadados e escritas anteriores podem permanecer confirmados mesmo se DDL falhar. A biblioteca não adiciona commit, rollback nem compensação à transação dos recursos e preserva a ordem de dependências. Hooks nativos e handlers externos também podem executar commit; `schema_attempted` falso não garante atomicidade.
 
 </div>
 
@@ -146,3 +146,27 @@ with execution_lock(timeout=0):
 Entre antes das leituras, em uma transação apropriada do consumidor. O contexto não conecta, reinicia transações, altera isolamento, confirma nem desfaz dados. O nome deriva do banco conectado, compartilhado por consumidores e aliases do site. Commits do MariaDB, inclusive DDL, não liberam o lock. Contextos aninhados liberam apenas a própria aquisição; encerrar a conexão também libera locks nativos. Backend incompatível e falhas de aquisição/liberação geram erro explícito.
 
 O bloqueio é cooperativo: não impede outros escritores nem alterações após a verificação. Os limites do rollback após DDL continuam válidos. Consulte [MariaDB GET_LOCK](https://mariadb.com/docs/server/reference/sql-functions/secondary-functions/miscellaneous-functions/get_lock).
+
+## Contrato de armazenamento persistente
+
+`StateStore`, em `frappe_provisioning.state`, define leitura em lote, reservas atômicas e finalização limitada à execução. O backend é compartilhado por todos os consumidores do site e controla transações independentes de estado. Ele rejeita proprietários conflitantes atomicamente e nunca confirma nem desfaz a conexão do provisionamento. Chaves são hashes opacos; valores das declarações não são armazenados.
+
+O app opcional fornece `FrappeStateStore` e o DocType restrito `Provisioning Ownership`. Instalação/migração normal do app instala esse schema; provisionamento nunca o cria implicitamente. O backend inicializa contexto Frappe isolado com usuário e site originais, permissões nativas e conexão própria. O acesso é restrito a System Managers. Um backend externo implementa o mesmo contrato sem registrar o app.
+
+## Ownership opcional
+
+Persistência começa desativada. Configure `provisioning_state_backend` como `"frappe"` no site para usar o backend do app instalado, ou passe `store=custom_store` a `Provisioner` / `Provisioner.from_apps()`. `store=None` explícito desabilita a descoberta nessa instância. Backend desconhecido ou indisponível gera erro.
+
+O responsável é `Source.app`; a posse cobre todo o registro pai e suas tabelas filhas. Recursos managed existentes exigem adoção explícita mesmo sem diferenças; novos recursos managed/default recebem ownership após a decisão transacional. Default preserva existentes sem adotá-los; validate somente lê. Outro consumidor não gerencia um registro com dono. Remover ou mover declarações nunca exclui recursos nem transfere posse silenciosamente.
+
+A biblioteca exige `execution_lock()` antes das leituras do apply com estado, mantendo-o até commit/rollback do consumidor. Planejamento nunca grava estado. O CLI fornece essa fronteira automaticamente. Callbacks nativos reconciliam reservas após commit/rollback, considerando escritas persistidas por DDL. Lotes falhos e tentativas interrompidas ficam pendentes; adoção administrativa explícita resolve casos sem evidência suficiente. O backend não confirma a conexão do consumidor.
+
+Handlers externos implementam `ownership_identity(spec)`, `check_adoption(spec)` e `check_recovery(spec)` para aderir; continuam compatíveis sem armazenamento. A identidade inclui hash lógico estável, hash físico quando existente e token de criação que muda se o registro for substituído. IDs declarativos e caminhos não são chaves de ownership.
+
+Quando o nome físico futuro é conhecido, a identidade também fornece um hash candidato para impedir recriar um registro ausente cuja posse continua com outro consumidor.
+
+O proprietário pode recriar seu registro ausente, mantendo ownership e atualizando o token de criação somente após a finalização. Lotes de schema falhos continuam incertos mesmo quando o registro já tinha dono.
+
+Se a finalização falhar enquanto a exceção original do provisionamento ainda está sendo tratada, o callback acrescenta uma nota sanitizada à mesma exceção. Após um rollback sem esse erro original ativo, a falha de finalização é propagada explicitamente. Uma falha de finalização após commit nunca é propagada por `commit()`, porque as alterações nos recursos já são duráveis: `provisioner.settlement_error` a registra, as reservas afetadas continuam pendentes e exigem adoção explícita, e o CLI informa que as alterações foram confirmadas, com status de saída 1.
+
+Durante um apply, lotes cujas chaves de ownership já foram reservadas pela mesma execução reaproveitam essas reservas em vez de ler e gravar o estado novamente; o lock de execução as mantém estáveis.

@@ -14,7 +14,7 @@ result = provisioner.apply()
 
 Selection reads only the selected installed apps, in installation order. No arguments selects all installed apps. Native handlers are always available, even when the Provisioning app is not installed. Identical handler paths consolidate; conflicting implementations fail. Missing dependencies outside the selection fail before handler reads.
 
-`plan()` writes nothing. `apply()` reloads manifests and builds a fresh plan; it does not manage connections or call commit/rollback itself. The return type is `Plan`, including violations and unstable resources. Violations block apply. MariaDB schema changes retain native implicit-commit limits.
+`plan()` writes nothing. `apply()` reloads manifests and builds a fresh plan; it does not manage the consumer connection or call commit/rollback on it. An enabled state backend manages only its separate connection and state transactions. The return type is `Plan`, including violations and unstable resources. Violations block apply. MariaDB schema changes retain native implicit-commit limits.
 
 ## Explicit configuration
 
@@ -97,7 +97,7 @@ Completed batches remain in `applied` when a later batch fails. The failed batch
 <div class="admonition warning" markdown>
 <p class="admonition-title">Applied does not mean committed</p>
 
-The CLI reports completed batches, the failure stage and the current batch. Rollback affects only the open transaction. After schema attempts, metadata and preceding writes may remain committed even when DDL fails. The library adds no commit, rollback or compensation and preserves dependency order. Native hooks and external handlers may also commit; a false `schema_attempted` is not a guarantee of atomicity.
+The CLI reports completed batches, the failure stage and the current batch. Rollback affects only the open transaction. After schema attempts, metadata and preceding writes may remain committed even when DDL fails. The library adds no commit, rollback or compensation to the resource transaction and preserves dependency order. Native hooks and external handlers may also commit; a false `schema_attempted` is not a guarantee of atomicity.
 
 </div>
 
@@ -146,3 +146,27 @@ with execution_lock(timeout=0):
 Enter before provisioning reads, in an appropriate consumer-owned transaction. The context does not connect, reset transactions, change isolation, commit or roll back. Its name derives from the connected database, shared across consumers and site aliases. MariaDB commits (including DDL) do not release it. Nested contexts release only their own acquisition; connection termination also releases native locks. Unsupported backends, acquisition and release failures fail explicitly.
 
 This is cooperative serialization, not protection against other writers or concurrent changes after verification. MariaDB DDL rollback limits still apply. See [MariaDB GET_LOCK](https://mariadb.com/docs/server/reference/sql-functions/secondary-functions/miscellaneous-functions/get_lock).
+
+## Persistent storage contract
+
+`StateStore` in `frappe_provisioning.state` defines bulk claim reads, atomic reservations and run-scoped settlement. A backend is shared by every consumer of the same site and owns independent state transactions. It must reject conflicting owners atomically and must never commit or roll back the provisioning connection. Claim keys are opaque digests; declaration values are not stored.
+
+The optional app ships `FrappeStateStore` and the restricted `Provisioning Ownership` DocType. Ordinary app installation/migration installs this schema; provisioning never creates it implicitly. The backend initializes an isolated Frappe context with the original user and site, using native permissions and its own connection. Access is restricted to System Managers. A custom library backend must implement the same contract without registering the app.
+
+## Opt-in ownership
+
+Persistence is disabled by default. Set `provisioning_state_backend` to `"frappe"` in the site configuration to use the installed app backend, or pass `store=custom_store` to `Provisioner` / `Provisioner.from_apps()`. An explicit `store=None` disables discovery for that instance. Unknown or unavailable backends fail closed.
+
+Ownership belongs to `Source.app` and covers the whole parent record and its child tables. Managed existing resources require explicit adoption even when unchanged; new managed/default resources acquire ownership only after transaction settlement. Existing default resources remain untouched and unclaimed; validate only reads. Another consumer cannot manage an owned record. Removing or moving a declaration never silently deletes resources or transfers ownership.
+
+The library requires `execution_lock()` before tracked apply reads and through the caller's commit/rollback. Planning never writes state. The CLI supplies that boundary automatically. Native transaction callbacks reconcile reservations after commit/rollback, accounting for DDL that persisted earlier writes. Failed batches and interrupted attempts remain unresolved; explicit administrative adoption is required when ownership cannot be proven. The persistent backend does not commit the consumer connection.
+
+External handlers opt into `ownership_identity(spec)`, `check_adoption(spec)` and `check_recovery(spec)`; they remain compatible without a store. Identities must include a stable logical digest, a physical digest when present, and an incarnation token that changes if the record is replaced. Declaration IDs and file paths are not ownership keys.
+
+When the future physical name is known, the identity also supplies a candidate digest so an absent record cannot be recreated over another consumer’s retained ownership.
+
+An owner may recreate its missing record, retaining the same ownership while updating the incarnation token only after settlement. Failed schema batches stay uncertain even when the record was previously owned.
+
+If settlement fails while the original provisioning exception is still being handled, the callback adds a sanitized note to that same exception. A settlement failure after a rollback without that active original error is raised explicitly. A settlement failure after a commit is never raised from `commit()`, because the resource changes are already durable: `provisioner.settlement_error` holds it, the affected claims stay reserved and need explicit adoption, and the CLI reports the committed changes with exit status 1.
+
+Within one apply, batches whose ownership keys are already reserved by the same run reuse those reservations instead of reading and writing the state again; the execution lock keeps them stable.
