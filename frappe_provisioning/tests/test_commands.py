@@ -1,4 +1,5 @@
 import json
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -14,6 +15,9 @@ from frappe_provisioning.engine.resource import ProvisioningError, Resource, Sou
 
 class TestCommands(TestCase):
 	def setUp(self):
+		self.enterContext(
+			patch("frappe_provisioning.commands.execution_lock", side_effect=lambda **kw: nullcontext())
+		)
 		self.db = Mock()
 		self.lifecycle = {}
 		for name in ("init", "connect", "destroy"):
@@ -130,6 +134,110 @@ class TestCommands(TestCase):
 		self.assertIn("during verify", result.output)
 		self.db.rollback.assert_called_once_with()
 		self.db.commit.assert_not_called()
+
+	def test_json_stdout_and_native_diagnostics_are_separate(self):
+		def noisy_plan():
+			print("native diagnostic")
+			return Plan([])
+
+		with patch("frappe_provisioning.commands.engine.plan", side_effect=noisy_plan):
+			result = self.runner.invoke(provisioning, ["plan", "--format", "json"], obj=self.context)
+		self.assertEqual(result.exit_code, 0, result.output)
+		self.assertEqual(json.loads(result.stdout)["status"], "success")
+		self.assertIn("native diagnostic", result.stderr)
+		self.db.commit.assert_not_called()
+
+	def test_json_failure_before_plan_and_cleanup_errors(self):
+		self.lifecycle["connect"].side_effect = RuntimeError("private SQL password")
+		self.lifecycle["destroy"].side_effect = ValueError("private cleanup")
+		result = self.runner.invoke(provisioning, ["apply", "--format", "json"], obj=self.context)
+		self.assertEqual(result.exit_code, 1)
+		report = json.loads(result.stdout)
+		self.assertEqual(report["error"], {"type": "RuntimeError"})
+		self.assertIsNone(report["summary"])
+		self.assertNotIn("private", result.stdout)
+		self.db.rollback.assert_not_called()
+
+	def test_json_apply_rolls_back_and_retains_last_plan(self):
+		self.provisioner.last_plan = Plan([], applied=[], execution=ExecutionState(status="failed"))
+		self.provisioner.apply.side_effect = RuntimeError("secret SQL")
+		self.db.rollback.side_effect = ValueError("rollback failed")
+		result = self.runner.invoke(provisioning, ["apply", "--format", "json"], obj=self.context)
+		self.assertEqual(result.exit_code, 1)
+		report = json.loads(result.stdout)
+		self.assertEqual(report["execution"]["status"], "failed")
+		self.assertEqual(report["error"], {"type": "RuntimeError"})
+		self.db.commit.assert_not_called()
+
+	def test_text_cleanup_does_not_replace_native_error(self):
+		error = RuntimeError("original")
+		self.provisioner.apply.side_effect = error
+		self.db.rollback.side_effect = ValueError("cleanup")
+		self.lifecycle["destroy"].side_effect = ValueError("cleanup")
+		self.assertIs(self.invoke("apply").exception, error)
+
+	def test_apply_lock_covers_discovery_and_transaction_cleanup(self):
+		events = []
+
+		@contextmanager
+		def locked(**kwargs):
+			events.append("acquire")
+			try:
+				yield
+			finally:
+				events.append("release")
+
+		def discover():
+			events.append("discover")
+			return self.provisioner
+
+		self.db.commit.side_effect = lambda: events.append("commit")
+		self.db.rollback.side_effect = lambda: events.append("rollback")
+		for fails in (False, True):
+			events.clear()
+			self.provisioner.apply.side_effect = RuntimeError("failed") if fails else None
+			self.provisioner.apply.return_value = Plan([])
+			with (
+				patch("frappe_provisioning.commands.execution_lock", side_effect=locked),
+				patch("frappe_provisioning.commands.Provisioner.from_apps", side_effect=discover),
+			):
+				self.runner.invoke(
+					provisioning, ["apply", "--format", "json", "--lock-timeout", "0.5"], obj=self.context
+				)
+			self.assertEqual(events, ["acquire", "discover", "rollback" if fails else "commit", "release"])
+
+	def test_json_report_failure_preserves_original_error_type(self):
+		self.provisioner.apply.side_effect = PermissionError("private denied value")
+		with patch(
+			"frappe_provisioning.commands.format_json_report", side_effect=RuntimeError("report failure")
+		):
+			result = self.runner.invoke(provisioning, ["apply", "--format", "json"], obj=self.context)
+		self.assertEqual(result.exit_code, 1)
+		report = json.loads(result.stdout)
+		self.assertEqual(report["error"], {"type": "PermissionError"})
+		self.assertIn("execution", report)
+		self.assertNotIn("private", result.stdout)
+
+	def test_json_errors_explain_engine_failures_on_stderr_only(self):
+		self.provisioner.apply.side_effect = ProvisioningError("manifest is invalid")
+		result = self.runner.invoke(provisioning, ["apply", "--format", "json"], obj=self.context)
+		self.assertEqual(result.exit_code, 1)
+		self.assertEqual(json.loads(result.stdout)["error"], {"type": "ProvisioningError"})
+		self.assertIn("manifest is invalid", result.stderr)
+		self.provisioner.apply.side_effect = RuntimeError("private native value")
+		result = self.runner.invoke(provisioning, ["apply", "--format", "json"], obj=self.context)
+		self.assertIn("RuntimeError", result.stderr)
+		self.assertNotIn("private", result.stdout + result.stderr)
+
+	def test_invalid_lock_timeout_is_a_usage_error_before_connecting(self):
+		for value in ("-1", "inf", "nan"):
+			for options in ([], ["--format", "json"]):
+				result = self.runner.invoke(
+					provisioning, ["apply", "--lock-timeout", value, *options], obj=self.context
+				)
+				self.assertEqual(result.exit_code, 2, result.output)
+				self.assertIn("lock timeout", result.output)
+		self.lifecycle["connect"].assert_not_called()
 
 
 class TestExportCommand(TestCase):

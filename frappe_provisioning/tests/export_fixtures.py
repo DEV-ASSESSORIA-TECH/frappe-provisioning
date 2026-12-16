@@ -100,7 +100,7 @@ def plan(manifest):
 	return build_plan(resources, handlers), handlers
 
 
-def check_export():
+def check_export(*, verify=None):
 	"""Run in an already connected disposable site, including wheel-only installation."""
 	try:
 		schema()
@@ -149,8 +149,11 @@ def check_export():
 		target, handlers = plan(exported)
 		if target.violations or len(target.writes) != 4:
 			raise AssertionError("exported manifest did not plan against a clean destination")
-		execute(target, handlers)
-		frappe.db.commit()
+		if verify is None:
+			execute(target, handlers)
+			frappe.db.commit()
+		else:
+			target = verify(exported, target, handlers)
 		if target.unstable or plan(exported)[0].writes:
 			raise AssertionError("export/apply/plan did not converge")
 		doc = frappe.get_doc(PARENT, {"external_key": "portable"})

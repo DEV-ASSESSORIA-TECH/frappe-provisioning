@@ -18,3 +18,7 @@ Package metadata limits the major range to `>=15.130.1,<17`; it does not express
 Runtime imports are limited to Frappe and the standard library. Documentation and build tools are separate development requirements.
 
 The same v15/v16 matrix validates the wheel-only embedded installation and the installed app. Both use the same native handlers. Python-only API tests with in-memory handlers require no Frappe installation.
+
+## Automation acceptance checks
+
+The disposable app suite and wheel-only consumer cover native export, locked apply, versioned reports and convergence on Frappe v15/v16. Independent processes verify contention, waiting, release after failure/connection termination and retention through real DDL. Structural schema validation runs in the package job with a development-only validator. See the [test commands](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/CONTRIBUTING.md#tests).

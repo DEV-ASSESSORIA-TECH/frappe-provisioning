@@ -18,3 +18,7 @@ Os metadados limitam as majors a `>=15.130.1,<17`; não expressam a baseline esp
 As importações de execução são limitadas ao Frappe e à biblioteca padrão. Ferramentas de documentação e build são requisitos de desenvolvimento separados.
 
 A mesma matriz v15/v16 valida instalação incorporada somente pelo wheel e app instalado. Ambos usam os mesmos handlers nativos. Testes da API com handlers em memória dispensam instalação do Frappe.
+
+## Verificações de automação
+
+A suíte do app e o consumidor instalado por wheel cobrem exportação nativa, apply sob lock, relatórios versionados e convergência no Frappe v15/v16. Processos independentes verificam contenção, espera, liberação após falha/encerramento da conexão e manutenção durante DDL real. A validação estrutural dos schemas roda no job de pacote com validador exclusivo de desenvolvimento. Consulte os [comandos de teste](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/CONTRIBUTING.md#tests).

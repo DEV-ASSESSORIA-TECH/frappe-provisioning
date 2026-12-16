@@ -5,12 +5,24 @@ from collections.abc import Mapping, Sequence
 from frappe_provisioning.engine.executor import execute
 from frappe_provisioning.engine.export import export_resources
 from frappe_provisioning.engine.handler import Handler
+from frappe_provisioning.engine.json_report import format_json_report
+from frappe_provisioning.engine.locking import execution_lock
 from frappe_provisioning.engine.manifest import ManifestSource, load_manifest_sources
 from frappe_provisioning.engine.planner import ExecutionState, Plan, build_plan
 from frappe_provisioning.engine.registry import build_handlers
 from frappe_provisioning.engine.resource import ProvisioningError
+from frappe_provisioning.schemas import get_schema
 
-__all__ = ["ExecutionState", "ManifestSource", "Provisioner", "default_handlers", "export_resources"]
+__all__ = [
+	"ExecutionState",
+	"ManifestSource",
+	"Provisioner",
+	"default_handlers",
+	"execution_lock",
+	"export_resources",
+	"format_json_report",
+	"get_schema",
+]
 
 
 def native_factory(admitted_doctypes):

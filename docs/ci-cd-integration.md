@@ -52,21 +52,22 @@ The coordinating app is unnecessary when the consumer owns invocation. In `consu
 ```python title="consumer_app/provisioning_ci.py"
 import frappe
 
-from frappe_provisioning.api import Provisioner
+from frappe_provisioning.api import Provisioner, execution_lock
 from frappe_provisioning.engine.resource import ProvisioningError
 
 
 def apply_and_check():
-    provisioner = Provisioner.from_apps("consumer_app")
-    try:
-        result = provisioner.apply()
-        if result.unstable:
-            raise ProvisioningError("Provisioning is unstable")
-        assert_converged()
-        frappe.db.commit()
-    except Exception:
-        frappe.db.rollback()
-        raise
+    with execution_lock():
+        try:
+            provisioner = Provisioner.from_apps("consumer_app")
+            result = provisioner.apply()
+            if result.unstable:
+                raise ProvisioningError("Provisioning is unstable")
+            assert_converged()
+            frappe.db.commit()
+        except BaseException:
+            frappe.db.rollback()
+            raise
 ```
 
 Call it with `bench --site "$SITE" execute consumer_app.provisioning_ci.apply_and_check` instead of the CLI step. Bench supplies the connected site context; the consumer supplies the commit/rollback. This wrapper treats instability as a failure and requests rollback, unlike the CLI's instability behavior. MariaDB DDL commits remain irreversible by that rollback in both modes.
@@ -84,10 +85,19 @@ bench --site "$SITE" execute consumer_app.provisioning_ci.assert_converged
 
 Keep `plan` as a reviewable log; do not parse its human-readable output as a stable API. Apply rebuilds its plan, so a previous preview is not a reservation or guaranteed identical set of writes. Redact sensitive values before storing logs or artifacts.
 
-Serialize cooperating deployments for the same site. A workflow concurrency group only coordinates that workflow; it does not lock the site against CLI users, other repositories or processes. Site-wide execution locking is not implemented.
+Serialize cooperating deployments for the same site. A workflow concurrency group only coordinates that workflow; it does not lock the site against CLI users, other repositories or processes. The CLI apply uses a database-wide MariaDB advisory lock; embedded consumers must enter the explicit [execution lock](api.md#execution-lock) before discovery and retain it through their commit/rollback. This coordinates cooperating Provisioning callers, not unrelated site writes.
 
 A failure should stop the deployment and retain diagnostics, not trigger blind retries. DDL can commit preceding work, so evaluate partial execution before rerunning. See [troubleshooting](troubleshooting.md#failed-apply-after-a-schema-change).
 
 ## Pin the library dependency
 
 Use a verified tag, commit or wheel as described in [installation](index.md#embedded-library). Use an exact package version from PyPI only after that version is published. A package installation does not install Frappe or automatically apply manifests.
+
+## Machine-readable reports
+
+```bash
+bench --site "$SITE" provisioning plan --format json > plan.json
+bench --site "$SITE" provisioning apply --format json > apply.json
+```
+
+Store reports as reviewed deployment artifacts. Values remain excluded unless explicitly requested.

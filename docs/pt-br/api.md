@@ -107,3 +107,42 @@ O CLI informa lotes concluídos, a etapa da falha e o lote atual. Rollback alcan
 Consulte [integração CI/CD](ci-cd-integration.md#consumidores-somente-incorporados) para um wrapper com transação explícita ou [diagnóstico](troubleshooting.md) para analisar falhas.
 
 </div>
+
+## Relatórios legíveis por máquina
+
+`format_json_report(plan, operation="plan")` retorna uma string JSON versionada. O CLI aceita `plan --format json` e `apply --format json`; stdout contém um documento e mensagens auxiliares vão para stderr. Texto continua sendo o padrão, com os mesmos códigos de saída.
+
+Valores e identidades físicas são omitidos por padrão. `--include-values` (ou `include_values=True`) inclui valores autorizados da comparação, ocultando recursivamente nomes conhecidos de credenciais. Ausência usa `{"present": false}`; null usa `{"present": true, "value": null}`. Decimais preservam a precisão. Revise texto e código arbitrários antes de compartilhar relatórios.
+
+O relatório inclui declarações, violações iniciais/finais, instabilidade, lotes concluídos e execução parcial. Escritas concluídas não comprovam commits; DDL pode ter confirmado escritas anteriores. Mensagens nativas, SQL e tracebacks são excluídos. Em caso de falha, o CLI também escreve em stderr a mensagem de erro do Provisioning; para outras exceções, escreve apenas o tipo da exceção. Operações Python preservam suas exceções originais; use `provisioner.last_plan` ao relatar uma falha de apply.
+
+Defaults de schema recebem filtragem conservadora: defaults de Custom Field sem tipo explícito e Property Setters para `default` continuam ocultos mesmo com valores habilitados. Isso evita expor defaults de Password quando o relatório já não tem contexto ativo de metadados.
+
+## JSON schemas offline
+
+`get_schema("manifest")`, `get_schema("selection")` e `get_schema("report")` retornam dicionários independentes Draft 2020-12 (`version=1`). Os arquivos canônicos acompanham wheel/sdist em `frappe_provisioning/schemas/` e estão no [repositório raw](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/manifest-v1.schema.json). Substitua `manifest` por `selection` ou `report` para os outros schemas; fixe um ref Git revisado quando necessário.
+
+Os schemas verificam a estrutura nativa e preservam um envelope genérico para handlers externos. Existência de DocTypes, permissões, resolução de dependências, relações entre chaves das tabelas e regras dos handlers continuam sendo verificações de runtime. O validador é uma ferramenta opcional, sem dependência em runtime.
+
+## Bloqueio de execução
+
+O CLI adquire um lock consultivo do MariaDB antes da descoberta e do planejamento no `apply`, mantendo-o até commit ou rollback. `--lock-timeout 0` falha imediatamente quando ocupado; um timeout finito e não negativo permite esperar. Valores negativos ou não finitos são erros de uso, rejeitados antes da conexão. `plan` e exportação continuam como leituras sem lock.
+
+Na biblioteca, o contexto é explícito:
+
+```python
+from frappe_provisioning.api import Provisioner, execution_lock
+
+with execution_lock(timeout=0):
+    try:
+        provisioner = Provisioner.from_apps("consumer_app")
+        result = provisioner.apply()
+        frappe.db.commit()
+    except BaseException:
+        frappe.db.rollback()
+        raise
+```
+
+Entre antes das leituras, em uma transação apropriada do consumidor. O contexto não conecta, reinicia transações, altera isolamento, confirma nem desfaz dados. O nome deriva do banco conectado, compartilhado por consumidores e aliases do site. Commits do MariaDB, inclusive DDL, não liberam o lock. Contextos aninhados liberam apenas a própria aquisição; encerrar a conexão também libera locks nativos. Backend incompatível e falhas de aquisição/liberação geram erro explícito.
+
+O bloqueio é cooperativo: não impede outros escritores nem alterações após a verificação. Os limites do rollback após DDL continuam válidos. Consulte [MariaDB GET_LOCK](https://mariadb.com/docs/server/reference/sql-functions/secondary-functions/miscellaneous-functions/get_lock).

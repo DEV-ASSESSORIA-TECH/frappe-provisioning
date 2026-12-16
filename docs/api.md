@@ -107,3 +107,42 @@ The CLI reports completed batches, the failure stage and the current batch. Roll
 See [CI/CD Integration](ci-cd-integration.md#embedded-only-consumers) for a wrapper with explicit transactions, or [troubleshooting](troubleshooting.md) to investigate failures.
 
 </div>
+
+## Machine-readable reports
+
+`format_json_report(plan, operation="plan")` returns a versioned JSON string. The CLI accepts `plan --format json` and `apply --format json`; stdout contains one document and auxiliary output goes to stderr. Text remains the default, with unchanged exit codes.
+
+Values and physical record identities are omitted by default. `--include-values` (or `include_values=True`) includes authorized comparison values, with known credential names redacted recursively. Missing values use `{"present": false}`; JSON null uses `{"present": true, "value": null}`. Decimals retain their precision. Review arbitrary text and code before sharing reports.
+
+Reports include declaration locations, initial/final violations, instability, completed batches and partial execution state. Completed writes do not establish committed transactions; DDL may already have committed preceding writes. Native exception messages, SQL and tracebacks are excluded. On failure, the CLI also writes the Provisioning error message to stderr; for other exceptions it writes only the exception type. Python operations still raise their original exceptions; use `provisioner.last_plan` to report a failed apply.
+
+Schema defaults are filtered conservatively: Custom Field defaults without an explicit field type and Property Setters for `default` remain redacted even with values enabled. This avoids exposing Password defaults when the report no longer has a live metadata context.
+
+## Offline JSON schemas
+
+`get_schema("manifest")`, `get_schema("selection")` and `get_schema("report")` return independent Draft 2020-12 dictionaries (`version=1`). The canonical JSON files ship in wheel/sdist under `frappe_provisioning/schemas/` and are available from the [raw repository](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/manifest-v1.schema.json). Replace `manifest` with `selection` or `report` for the other schemas; pin a reviewed Git ref when needed.
+
+Schemas check native resource structure and preserve a generic envelope for external handlers. DocType existence, permissions, dependency resolution, table key relationships and handler rules remain runtime checks. A validator is optional tooling, not a runtime dependency.
+
+## Execution lock
+
+The CLI acquires a MariaDB advisory lock before discovery and planning on `apply`, retaining it through commit or rollback. `--lock-timeout 0` fails immediately when occupied; a finite non-negative timeout permits waiting. Negative or non-finite values are usage errors, rejected before connecting. `plan` and export remain unlocked reads.
+
+The library opts in explicitly:
+
+```python
+from frappe_provisioning.api import Provisioner, execution_lock
+
+with execution_lock(timeout=0):
+    try:
+        provisioner = Provisioner.from_apps("consumer_app")
+        result = provisioner.apply()
+        frappe.db.commit()
+    except BaseException:
+        frappe.db.rollback()
+        raise
+```
+
+Enter before provisioning reads, in an appropriate consumer-owned transaction. The context does not connect, reset transactions, change isolation, commit or roll back. Its name derives from the connected database, shared across consumers and site aliases. MariaDB commits (including DDL) do not release it. Nested contexts release only their own acquisition; connection termination also releases native locks. Unsupported backends, acquisition and release failures fail explicitly.
+
+This is cooperative serialization, not protection against other writers or concurrent changes after verification. MariaDB DDL rollback limits still apply. See [MariaDB GET_LOCK](https://mariadb.com/docs/server/reference/sql-functions/secondary-functions/miscellaneous-functions/get_lock).

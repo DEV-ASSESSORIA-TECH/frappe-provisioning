@@ -162,3 +162,9 @@ See [execution diagnostics](api.md#execution-diagnostics) for failure stages, in
 Choose a [resource type](resource-types.md) to fill in `spec`, or adapt a [recipe manifest](recipes.md).
 
 </div>
+
+## Offline JSON schemas
+
+Manifests and export selections accept an optional `$schema` string for editor support. It is an annotation: the engine never downloads it or performs remote validation. See the [schema API](api.md#offline-json-schemas).
+
+Custom Field manifests may omit `fieldtype` for existing defaults and partial updates; export selections still require it for portable reconstruction.

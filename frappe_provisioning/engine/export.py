@@ -59,8 +59,16 @@ class ExportedSpec(dict):
 
 
 def validate_selection(selection, handlers):
-	if not isinstance(selection, dict) or set(selection) != {"resources"}:
-		raise ProvisioningError("selection must contain only resources")
+	if (
+		not isinstance(selection, dict)
+		or "resources" not in selection
+		or set(selection) - {"resources", "$schema"}
+	):
+		raise ProvisioningError("selection must contain resources and optional $schema")
+	if "$schema" in selection and (
+		not isinstance(selection["$schema"], str) or not selection["$schema"].strip()
+	):
+		raise ProvisioningError("$schema must be a non-empty string")
 	if not isinstance(selection["resources"], list):
 		raise ProvisioningError("selection resources must be a list")
 	resources = []

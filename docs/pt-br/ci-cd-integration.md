@@ -52,21 +52,22 @@ O app coordenador é dispensável quando o consumidor controla o acionamento. Em
 ```python title="consumer_app/provisioning_ci.py"
 import frappe
 
-from frappe_provisioning.api import Provisioner
+from frappe_provisioning.api import Provisioner, execution_lock
 from frappe_provisioning.engine.resource import ProvisioningError
 
 
 def apply_and_check():
-    provisioner = Provisioner.from_apps("consumer_app")
-    try:
-        result = provisioner.apply()
-        if result.unstable:
-            raise ProvisioningError("Provisioning is unstable")
-        assert_converged()
-        frappe.db.commit()
-    except Exception:
-        frappe.db.rollback()
-        raise
+    with execution_lock():
+        try:
+            provisioner = Provisioner.from_apps("consumer_app")
+            result = provisioner.apply()
+            if result.unstable:
+                raise ProvisioningError("Provisioning is unstable")
+            assert_converged()
+            frappe.db.commit()
+        except BaseException:
+            frappe.db.rollback()
+            raise
 ```
 
 Chame com `bench --site "$SITE" execute consumer_app.provisioning_ci.apply_and_check` em vez da etapa CLI. O Bench fornece contexto conectado; o consumidor fornece commit/rollback. Este wrapper trata instabilidade como falha e solicita rollback, diferentemente do comportamento do CLI. Commits de DDL do MariaDB continuam irreversíveis por esse rollback nos dois modos.
@@ -84,10 +85,19 @@ bench --site "$SITE" execute consumer_app.provisioning_ci.assert_converged
 
 Preserve `plan` como log revisável; não interprete sua saída humana como API estável. Apply recalcula seu plano; a prévia anterior não reserva recursos nem garante escritas idênticas. Remova valores sensíveis antes de armazenar logs ou artefatos.
 
-Serialize deploys cooperantes do mesmo site. Um grupo de concorrência do workflow só coordena aquele workflow; não bloqueia usuários do CLI, outros repositórios ou processos. Bloqueio global de execução no site não está implementado.
+Serialize deploys cooperantes do mesmo site. Um grupo de concorrência do workflow só coordena aquele workflow; não bloqueia usuários do CLI, outros repositórios ou processos. O apply do CLI usa um lock consultivo do MariaDB para o banco conectado; consumidores incorporados devem entrar no [bloqueio explícito](api.md#bloqueio-de-execucao) antes da descoberta e mantê-lo até commit/rollback. Ele coordena chamadas cooperantes do Provisioning, não escritas externas.
 
 Uma falha interrompe o deploy e preserva diagnósticos, sem tentativas cegas. DDL pode confirmar trabalho anterior; avalie a execução parcial antes de repetir. Consulte [diagnóstico](troubleshooting.md#aplicacao-falha-apos-alterar-schema).
 
 ## Fixe a dependência da biblioteca
 
 Use tag, commit ou wheel verificado conforme a [instalação](index.md#biblioteca-incorporada). Use uma versão exata do PyPI somente depois que ela estiver publicada. Instalar o pacote não instala o Frappe nem aplica manifests automaticamente.
+
+## Relatórios legíveis por máquina
+
+```bash
+bench --site "$SITE" provisioning plan --format json > plan.json
+bench --site "$SITE" provisioning apply --format json > apply.json
+```
+
+Guarde relatórios como artefatos revisados do deployment. Valores ficam excluídos sem solicitação explícita.
