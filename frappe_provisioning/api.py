@@ -170,6 +170,18 @@ class Provisioner:
 			raise ProvisioningError("configured state store does not support execution history")
 		return self.store
 
+	@property
+	def settlement_error(self):
+		"""Return a state settlement failure observed after the caller's commit, if any."""
+		run = self._ownership_run
+		return run.settlement_error if run is not None else None
+
+	def adoption_candidates(self):
+		"""Return app:ID references whose existing managed records only await a first adoption."""
+		from frappe_provisioning.state.adoption import adoption_candidates
+
+		return adoption_candidates(self)
+
 	def adopt(self, *references, dry_run=True):
 		"""Preview or explicitly adopt app:ID resources; never change their values."""
 		from frappe_provisioning.state.adoption import adopt

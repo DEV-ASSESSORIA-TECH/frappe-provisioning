@@ -7,6 +7,9 @@ from uuid import uuid4
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.state import Claim, OwnershipIdentity
 
+ADOPTION_REQUIRED = "existing resource requires explicit adoption"
+MISSING_ID = ADOPTION_REQUIRED + "; declare an id to adopt it"
+
 
 def require_lock():
 	import frappe
@@ -30,8 +33,15 @@ def identity(handler, resource):
 	return result
 
 
-def inspect(plan, handlers, store, run_id=""):
-	identities = {id(c.resource): identity(handlers[c.resource.type], c.resource) for c in plan.changes}
+def needs_adoption(change):
+	"""Return whether a planned violation only lacks a first explicit adoption."""
+	reason = change.differences.get("ownership", (None,))[0]
+	return change.action == "violation" and reason in (ADOPTION_REQUIRED, MISSING_ID)
+
+
+def inspect(plan, handlers, store, run_id="", identities=None):
+	if identities is None:
+		identities = {id(c.resource): identity(handlers[c.resource.type], c.resource) for c in plan.changes}
 	physical = [item.physical for item in identities.values() if item.physical]
 	if len(physical) != len(set(physical)):
 		raise ProvisioningError("duplicate physical ownership target")
@@ -51,7 +61,7 @@ def inspect(plan, handlers, store, run_id=""):
 			elif claim.status == "owned" and item.physical and claim.token and item.token != claim.token:
 				reason = "record was replaced; explicit adoption is required"
 		if change.resource.policy == "managed" and change.exists and not relevant:
-			reason = "existing resource requires explicit adoption"
+			reason = ADOPTION_REQUIRED if change.resource.id is not None else MISSING_ID
 		if reason:
 			change.action = "violation"
 			change.differences = {"ownership": (reason, change.resource.source.app)}
@@ -72,12 +82,21 @@ class OwnershipExecution:
 		self.closed = False
 		self.succeeded = False
 		self.primary_error = None
+		self.settlement_error = None
 
 	def reserve(self, changes):
 		from frappe_provisioning.engine.planner import Plan
 
 		subset = Plan(list(changes))
-		identities, claims = inspect(subset, self.handlers, self.store, self.run_id)
+		identities = {
+			id(c.resource): identity(self.handlers[c.resource.type], c.resource) for c in subset.changes
+		}
+		# Under the execution lock, keys already reserved by this run cannot change: skip state round trips.
+		if all(self.reserved(change.resource, identities[id(change.resource)]) for change in subset.writes):
+			for change in subset.writes:
+				self.resources[id(change.resource)] = (change.resource, identities[id(change.resource)])
+			return
+		identities, claims = inspect(subset, self.handlers, self.store, self.run_id, identities)
 		if subset.violations:
 			raise ProvisioningError(
 				"ownership changed or requires adoption; nothing in this batch was applied"
@@ -95,6 +114,12 @@ class OwnershipExecution:
 		if desired:
 			self.store.reserve(desired, run_id=self.run_id)
 
+	def reserved(self, resource, item):
+		return all(
+			self.reservations.get(key) == Claim(key, resource.source.app, "reserved", self.run_id, item.token)
+			for key in item.keys
+		)
+
 	def before_write(self, changes):
 		if self.journal is not None:
 			self.journal.batch("batch_apply", changes, schema_attempted=self.plan.execution.schema_attempted)
@@ -110,8 +135,9 @@ class OwnershipExecution:
 				if key not in self.original:
 					self.original[key] = None
 				claim = Claim(key, change.resource.source.app, "reserved", self.run_id, item.token)
-				self.reservations[key] = claim
-				desired.append(claim)
+				if self.reservations.get(key) != claim:
+					self.reservations[key] = claim
+					desired.append(claim)
 		if desired:
 			self.store.reserve(desired, run_id=self.run_id)
 		if self.journal is not None:
@@ -131,6 +157,10 @@ class OwnershipExecution:
 		try:
 			self.settle(outcome)
 		except BaseException as cleanup_error:
+			if outcome == "commit" and isinstance(cleanup_error, Exception):
+				# The commit is already durable; raising here would report it as failed and skip later callbacks.
+				self.settlement_error = cleanup_error
+				return
 			if self.primary_error is None or active is not self.primary_error:
 				raise
 			self.primary_error.add_note("State settlement failed: " + type(cleanup_error).__name__)

@@ -226,6 +226,15 @@ Os comandos exigem System Manager e permissões nativas de leitura/escrita no re
 
 `--format json` emite relatório versionado de adoção; `get_schema("adoption")` retorna seu schema offline. A prévia não grava estado. Managed existentes sem diferenças e Singles também exigem adoção.
 
+Ao habilitar o estado persistente em um site existente, selecione todos os recursos que só aguardam a primeira adoção em vez de listar cada ID:
+
+```bash
+bench --site SITE provisioning adopt --pending --app consumer_app
+bench --site SITE provisioning adopt --pending --app consumer_app --apply
+```
+
+`--pending` vem de um plano somente leitura e nunca inclui ownership de outro consumidor, registros substituídos ou pendentes; esses continuam como decisões individuais. O comando falha enquanto algum desses recursos não tiver `id`, listando as declarações a corrigir. Sem `--app`, cobre todos os consumidores instalados. A confirmação seleciona os recursos dentro do lock de execução. Na API, use `provisioner.adoption_candidates()`.
+
 ## Consultar histórico de execuções
 
 Com histórico persistente habilitado, consulte execuções sem carregar manifests nem alterar seus estados:
@@ -236,3 +245,4 @@ bench --site SITE provisioning history show RUN_ID --limit 100 --after 0 --forma
 ```
 
 Use `next_cursor` com `list --before`, e `next_event_cursor` com `show --after`. Texto é o padrão. JSON contém um único documento versionado, inclusive nas falhas tratadas de consulta; mensagens nativas são omitidas. Consulte o [contrato de histórico](api.md) para capacidades dos backends e resultados transacionais.
+

@@ -171,7 +171,9 @@ An owner may recreate its missing record, retaining the same ownership while upd
 
 `HistoryStore` is an optional public capability alongside `StateStore`. It provides durable run creation, sequential event append, pending-outcome reads and paginated `list_runs()` / `get_run()` queries. `provisioner.history_enabled` indicates backend support; `provisioner.history` rejects unsupported backends explicitly. The native backend uses restricted `Provisioning Run` and `Provisioning Run Event` DocTypes, with independent state transactions. Events are separate records; listing summaries does not load full result payloads. Read queries never recover or modify runs.
 
-If settlement fails while the original provisioning exception is still being handled, the callback adds a sanitized note to that same exception. A settlement failure without that active original error is raised explicitly.
+If settlement fails while the original provisioning exception is still being handled, the callback adds a sanitized note to that same exception. A settlement failure after a rollback without that active original error is raised explicitly. A settlement failure after a commit is never raised from `commit()`, because the resource changes are already durable: `provisioner.settlement_error` holds it, the affected claims stay reserved and need explicit adoption, and the CLI reports the committed changes with exit status 1.
+
+Within one apply, batches whose ownership keys are already reserved by the same run reuse those reservations instead of reading and writing the state again; the execution lock keeps them stable.
 
 ### Recorded execution and transaction outcomes
 
@@ -188,3 +190,4 @@ if provisioner.history_enabled:
 ```
 
 Queries return versioned dictionaries validated by `get_schema("history")`. `list_runs` uses `before=page["next_cursor"]`; `get_run` uses `after=detail["next_event_cursor"]`. Limits are 1–200; stop when the cursor is `None`. The native store restricts reads to authorized System Managers. Reports always omit field values, selector values, SQL, tracebacks and native exception messages; enabling values in a CLI report does not enable them in persistent history. Actor names and declaration references remain operational metadata and should be access-controlled.
+

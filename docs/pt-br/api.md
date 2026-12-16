@@ -171,7 +171,9 @@ O proprietário pode recriar seu registro ausente, mantendo ownership e atualiza
 
 `HistoryStore` é uma capacidade pública opcional junto a `StateStore`. Fornece criação durável de execuções, eventos sequenciais, leitura de resultados transacionais pendentes e consultas paginadas `list_runs()` / `get_run()`. `provisioner.history_enabled` indica suporte do backend; `provisioner.history` rejeita backend sem essa capacidade. O backend nativo usa DocTypes restritos `Provisioning Run` e `Provisioning Run Event`, com transações independentes. Eventos são registros separados; a listagem de resumos não carrega relatórios completos. Consultas nunca recuperam nem alteram execuções.
 
-Se a finalização falhar enquanto a exceção original do provisionamento ainda está sendo tratada, o callback acrescenta uma nota sanitizada à mesma exceção. Sem esse erro original ativo, a falha de finalização é propagada explicitamente.
+Se a finalização falhar enquanto a exceção original do provisionamento ainda está sendo tratada, o callback acrescenta uma nota sanitizada à mesma exceção. Após um rollback sem esse erro original ativo, a falha de finalização é propagada explicitamente. Uma falha de finalização após commit nunca é propagada por `commit()`, porque as alterações nos recursos já são duráveis: `provisioner.settlement_error` a registra, as reservas afetadas continuam pendentes e exigem adoção explícita, e o CLI informa que as alterações foram confirmadas, com status de saída 1.
+
+Durante um apply, lotes cujas chaves de ownership já foram reservadas pela mesma execução reaproveitam essas reservas em vez de ler e gravar o estado novamente; o lock de execução as mantém estáveis.
 
 ### Execução registrada e resultado transacional
 
@@ -188,3 +190,4 @@ if provisioner.history_enabled:
 ```
 
 As consultas retornam dicionários versionados validados por `get_schema("history")`. `list_runs` usa `before=page["next_cursor"]`; `get_run` usa `after=detail["next_event_cursor"]`. Limites: 1–200; encerre quando o cursor for `None`. O backend nativo restringe leituras a System Managers autorizados. Relatórios sempre omitem valores de campos, valores de seletores, SQL, tracebacks e mensagens nativas; habilitar valores no relatório do CLI não os habilita no histórico. Nomes de usuários e referências declarativas continuam sendo metadados operacionais com acesso restrito.
+

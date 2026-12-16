@@ -41,7 +41,7 @@ class OwnedMemory(MemoryHandler):
 		)
 
 
-class TestOwnership(TestCase):
+class OwnershipTestCase(TestCase):
 	def setUp(self):
 		self.root = Path(self.enterContext(TemporaryDirectory()))
 		self.file = self.root / "manifest.json"
@@ -69,6 +69,8 @@ class TestOwnership(TestCase):
 			)
 		)
 
+
+class TestOwnership(OwnershipTestCase):
 	def test_plan_is_read_only_and_existing_managed_needs_adoption(self):
 		self.handler.store["setting"] = {"name": "setting", "label": "desired"}
 		plan = self.provisioner.plan()
@@ -182,16 +184,18 @@ class TestOwnership(TestCase):
 
 	def test_settlement_failure_does_not_make_pending_claims_look_owned(self):
 		self.provisioner.apply()
-		self.store.finish = Mock(side_effect=RuntimeError("state unavailable"))
-		with self.assertRaises(RuntimeError):
-			self.db.after_commit.run()
+		error = RuntimeError("state unavailable")
+		self.store.finish = Mock(side_effect=error)
+		# The commit is durable: the failure is reported, never raised from the commit itself.
+		self.db.after_commit.run()
+		self.assertIs(self.provisioner.settlement_error, error)
 		self.assertTrue(self.provisioner.plan().violations)
 
 	def test_lock_must_remain_held_through_settlement(self):
 		self.provisioner.apply()
 		self.lock.side_effect = ProvisioningError("lock released too early")
-		with self.assertRaisesRegex(ProvisioningError, "too early"):
-			self.db.after_commit.run()
+		self.db.after_commit.run()
+		self.assertRegex(str(self.provisioner.settlement_error), "too early")
 		self.lock.side_effect = None
 		self.assertTrue(self.provisioner.plan().violations)
 
@@ -216,3 +220,55 @@ class TestOwnership(TestCase):
 		self.store.finish = Mock(side_effect=ValueError("state settlement unavailable"))
 		with self.assertRaises(ValueError):
 			self.db.after_rollback.run()
+
+
+class AdoptableMemory(OwnedMemory):
+	def check_adoption(self, spec):
+		pass
+
+
+class TestPendingAdoption(OwnershipTestCase):
+	def setUp(self):
+		super().setUp()
+		self.handler = AdoptableMemory()
+		self.provisioner.handlers["memory"] = self.handler
+		self.handler.store["setting"] = {"name": "setting", "label": "desired"}
+
+	def test_pending_adoption_lists_only_first_adoptions_and_adopts_them(self):
+		self.assertEqual(self.provisioner.adoption_candidates(), ("consumer:setting",))
+		self.assertEqual(self.store.writes, 0)
+		self.provisioner.adopt(*self.provisioner.adoption_candidates(), dry_run=False)
+		self.assertEqual(self.provisioner.adoption_candidates(), ())
+		self.assertFalse(self.provisioner.plan().violations)
+		for consumer, status in (("foreign", "owned"), ("consumer", "uncertain")):
+			keys = self.handler.ownership_identity({"name": "setting"}).keys
+			self.store.claims = {key: Claim(key, consumer, status, "old") for key in keys}
+			self.assertTrue(self.provisioner.plan().violations)
+			self.assertEqual(self.provisioner.adoption_candidates(), ())
+
+	def test_declaration_without_id_explains_how_to_adopt(self):
+		self.file.write_text(
+			dumps({"policy": "managed", "resources": [{"type": "memory", "spec": {"name": "setting"}}]})
+		)
+		reason = self.provisioner.plan().violations[0].differences["ownership"][0]
+		self.assertIn("declare an id", reason)
+		with self.assertRaisesRegex(ProvisioningError, "declare an id before adopting: consumer:"):
+			self.provisioner.adoption_candidates()
+
+
+class TestStateRoundTrips(OwnershipTestCase):
+	def test_batches_already_reserved_by_the_run_skip_state_round_trips(self):
+		self.provisioner.apply()
+		self.db.after_commit.run()
+		self.file.write_text(self.file.read_text().replace("desired", "changed"))
+		reads = []
+		read = self.store.read
+		self.store.read = lambda keys: reads.append(tuple(keys)) or read(keys)
+		writes = self.store.writes
+		self.provisioner.apply()
+		# Plan read, one upfront reservation and settlement; batch checks reuse the run's reservations.
+		self.assertEqual(self.store.writes - writes, 1)
+		self.assertEqual(len(reads), 2)
+		self.db.after_commit.run()
+		self.assertEqual(self.store.writes - writes, 2)
+		self.assertTrue(all(c.status == "owned" for c in self.store.claims.values()))

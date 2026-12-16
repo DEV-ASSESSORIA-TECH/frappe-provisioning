@@ -226,6 +226,15 @@ Both commands require System Manager and native read/write permissions on the se
 
 `--format json` emits a versioned adoption report; `get_schema("adoption")` returns its offline schema. A preview performs no state writes. Existing unchanged managed records and Singles require adoption too.
 
+When enabling persistent state on an existing site, select every resource that only awaits a first adoption instead of listing each ID:
+
+```bash
+bench --site SITE provisioning adopt --pending --app consumer_app
+bench --site SITE provisioning adopt --pending --app consumer_app --apply
+```
+
+`--pending` comes from a read-only plan and never includes foreign, replaced or unresolved ownership; those stay individual decisions. It fails while such a resource has no `id`, listing the declarations to fix. Without `--app` it covers every installed consumer. The confirmation selects the resources inside the execution lock. Python callers use `provisioner.adoption_candidates()`.
+
 ## Inspect execution history
 
 With persistent history enabled, inspect runs without loading manifests or changing their state:
@@ -236,3 +245,4 @@ bench --site SITE provisioning history show RUN_ID --limit 100 --after 0 --forma
 ```
 
 Use the returned `next_cursor` with `list --before`, and `next_event_cursor` with `show --after`. Text is the default. JSON contains a single versioned document, including handled read errors; native error messages are excluded. See the [history contract](api.md#history-storage-capability) for backend capabilities and transaction outcomes.
+
