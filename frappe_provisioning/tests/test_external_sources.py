@@ -37,7 +37,11 @@ class TestConfiguredSources(IntegrationTestCase):
 					{
 						"type": "document",
 						"id": "role",
-						"spec": {"doctype": "Role", "identity": {"name": ROLE}, "fields": {"desk_access": 1}},
+						"spec": {
+							"doctype": "Role",
+							"identity": {"fields": {"role_name": ROLE}},
+							"fields": {"desk_access": 1},
+						},
 					}
 				],
 			},
