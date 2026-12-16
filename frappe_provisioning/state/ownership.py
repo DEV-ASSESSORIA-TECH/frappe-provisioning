@@ -67,6 +67,7 @@ class OwnershipExecution:
 		self.completed = {}
 		self.failed_schema = set()
 		self.closed = False
+		self.succeeded = False
 
 	def reserve(self, changes):
 		from frappe_provisioning.engine.planner import Plan

@@ -105,7 +105,12 @@ class Provisioner:
 			from frappe_provisioning.state.ownership import inspect
 
 			run = self._ownership_run
-			inspect(result, self.handlers, self.store, run.run_id if run and not run.closed else "")
+			inspect(
+				result,
+				self.handlers,
+				self.store,
+				run.run_id if run and not run.closed and run.succeeded else "",
+			)
 		return result
 
 	def apply(self) -> Plan:
@@ -131,6 +136,7 @@ class Provisioner:
 		except BaseException as error:
 			observer.failed(error)
 			raise
+		observer.succeeded = True
 		observer.register_outcome()
 		return result
 

@@ -110,7 +110,7 @@ plan = provisioner.plan()
 result = provisioner.apply()
 ```
 
-O consumidor escolhe quando chamar e quando confirmar ou desfazer a transação. A biblioteca não gerencia conexões ou transações do site. Instalação e migração não aplicam provisionamento automaticamente.
+O consumidor escolhe quando chamar e quando confirmar ou desfazer a transação. A biblioteca não gerencia a conexão do consumidor nem sua transação de recursos; um backend de estado explicitamente habilitado controla transações separadas de estado. Instalação e migração não aplicam provisionamento automaticamente.
 
 Escolha um coordenador para cada conjunto de recursos. Consumidores selecionados não incluem outros apps implicitamente; dependências fora da seleção falham. A [API Python](api.md) descreve fontes, handlers e admissão explícitos.
 

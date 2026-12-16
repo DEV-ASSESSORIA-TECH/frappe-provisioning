@@ -97,7 +97,7 @@ Lotes concluídos permanecem em `applied` quando um lote posterior falha. O lote
 <div class="admonition warning" markdown>
 <p class="admonition-title">Aplicado não significa confirmado</p>
 
-O CLI informa lotes concluídos, a etapa da falha e o lote atual. Rollback alcança somente a transação aberta. Após tentativas de schema, metadados e escritas anteriores podem permanecer confirmados mesmo se DDL falhar. A biblioteca não adiciona commit, rollback nem compensação e preserva a ordem de dependências. Hooks nativos e handlers externos também podem executar commit; `schema_attempted` falso não garante atomicidade.
+O CLI informa lotes concluídos, a etapa da falha e o lote atual. Rollback alcança somente a transação aberta. Após tentativas de schema, metadados e escritas anteriores podem permanecer confirmados mesmo se DDL falhar. A biblioteca não adiciona commit, rollback nem compensação à transação dos recursos e preserva a ordem de dependências. Hooks nativos e handlers externos também podem executar commit; `schema_attempted` falso não garante atomicidade.
 
 </div>
 

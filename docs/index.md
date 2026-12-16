@@ -110,7 +110,7 @@ plan = provisioner.plan()
 result = provisioner.apply()
 ```
 
-The consumer chooses when to call this code and whether to commit or roll back. The library never manages site connections or transactions. Installation and migration do not automatically apply provisioning.
+The consumer chooses when to call this code and whether to commit or roll back. The library never manages the consumer connection or its resource transaction; an explicitly enabled state backend owns separate state transactions. Installation and migration do not automatically apply provisioning.
 
 Choose one coordinator for each resource set. Selected consumers do not implicitly include other apps; dependencies outside the selection fail. See the [Python API](api.md) for explicit sources, handlers and admission.
 

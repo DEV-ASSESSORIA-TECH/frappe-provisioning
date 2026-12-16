@@ -63,7 +63,9 @@ def apply_and_check():
             result = provisioner.apply()
             if result.unstable:
                 raise ProvisioningError("Provisioning is unstable")
-            assert_converged()
+            final_plan = provisioner.plan()
+            if final_plan.violations or final_plan.writes:
+                raise ProvisioningError("Provisioning is not converged")
             frappe.db.commit()
         except BaseException:
             frappe.db.rollback()

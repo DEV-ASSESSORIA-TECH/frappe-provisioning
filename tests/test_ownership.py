@@ -155,6 +155,7 @@ class TestOwnership(TestCase):
 		self.handler.update = lambda *args: (_ for _ in ()).throw(RuntimeError("schema failed"))
 		with self.assertRaises(RuntimeError):
 			self.provisioner.apply()
+		self.assertTrue(self.provisioner.plan().violations)
 		self.db.after_rollback.run()
 		self.assertTrue(all(claim.status == "uncertain" for claim in self.store.claims.values()))
 		self.assertTrue(self.provisioner.plan().violations)

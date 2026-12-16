@@ -14,7 +14,7 @@ result = provisioner.apply()
 
 Selection reads only the selected installed apps, in installation order. No arguments selects all installed apps. Native handlers are always available, even when the Provisioning app is not installed. Identical handler paths consolidate; conflicting implementations fail. Missing dependencies outside the selection fail before handler reads.
 
-`plan()` writes nothing. `apply()` reloads manifests and builds a fresh plan; it does not manage connections or call commit/rollback itself. The return type is `Plan`, including violations and unstable resources. Violations block apply. MariaDB schema changes retain native implicit-commit limits.
+`plan()` writes nothing. `apply()` reloads manifests and builds a fresh plan; it does not manage the consumer connection or call commit/rollback on it. An enabled state backend manages only its separate connection and state transactions. The return type is `Plan`, including violations and unstable resources. Violations block apply. MariaDB schema changes retain native implicit-commit limits.
 
 ## Explicit configuration
 
@@ -97,7 +97,7 @@ Completed batches remain in `applied` when a later batch fails. The failed batch
 <div class="admonition warning" markdown>
 <p class="admonition-title">Applied does not mean committed</p>
 
-The CLI reports completed batches, the failure stage and the current batch. Rollback affects only the open transaction. After schema attempts, metadata and preceding writes may remain committed even when DDL fails. The library adds no commit, rollback or compensation and preserves dependency order. Native hooks and external handlers may also commit; a false `schema_attempted` is not a guarantee of atomicity.
+The CLI reports completed batches, the failure stage and the current batch. Rollback affects only the open transaction. After schema attempts, metadata and preceding writes may remain committed even when DDL fails. The library adds no commit, rollback or compensation to the resource transaction and preserves dependency order. Native hooks and external handlers may also commit; a false `schema_attempted` is not a guarantee of atomicity.
 
 </div>
 
