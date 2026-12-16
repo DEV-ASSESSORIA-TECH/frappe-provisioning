@@ -284,3 +284,32 @@ class TestExportCommand(TestCase):
 			)
 			self.assertNotEqual(result.exit_code, 0)
 			self.assertEqual(path.read_text(), "new")
+
+
+class TestAdoptionCLI(TestCase):
+	def test_preview_and_confirmation_have_separate_lock_boundaries(self):
+		from contextlib import nullcontext
+
+		from frappe_provisioning.state.adoption import AdoptionResult
+
+		for confirm in (False, True):
+			with (
+				patch("frappe_provisioning.commands.frappe.init"),
+				patch("frappe_provisioning.commands.frappe.connect"),
+				patch("frappe_provisioning.commands.frappe.destroy"),
+				patch("frappe_provisioning.commands.execution_lock", return_value=nullcontext()) as lock,
+				patch("frappe_provisioning.commands.Provisioner.from_apps") as factory,
+			):
+				factory.return_value.adopt.return_value = AdoptionResult(("consumer:setting",), confirm)
+				args = ["adopt", "--resource", "consumer:setting", "--format", "json"] + (
+					["--apply"] if confirm else []
+				)
+				result = CliRunner().invoke(
+					provisioning, args, obj=frappe._dict(sites=["disposable_test"], profile=False)
+				)
+				self.assertEqual(result.exit_code, 0, result.output)
+				self.assertEqual(json.loads(result.stdout)["applied"], confirm)
+				factory.return_value.adopt.assert_called_once_with(
+					"consumer:setting", **({"dry_run": False} if confirm else {})
+				)
+				self.assertEqual(lock.call_count, int(confirm))

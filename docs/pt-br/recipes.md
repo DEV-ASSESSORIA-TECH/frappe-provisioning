@@ -212,3 +212,16 @@ Sem `--output`, stdout contém somente JSON. Arquivos existentes exigem `--force
 Consulte o [formato dos manifests](manifest-format.md) para políticas e dependências e a [API Python](api.md) para configuração explícita.
 
 </div>
+
+## Adote um recurso existente
+
+Adicione um `id` à declaração, revise o manifest e visualize a adoção:
+
+```bash
+bench --site SITE provisioning adopt --resource consumer_app:setting
+bench --site SITE provisioning adopt --resource consumer_app:setting --apply
+```
+
+Os comandos exigem System Manager e permissões nativas de leitura/escrita no registro e nos campos selecionados. A confirmação mantém o lock e altera somente ownership. Não modifica valores nem transfere posse de outro consumidor. Na API, use `provisioner.adopt("consumer_app:setting")` e confirme com `dry_run=False` dentro de `execution_lock()`, sem escritas pendentes nos recursos. A metadata de adoção persiste independentemente de rollback posterior nos recursos.
+
+`--format json` emite relatório versionado de adoção; `get_schema("adoption")` retorna seu schema offline. A prévia não grava estado. Managed existentes sem diferenças e Singles também exigem adoção.

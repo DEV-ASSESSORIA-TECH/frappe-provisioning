@@ -176,6 +176,38 @@ def run_json(context, operation, *, include_values, lock_timeout=0):
 		raise SystemExit(1)
 
 
+@provisioning.command("adopt")
+@click.option(
+	"--resource", "references", multiple=True, required=True, help="Explicit consumer_app:resource_id."
+)
+@click.option(
+	"--apply", "confirm", is_flag=True, help="Record ownership; the default is a read-only preview."
+)
+@click.option(
+	"--lock-timeout", type=float, default=0, callback=lambda context, parameter, value: checked_timeout(value)
+)
+@click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
+@pass_context
+def adopt(context, references, confirm, lock_timeout, output_format):
+	"""Adopt explicit existing resources without modifying their values."""
+	with redirect_stdout(click.get_text_stream("stderr")), cleanup_after(frappe.destroy):
+		frappe.init(get_site(context))
+		frappe.connect()
+		try:
+			if confirm:
+				with execution_lock(timeout=lock_timeout):
+					result = Provisioner.from_apps().adopt(*references, dry_run=False)
+			else:
+				result = Provisioner.from_apps().adopt(*references)
+		except ProvisioningError as error:
+			raise click.ClickException(str(error)) from error
+	click.echo(
+		result.to_json()
+		if output_format == "json"
+		else ("Adopted: " if result.applied else "Would adopt: ") + ", ".join(result.references)
+	)
+
+
 @provisioning.command("export")
 @click.option(
 	"--selection",

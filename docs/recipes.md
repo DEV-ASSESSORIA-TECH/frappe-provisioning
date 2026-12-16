@@ -212,3 +212,16 @@ Without `--output`, stdout contains only JSON. Existing files require `--force`;
 See the [manifest format](manifest-format.md) for policies and dependencies, and the [Python API](api.md) for explicit configuration.
 
 </div>
+
+## Adopt an existing resource
+
+Give the declaration an `id`, review its manifest, then preview adoption:
+
+```bash
+bench --site SITE provisioning adopt --resource consumer_app:setting
+bench --site SITE provisioning adopt --resource consumer_app:setting --apply
+```
+
+Both commands require System Manager and native read/write permissions on the selected record and fields. Confirmation holds the execution lock and changes ownership only. It never modifies resource values or transfers ownership from another consumer. Python callers use `provisioner.adopt("consumer_app:setting")` and confirm with `dry_run=False` inside `execution_lock()`, with no pending resource writes. Adoption metadata is durable independently of a later resource rollback.
+
+`--format json` emits a versioned adoption report; `get_schema("adoption")` returns its offline schema. A preview performs no state writes. Existing unchanged managed records and Singles require adoption too.

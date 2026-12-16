@@ -128,3 +128,13 @@ class TestSchemas(TestCase):
 					"report",
 					json.loads(format_json_report(p, operation="apply", error=error, include_values=values)),
 				)
+
+	def test_adoption_schema_and_preview(self):
+		from frappe_provisioning.state.adoption import AdoptionResult
+
+		for applied in (False, True):
+			value = json.loads(AdoptionResult(("consumer:setting",), applied).to_json())
+			self.validate("adoption", value)
+			value["references"] = ["missing-consumer"]
+			with self.assertRaises(ValidationError):
+				self.validate("adoption", value)

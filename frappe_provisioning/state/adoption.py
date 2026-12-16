@@ -45,6 +45,7 @@ def adopt(provisioner, references, *, dry_run=True):
 	if any(ref not in by_id for ref in references):
 		raise ProvisioningError("adoption reference is not in the selected manifest sources")
 	claims = []
+	targets = set()
 	for reference in references:
 		resource = by_id[reference]
 		handler = provisioner.handlers[resource.type]
@@ -56,6 +57,9 @@ def adopt(provisioner, references, *, dry_run=True):
 		item = identity(handler, resource)
 		if not item.physical:
 			raise ProvisioningError("cannot adopt an unresolved resource")
+		if item.physical in targets:
+			raise ProvisioningError("duplicate physical adoption target")
+		targets.add(item.physical)
 		existing = provisioner.store.read(item.keys)
 		if any(claim.consumer != resource.source.app for claim in existing.values()):
 			raise ProvisioningError("cannot transfer ownership from another consumer")

@@ -74,3 +74,7 @@ A remaining create or update in a plan can be expected drift. Unexpected instabi
 Include the package/Frappe versions, adoption mode, minimal manifest and dependencies, command/exit code, exception and execution report. Reproduce schema problems only on a disposable site. [Security-sensitive reports](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/security/policy) follow the repository security policy.
 
 </details>
+
+## Ownership and adoption failures
+
+An existing managed resource needs explicit adoption when persistent state is enabled. A foreign owner cannot be overridden. Interrupted or partial batches remain unresolved; inspect the site and the declaration before explicitly adopting for the same consumer. Do not delete state records to bypass a conflict. Missing state schema requires the normal migration of the installed app; an unavailable backend never silently disables checks.

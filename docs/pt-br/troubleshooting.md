@@ -75,3 +75,7 @@ Criações ou atualizações restantes no plano podem ser divergências esperada
 Inclua versões do pacote e Frappe, modo de adoção, manifest mínimo e dependências, comando/código de saída, exceção e relatório. Reproduza problemas de schema somente em site descartável. [Relatos sensíveis de segurança](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/security/policy) seguem a política do repositório.
 
 </details>
+
+## Falhas de ownership e adoção
+
+Managed existente exige adoção explícita quando a persistência está habilitada. Não é permitido sobrescrever outro proprietário. Lotes interrompidos ou parciais permanecem pendentes; confira o site e a declaração antes de adotar explicitamente para o mesmo consumidor. Não exclua registros de estado para contornar conflitos. Schema de estado ausente exige migração normal do app instalado; backend indisponível nunca desativa as verificações silenciosamente.
