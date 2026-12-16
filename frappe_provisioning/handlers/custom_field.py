@@ -68,6 +68,16 @@ class CustomFieldHandler(Handler):
 			attributes.setdefault("fieldtype", frappe.get_meta("Custom Field").get_field("fieldtype").default)
 		return FieldEffect(spec["dt"], spec["fieldname"], attributes)
 
+	def check_adoption(self, spec):
+		from frappe_provisioning.handlers.ownership import check_schema_adoption
+
+		check_schema_adoption(self, spec, "Custom Field")
+
+	def ownership_identity(self, spec):
+		from frappe_provisioning.handlers.ownership import native_identity
+
+		return native_identity(self, spec)
+
 	def export(self, selector, *, fields, tables=None):
 		from frappe_provisioning.handlers.exporting import schema_export
 

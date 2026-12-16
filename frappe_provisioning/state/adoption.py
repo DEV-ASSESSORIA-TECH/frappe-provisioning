@@ -1,0 +1,67 @@
+"""Explicit adoption is administrative metadata, not a resource mutation."""
+
+from dataclasses import asdict, dataclass
+from uuid import uuid4
+
+from frappe_provisioning.engine.json_values import dumps
+from frappe_provisioning.engine.manifest import load_manifest_sources
+from frappe_provisioning.engine.planner import Change
+from frappe_provisioning.engine.resource import ProvisioningError
+from frappe_provisioning.state import Claim
+from frappe_provisioning.state.ownership import identity, require_lock
+
+
+@dataclass(frozen=True)
+class AdoptionResult:
+	references: tuple[str, ...]
+	applied: bool
+
+	def to_json(self):
+		return dumps({"format_version": 1, "operation": "adopt", **asdict(self)})
+
+
+def adopt(provisioner, references, *, dry_run=True):
+	import frappe
+
+	frappe.only_for("System Manager")
+	if provisioner.store is None:
+		raise ProvisioningError("adoption requires an explicit persistent state store")
+	if (
+		not isinstance(dry_run, bool)
+		or not references
+		or any(not isinstance(ref, str) or ref.count(":") != 1 for ref in references)
+	):
+		raise ProvisioningError("adoption requires explicit app:ID references and a boolean dry_run")
+	if len(references) != len(set(references)):
+		raise ProvisioningError("duplicate adoption reference")
+	if not dry_run:
+		require_lock()
+		if frappe.db.transaction_writes:
+			raise ProvisioningError("adoption requires a clean transaction; finish prior writes explicitly")
+	resources = load_manifest_sources(provisioner.manifests, provisioner.handlers)
+	by_id = {
+		f"{resource.source.app}:{resource.id}": resource for resource in resources if resource.id is not None
+	}
+	if any(ref not in by_id for ref in references):
+		raise ProvisioningError("adoption reference is not in the selected manifest sources")
+	claims = []
+	for reference in references:
+		resource = by_id[reference]
+		handler = provisioner.handlers[resource.type]
+		current = handler.read(resource.spec)
+		if current is None:
+			raise ProvisioningError("cannot adopt a missing resource")
+		# Native write guards apply even when the declaration already matches the site.
+		handler.check_adoption(resource.spec)
+		item = identity(handler, resource)
+		if not item.physical:
+			raise ProvisioningError("cannot adopt an unresolved resource")
+		existing = provisioner.store.read(item.keys)
+		if any(claim.consumer != resource.source.app for claim in existing.values()):
+			raise ProvisioningError("cannot transfer ownership from another consumer")
+		claims.extend(Claim(key, resource.source.app, "owned", token=item.token) for key in item.keys)
+	if not dry_run:
+		run_id = uuid4().hex
+		provisioner.store.reserve(claims, run_id=run_id, adoption=True)
+		provisioner.store.finish(run_id, {claim.key: claim for claim in claims})
+	return AdoptionResult(tuple(references), not dry_run)

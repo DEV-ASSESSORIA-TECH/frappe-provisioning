@@ -152,3 +152,13 @@ This is cooperative serialization, not protection against other writers or concu
 `StateStore` in `frappe_provisioning.state` defines bulk claim reads, atomic reservations and run-scoped settlement. A backend is shared by every consumer of the same site and owns independent state transactions. It must reject conflicting owners atomically and must never commit or roll back the provisioning connection. Claim keys are opaque digests; declaration values are not stored.
 
 The optional app ships `FrappeStateStore` and the restricted `Provisioning Ownership` DocType. Ordinary app installation/migration installs this schema; provisioning never creates it implicitly. The backend initializes an isolated Frappe context with the original user and site, using native permissions and its own connection. Access is restricted to System Managers. A custom library backend must implement the same contract without registering the app.
+
+## Opt-in ownership
+
+Persistence is disabled by default. Set `provisioning_state_backend` to `"frappe"` in the site configuration to use the installed app backend, or pass `store=custom_store` to `Provisioner` / `Provisioner.from_apps()`. An explicit `store=None` disables discovery for that instance. Unknown or unavailable backends fail closed.
+
+Ownership belongs to `Source.app` and covers the whole parent record and its child tables. Managed existing resources require explicit adoption even when unchanged; new managed/default resources acquire ownership only after transaction settlement. Existing default resources remain untouched and unclaimed; validate only reads. Another consumer cannot manage an owned record. Removing or moving a declaration never silently deletes resources or transfers ownership.
+
+The library requires `execution_lock()` before tracked apply reads and through the caller's commit/rollback. Planning never writes state. The CLI supplies that boundary automatically. Native transaction callbacks reconcile reservations after commit/rollback, accounting for DDL that persisted earlier writes. Failed batches and interrupted attempts remain unresolved; explicit administrative adoption is required when ownership cannot be proven. The persistent backend does not commit the consumer connection.
+
+External handlers opt into `ownership_identity(spec)` and `check_adoption(spec)`; they remain compatible without a store. Identities must include a stable logical digest, a physical digest when present, and an incarnation token that changes if the record is replaced. Declaration IDs and file paths are not ownership keys.

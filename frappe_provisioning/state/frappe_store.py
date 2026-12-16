@@ -28,6 +28,7 @@ class FrappeStateStore(StateStore):
 		def isolated():
 			import frappe
 
+			primary = None
 			try:
 				frappe.init(self.site, sites_path=self.sites_path)
 				frappe.connect()
@@ -41,14 +42,20 @@ class FrappeStateStore(StateStore):
 				if write:
 					frappe.db.commit()
 				return result
-			except BaseException:
+			except BaseException as error:
+				primary = error
 				try:
 					frappe.db.rollback()
-				except Exception:
-					pass
+				except BaseException as rollback_error:
+					error.add_note("State rollback failed: " + type(rollback_error).__name__)
 				raise
 			finally:
-				frappe.destroy()
+				try:
+					frappe.destroy()
+				except BaseException as cleanup_error:
+					if primary is None:
+						raise
+					primary.add_note("State cleanup failed: " + type(cleanup_error).__name__)
 
 		return Context().run(isolated)
 

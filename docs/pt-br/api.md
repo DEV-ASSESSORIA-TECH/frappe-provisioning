@@ -152,3 +152,13 @@ O bloqueio é cooperativo: não impede outros escritores nem alterações após 
 `StateStore`, em `frappe_provisioning.state`, define leitura em lote, reservas atômicas e finalização limitada à execução. O backend é compartilhado por todos os consumidores do site e controla transações independentes de estado. Ele rejeita proprietários conflitantes atomicamente e nunca confirma nem desfaz a conexão do provisionamento. Chaves são hashes opacos; valores das declarações não são armazenados.
 
 O app opcional fornece `FrappeStateStore` e o DocType restrito `Provisioning Ownership`. Instalação/migração normal do app instala esse schema; provisionamento nunca o cria implicitamente. O backend inicializa contexto Frappe isolado com usuário e site originais, permissões nativas e conexão própria. O acesso é restrito a System Managers. Um backend externo implementa o mesmo contrato sem registrar o app.
+
+## Ownership opcional
+
+Persistência começa desativada. Configure `provisioning_state_backend` como `"frappe"` no site para usar o backend do app instalado, ou passe `store=custom_store` a `Provisioner` / `Provisioner.from_apps()`. `store=None` explícito desabilita a descoberta nessa instância. Backend desconhecido ou indisponível gera erro.
+
+O responsável é `Source.app`; a posse cobre todo o registro pai e suas tabelas filhas. Recursos managed existentes exigem adoção explícita mesmo sem diferenças; novos recursos managed/default recebem ownership após a decisão transacional. Default preserva existentes sem adotá-los; validate somente lê. Outro consumidor não gerencia um registro com dono. Remover ou mover declarações nunca exclui recursos nem transfere posse silenciosamente.
+
+A biblioteca exige `execution_lock()` antes das leituras do apply com estado, mantendo-o até commit/rollback do consumidor. Planejamento nunca grava estado. O CLI fornece essa fronteira automaticamente. Callbacks nativos reconciliam reservas após commit/rollback, considerando escritas persistidas por DDL. Lotes falhos e tentativas interrompidas ficam pendentes; adoção administrativa explícita resolve casos sem evidência suficiente. O backend não confirma a conexão do consumidor.
+
+Handlers externos implementam `ownership_identity(spec)` e `check_adoption(spec)` para aderir; continuam compatíveis sem armazenamento. A identidade inclui hash lógico estável, hash físico quando existente e token de criação que muda se o registro for substituído. IDs declarativos e caminhos não são chaves de ownership.

@@ -12,11 +12,17 @@ from frappe_provisioning.engine.planner import ExecutionState, Plan, build_plan
 from frappe_provisioning.engine.registry import build_handlers
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.schemas import get_schema
+from frappe_provisioning.state import StateStore
+from frappe_provisioning.state.frappe_store import FrappeStateStore
+
+_UNSET = object()
 
 __all__ = [
 	"ExecutionState",
+	"FrappeStateStore",
 	"ManifestSource",
 	"Provisioner",
+	"StateStore",
 	"default_handlers",
 	"execution_lock",
 	"export_resources",
@@ -47,7 +53,11 @@ def default_handlers(*, admitted_doctypes=()) -> dict[str, Handler]:
 
 
 class Provisioner:
-	def __init__(self, *, manifests: Sequence[ManifestSource], handlers: Mapping[str, Handler]):
+	def __init__(self, *, manifests: Sequence[ManifestSource], handlers: Mapping[str, Handler], store=None):
+		if store is not None and not isinstance(store, StateStore):
+			raise ProvisioningError("store must implement StateStore")
+		self.store = store
+		self._ownership_run = None
 		self.last_plan: Plan | None = None
 		self.manifests = tuple(manifests)
 		if any(not isinstance(source, ManifestSource) for source in self.manifests):
@@ -58,7 +68,7 @@ class Provisioner:
 				raise ProvisioningError(f"invalid handler for resource type '{resource_type}'")
 
 	@classmethod
-	def from_apps(cls, *apps: str):
+	def from_apps(cls, *apps: str, store=_UNSET):
 		"""Read only selected installed consumers, in installation order."""
 		import frappe
 
@@ -70,6 +80,11 @@ class Provisioner:
 		)
 		from frappe_provisioning.handlers.document import validate_admission
 
+		if store is _UNSET:
+			backend = frappe.conf.get("provisioning_state_backend")
+			if backend not in (None, "frappe"):
+				raise ProvisioningError("unknown provisioning_state_backend")
+			store = FrappeStateStore() if backend == "frappe" else None
 		selected = installed_apps(apps)
 		admitted = []
 		for app in selected:
@@ -78,18 +93,49 @@ class Provisioner:
 			admitted.extend(declared)
 		declarations = [("frappe_provisioning", HANDLER_PATHS), *handler_declarations(selected)]
 		return cls(
+			store=store,
 			manifests=manifest_sources(selected),
 			handlers=build_handlers(declarations, factory=native_factory(tuple(dict.fromkeys(admitted)))),
 		)
 
 	def plan(self) -> Plan:
 		"""Reload and compare manifests. Does not write or manage site context."""
-		return build_plan(load_manifest_sources(self.manifests, self.handlers), self.handlers)
+		result = build_plan(load_manifest_sources(self.manifests, self.handlers), self.handlers)
+		if self.store is not None:
+			from frappe_provisioning.state.ownership import inspect
+
+			run = self._ownership_run
+			inspect(result, self.handlers, self.store, run.run_id if run and not run.closed else "")
+		return result
 
 	def apply(self) -> Plan:
 		"""Build and execute a fresh plan. The caller owns the transaction."""
 		self.last_plan = None
+		if self.store is not None:
+			from frappe_provisioning.state.ownership import require_lock
+
+			require_lock()
 		result = self.plan()
 		self.last_plan = result
-		execute(result, self.handlers)
+		if self.store is None:
+			execute(result, self.handlers)
+			return result
+		from frappe_provisioning.state.ownership import OwnershipExecution, require_lock
+
+		if result.violations:
+			execute(result, self.handlers)
+		observer = self._ownership_run = OwnershipExecution(result, self.handlers, self.store)
+		try:
+			observer.reserve(result.changes)
+			execute(result, self.handlers, observer=observer)
+		except BaseException as error:
+			observer.failed(error)
+			raise
+		observer.register_outcome()
 		return result
+
+	def adopt(self, *references, dry_run=True):
+		"""Preview or explicitly adopt app:ID resources; never change their values."""
+		from frappe_provisioning.state.adoption import adopt
+
+		return adopt(self, references, dry_run=dry_run)

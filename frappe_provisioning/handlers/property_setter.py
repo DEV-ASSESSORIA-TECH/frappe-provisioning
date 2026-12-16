@@ -149,6 +149,16 @@ class PropertySetterHandler(Handler):
 			property_setter=True,
 		)
 
+	def check_adoption(self, spec):
+		from frappe_provisioning.handlers.ownership import check_schema_adoption
+
+		check_schema_adoption(self, spec, "Property Setter")
+
+	def ownership_identity(self, spec):
+		from frappe_provisioning.handlers.ownership import native_identity
+
+		return native_identity(self, spec)
+
 	def export(self, selector, *, fields, tables=None):
 		from frappe_provisioning.handlers.exporting import schema_export
 

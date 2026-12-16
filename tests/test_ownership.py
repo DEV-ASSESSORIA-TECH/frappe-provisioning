@@ -1,0 +1,135 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+from test_state_store import DictStore
+
+from frappe_provisioning.api import ManifestSource, Provisioner
+from frappe_provisioning.engine.json_values import dumps
+from frappe_provisioning.engine.resource import ProvisioningError
+from frappe_provisioning.state import Claim, OwnershipIdentity, digest
+from frappe_provisioning.tests.utils import MemoryHandler
+
+
+class Callbacks:
+	def __init__(self):
+		self.callbacks = []
+
+	def add(self, callback):
+		self.callbacks.append(callback)
+
+	def run(self):
+		for callback in self.callbacks:
+			callback()
+		self.callbacks = []
+
+
+class OwnedMemory(MemoryHandler):
+	def ownership_identity(self, spec):
+		exists = spec["name"] in self.store
+		return OwnershipIdentity(
+			digest("logical", spec["name"]),
+			digest("physical", spec["name"]) if exists else None,
+			"created" if exists else "",
+		)
+
+
+class TestOwnership(TestCase):
+	def setUp(self):
+		self.root = Path(self.enterContext(TemporaryDirectory()))
+		self.file = self.root / "manifest.json"
+		self.handler = OwnedMemory()
+		self.store = DictStore()
+		self.db = SimpleNamespace(after_commit=Callbacks(), after_rollback=Callbacks())
+		self.enterContext(patch.dict("sys.modules", {"frappe": SimpleNamespace(db=self.db)}))
+		self.lock = self.enterContext(patch("frappe_provisioning.state.ownership.require_lock"))
+		self.write()
+		self.provisioner = Provisioner(
+			manifests=[ManifestSource("consumer", self.root, ("manifest.json",))],
+			handlers={"memory": self.handler},
+			store=self.store,
+		)
+
+	def write(self, policy="managed"):
+		self.file.write_text(
+			dumps(
+				{
+					"policy": policy,
+					"resources": [
+						{"type": "memory", "id": "setting", "spec": {"name": "setting", "label": "desired"}}
+					],
+				}
+			)
+		)
+
+	def test_plan_is_read_only_and_existing_managed_needs_adoption(self):
+		self.handler.store["setting"] = {"name": "setting", "label": "desired"}
+		plan = self.provisioner.plan()
+		self.assertEqual(len(plan.violations), 1)
+		self.assertEqual(self.store.writes, 0)
+		with self.assertRaises(ProvisioningError):
+			self.provisioner.apply()
+		self.assertFalse(self.handler.calls)
+
+	def test_creation_reserves_until_commit_and_rejects_other_consumer(self):
+		plan = self.provisioner.apply()
+		self.assertEqual(len(plan.applied), 1)
+		self.assertTrue(all(c.status == "reserved" for c in self.store.claims.values()))
+		self.assertFalse(self.provisioner.plan().violations)
+		self.db.after_commit.run()
+		self.assertTrue(all(c.status == "owned" for c in self.store.claims.values()))
+		other = Provisioner(
+			manifests=[ManifestSource("other", self.root, ("manifest.json",))],
+			handlers={"memory": self.handler},
+			store=self.store,
+		)
+		self.assertEqual(len(other.plan().violations), 1)
+		self.assertFalse(self.provisioner.plan().writes)
+
+	def test_rollback_releases_uncommitted_creations_but_not_ddl_persisted_ones(self):
+		self.provisioner.apply()
+		self.handler.store.clear()
+		self.db.after_rollback.run()
+		self.assertEqual(self.store.claims, {})
+		self.provisioner.apply()
+		self.db.after_rollback.run()
+		self.assertTrue(all(c.status == "owned" for c in self.store.claims.values()))
+
+	def test_validate_and_existing_default_do_not_claim_or_block_foreign_owner(self):
+		self.handler.store["setting"] = {"name": "setting", "label": "desired"}
+		key = self.handler.ownership_identity({"name": "setting"}).physical
+		self.store.claims[key] = Claim(key, "foreign", "owned", token="created")
+		for policy in ("default", "validate"):
+			self.write(policy)
+			self.assertFalse(self.provisioner.plan().violations)
+			self.provisioner.apply()
+			self.db.after_commit.run()
+		self.assertEqual(len(self.store.claims), 1)
+
+	def test_native_failure_retains_exception_and_uncertain_state(self):
+		error = RuntimeError("native failure")
+		self.handler.create = lambda spec: (_ for _ in ()).throw(error)
+		with self.assertRaises(RuntimeError) as caught:
+			self.provisioner.apply()
+		self.assertIs(caught.exception, error)
+		self.assertTrue(all(c.status == "uncertain" for c in self.store.claims.values()))
+		self.assertEqual(self.provisioner.last_plan.execution.status, "failed")
+		self.db.after_rollback.run()
+		self.assertFalse(self.store.claims)
+
+	def test_lock_is_required_before_manifest_reads_and_legacy_handlers_stay_compatible(self):
+		self.lock.side_effect = ProvisioningError("lock required")
+		self.file.write_text("invalid json")
+		with self.assertRaisesRegex(ProvisioningError, "lock required"):
+			self.provisioner.apply()
+		self.assertIsNone(self.provisioner.last_plan)
+		self.write()
+		legacy = Provisioner(manifests=self.provisioner.manifests, handlers={"memory": MemoryHandler()})
+		self.assertEqual(len(legacy.apply().applied), 1)
+		unsupported = Provisioner(
+			manifests=self.provisioner.manifests, handlers={"memory": MemoryHandler()}, store=self.store
+		)
+		with self.assertRaisesRegex(ProvisioningError, "not supported"):
+			unsupported.plan()

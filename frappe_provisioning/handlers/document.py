@@ -265,6 +265,32 @@ class DocumentHandler(Handler):
 			for index, row in enumerate(rows, 1):
 				row.idx = index
 
+	def check_adoption(self, spec):
+		meta = self.schema(spec)
+		doc = self.existing(spec)
+		if doc is None:
+			raise ProvisioningError("cannot adopt a missing document")
+		doc.check_permission("write")
+		permitted = set(get_permitted_fields(spec["doctype"], permission_type="write"))
+		if set(spec["fields"]) - permitted:
+			raise frappe.PermissionError("no write permission for adopted fields")
+		levels = meta.get_permlevel_access(permission_type="write")
+		for name, table in spec.get("tables", {}).items():
+			df = meta.get_field(name)
+			if (df.permlevel or 0) not in levels:
+				raise frappe.PermissionError("no write permission for adopted child table")
+			fields = set(table["key"]) | {key for row in table["rows"] for key in row}
+			allowed = set(
+				get_permitted_fields(df.options, parenttype=spec["doctype"], permission_type="write")
+			)
+			if fields - allowed:
+				raise frappe.PermissionError("no write permission for adopted child fields")
+
+	def ownership_identity(self, spec):
+		from frappe_provisioning.handlers.ownership import native_identity
+
+		return native_identity(self, spec)
+
 	def export(self, selector, *, fields, tables=None):
 		from frappe_provisioning.handlers.exporting import document_export
 
