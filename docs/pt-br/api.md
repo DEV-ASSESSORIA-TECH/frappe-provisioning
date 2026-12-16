@@ -170,3 +170,5 @@ O proprietário pode recriar seu registro ausente, mantendo ownership e atualiza
 ## Capacidade de armazenamento de histórico
 
 `HistoryStore` é uma capacidade pública opcional junto a `StateStore`. Fornece criação durável de execuções, eventos sequenciais, leitura de resultados transacionais pendentes e consultas paginadas `list_runs()` / `get_run()`. `provisioner.history_enabled` indica suporte do backend; `provisioner.history` rejeita backend sem essa capacidade. O backend nativo usa DocTypes restritos `Provisioning Run` e `Provisioning Run Event`, com transações independentes. Eventos são registros separados; a listagem de resumos não carrega relatórios completos. Consultas nunca recuperam nem alteram execuções.
+
+Se a finalização falhar enquanto a exceção original do provisionamento ainda está sendo tratada, o callback acrescenta uma nota sanitizada à mesma exceção. Sem esse erro original ativo, a falha de finalização é propagada explicitamente.

@@ -170,3 +170,5 @@ An owner may recreate its missing record, retaining the same ownership while upd
 ## History storage capability
 
 `HistoryStore` is an optional public capability alongside `StateStore`. It provides durable run creation, sequential event append, pending-outcome reads and paginated `list_runs()` / `get_run()` queries. `provisioner.history_enabled` indicates backend support; `provisioner.history` rejects unsupported backends explicitly. The native backend uses restricted `Provisioning Run` and `Provisioning Run Event` DocTypes, with independent state transactions. Events are separate records; listing summaries does not load full result payloads. Read queries never recover or modify runs.
+
+If settlement fails while the original provisioning exception is still being handled, the callback adds a sanitized note to that same exception. A settlement failure without that active original error is raised explicitly.
