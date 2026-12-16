@@ -31,7 +31,14 @@ def native_identity(handler, spec):
 			selector["identity"] = spec["identity"]
 	logical = digest("logical", kind, selector)
 	if not name:
-		return OwnershipIdentity(logical)
+		predicted = (
+			handler.key(spec)
+			if kind in {"custom_field", "property_setter"}
+			else spec.get("identity", {}).get("name")
+		)
+		return OwnershipIdentity(
+			logical, candidate=digest("physical", doctype, predicted) if predicted else None
+		)
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
 	token = "single" if kind == "singleton" else str(doc.creation)

@@ -68,4 +68,7 @@ def adopt(provisioner, references, *, dry_run=True):
 		run_id = uuid4().hex
 		provisioner.store.reserve(claims, run_id=run_id, adoption=True)
 		provisioner.store.finish(run_id, {claim.key: claim for claim in claims})
+		verified = provisioner.store.read([claim.key for claim in claims])
+		if any(verified.get(claim.key) != claim for claim in claims):
+			raise ProvisioningError("adoption settlement could not be verified")
 	return AdoptionResult(tuple(references), not dry_run)

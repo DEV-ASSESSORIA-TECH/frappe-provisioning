@@ -29,10 +29,12 @@ class Callbacks:
 class OwnedMemory(MemoryHandler):
 	def ownership_identity(self, spec):
 		exists = spec["name"] in self.store
+
 		return OwnershipIdentity(
 			digest("logical", spec["name"]),
 			digest("physical", spec["name"]) if exists else None,
 			"created" if exists else "",
+			candidate=digest("physical", spec["name"]) if not exists else None,
 		)
 
 
@@ -133,3 +135,11 @@ class TestOwnership(TestCase):
 		)
 		with self.assertRaisesRegex(ProvisioningError, "not supported"):
 			unsupported.plan()
+
+	def test_missing_record_with_foreign_reserved_name_is_not_recreated(self):
+		key = digest("physical", "setting")
+		self.store.claims[key] = Claim(key, "other", "owned", token="old-incarnation")
+		self.assertEqual(len(self.provisioner.plan().violations), 1)
+		with self.assertRaises(ProvisioningError):
+			self.provisioner.apply()
+		self.assertFalse(self.handler.calls)

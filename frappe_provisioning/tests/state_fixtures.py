@@ -10,7 +10,7 @@ import frappe
 from frappe_provisioning.api import ManifestSource, Provisioner, default_handlers, execution_lock
 from frappe_provisioning.engine.json_values import dumps
 from frappe_provisioning.engine.resource import ProvisioningError
-from frappe_provisioning.state import Claim, StateStore, check_reservation
+from frappe_provisioning.state import Claim, StateStore, check_reservation, digest
 
 
 class SQLiteStateStore(StateStore):
@@ -55,6 +55,16 @@ class SQLiteStateStore(StateStore):
 							"UPDATE claims SET consumer=?,status=?,run_id=?,token=? WHERE key=?",
 							(claim.consumer, claim.status, claim.run_id, claim.token, key),
 						)
+
+
+def clear_fixture_claims(store, keys, consumer):
+	from uuid import uuid4
+
+	claims = [claim for claim in store.read(keys).values() if claim.consumer == consumer]
+	if claims:
+		run_id = uuid4().hex
+		store.reserve(claims, run_id=run_id, adoption=True)
+		store.finish(run_id, {claim.key: None for claim in claims})
 
 
 def check_state(store):
@@ -134,7 +144,128 @@ def check_state(store):
 			finally:
 				frappe.set_user(user)
 		finally:
+			frappe.set_user(user)
+			item = handlers["document"].ownership_identity(spec)
+			clear_fixture_claims(store, item.keys, "consumer")
 			frappe.db.rollback()
 			if frappe.db.exists(doctype, name):
 				frappe.delete_doc(doctype, name)
 			frappe.db.commit()
+
+
+def check_all_types(store):
+	from frappe_provisioning.tests.export_fixtures import FIELD, PARENT, SINGLE, check_export, selection
+
+	keys = [digest("logical", entry["type"], entry["selector"]) for entry in selection()["resources"]]
+	keys += [
+		digest("physical", "Custom Field", f"{PARENT}-{FIELD}"),
+		digest("physical", "Property Setter", f"{PARENT}-{FIELD}-bold"),
+		digest("physical", SINGLE, SINGLE),
+	]
+	clear_fixture_claims(store, keys, "export")
+
+	def verify(manifest, initial, handlers):
+		manifest["resources"][3]["id"] = "single"
+		with TemporaryDirectory() as directory:
+			root = Path(directory)
+			(root / "manifest.json").write_text(dumps(manifest))
+			p = Provisioner(
+				manifests=[ManifestSource("export", root, ("manifest.json",))], handlers=handlers, store=store
+			)
+			if len(p.plan().violations) != 1:
+				raise AssertionError("unowned Single did not require adoption")
+			with execution_lock():
+				p.adopt("export:single", dry_run=False)
+				result = p.apply()
+				frappe.db.commit()
+			if result.unstable or p.plan().writes or p.plan().violations:
+				raise AssertionError("four native ownership types did not converge")
+			keys = [
+				key
+				for change in result.changes
+				for key in handlers[change.resource.type].ownership_identity(change.resource.spec).keys
+			]
+			clear_fixture_claims(store, keys, "export")
+			return result
+
+	check_export(verify=verify)
+
+
+def check_state_failure(store):
+	from uuid import uuid4
+
+	from frappe_provisioning.tests.document_fixtures import create_schema, delete_schema
+
+	parent = "Provisioning State Failure Parent"
+	child = "Provisioning State Failure Row"
+	field = "custom_conversion"
+	keys = []
+	handlers = default_handlers(admitted_doctypes=[parent])
+	try:
+		create_schema(parent, child, module="Core")
+		cf = {"dt": parent, "fieldname": field, "fieldtype": "Data"}
+		handlers["custom_field"].create(cf)
+		frappe.get_doc({"doctype": parent, "external_key": "invalid-number", field: "not-a-number"}).insert()
+		frappe.db.commit()
+		frappe.delete_doc("Custom Field", f"{parent}-{field}")
+		frappe.db.commit()
+		seed = {
+			"doctype": parent,
+			"identity": {"fields": {"external_key": "seed-" + uuid4().hex}},
+			"fields": {"note": "before failed ddl"},
+		}
+		manifest = {
+			"policy": "managed",
+			"resources": [
+				{"id": "seed", "type": "document", "spec": seed},
+				{
+					"id": "conversion",
+					"depends_on": ["seed"],
+					"type": "custom_field",
+					"spec": {**cf, "fieldtype": "Int"},
+				},
+			],
+		}
+		with TemporaryDirectory() as directory:
+			root = Path(directory)
+			(root / "manifest.json").write_text(dumps(manifest))
+			p = Provisioner(
+				manifests=[ManifestSource("failure", root, ("manifest.json",))],
+				handlers=handlers,
+				store=store,
+			)
+			with execution_lock():
+				try:
+					p.apply()
+				except BaseException as error:
+					if isinstance(error, ProvisioningError):
+						raise AssertionError("expected native DDL failure, got ownership failure") from error
+					frappe.db.rollback()
+				else:
+					raise AssertionError("invalid numeric conversion unexpectedly succeeded")
+			if (
+				p.last_plan.execution.status != "failed"
+				or not p.last_plan.execution.schema_attempted
+				or len(p.last_plan.applied) != 1
+			):
+				raise AssertionError("partial execution diagnostics were lost")
+			seed_identity = handlers["document"].ownership_identity(seed)
+			field_identity = handlers["custom_field"].ownership_identity({**cf, "fieldtype": "Int"})
+			keys = [*seed_identity.keys, *field_identity.keys]
+			if not seed_identity.physical or not field_identity.physical:
+				raise AssertionError("expected native pre-DDL commits were not observed")
+			if any(claim.status != "owned" for claim in store.read(seed_identity.keys).values()):
+				raise AssertionError("completed committed creation was not reconciled")
+			if any(claim.status != "uncertain" for claim in store.read(field_identity.keys).values()):
+				raise AssertionError("failed schema batch was silently claimed")
+	finally:
+		frappe.db.rollback()
+		if keys:
+			clear_fixture_claims(store, keys, "failure")
+		if frappe.db.exists("Custom Field", f"{parent}-{field}"):
+			frappe.delete_doc("Custom Field", f"{parent}-{field}")
+		frappe.db.commit()
+		if frappe.db.exists("DocType", parent):
+			frappe.db.delete(parent)
+			frappe.db.delete(child)
+			delete_schema(parent, child)

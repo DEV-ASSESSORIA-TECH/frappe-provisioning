@@ -22,3 +22,7 @@ A mesma matriz v15/v16 valida instalação incorporada somente pelo wheel e app 
 ## Verificações de automação
 
 A suíte do app e o consumidor instalado por wheel cobrem exportação nativa, apply sob lock, relatórios versionados e convergência no Frappe v15/v16. Processos independentes verificam contenção, espera, liberação após falha/encerramento da conexão e manutenção durante DDL real. A validação estrutural dos schemas roda no job de pacote com validador exclusivo de desenvolvimento. Consulte os [comandos de teste](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/CONTRIBUTING.md#tests).
+
+## Verificações de ownership persistente
+
+A integração com app verifica permissões do estado, isolamento do contexto do consumidor, reconciliação após commit/rollback, adoção explícita e os quatro tipos nativos durante alterações reais de schema. Fixtures somente wheel repetem o fluxo com backend SQLite externo durável de testes, sem registrar o app Provisioning. Execute apenas em sites descartáveis.

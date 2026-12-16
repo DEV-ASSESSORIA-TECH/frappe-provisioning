@@ -39,22 +39,22 @@ Status changes reflect implementation and maintainer confirmation.
 
 ## Policies and state
 
-| Feature                           | Priority | Status  | Dependencies                         | Acceptance                                                                                                                           |
-| --------------------------------- | -------- | ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `default`                         | P0       | Done    | Plan                                 | Missing records are created; existing records are preserved.                                                                         |
-| `managed`                         | P0       | Done    | Plan                                 | Missing records are created; only differing declared attributes are updated.                                                         |
-| `validate`                        | P0       | Done    | Plan                                 | Missing or differing records cause violations without writes.                                                                        |
-| Configurable persistent state     | P1       | Pending | —                                    | Consumers choose storage for ownership and history; the optional app provides a default backend through the same contract.           |
-| Resource ownership                | P1       | Pending | Persistent state                     | Ownership identifies a resource and its declaring app; adoption is explicit.                                                         |
-| Explicit resource adoption        | P1       | Pending | Ownership                            | Existing resources enter ownership only through an explicit, permission-checked adoption that rejects conflicting owners.            |
-| `absent`                          | P2       | Pending | Ownership                            | Only owned resources are removed through validated native APIs.                                                                      |
-| Additive collection policy        | P2       | Pending | Collection semantics                 | Its purpose is evaluated separately from child-table merge strategies; undeclared entries survive.                                   |
-| UI-change reconciliation          | P1       | Partial | Existing policies                    | Default preserves and managed overwrites declared values; ownership-aware decisions remain unspecified.                              |
-| Warnings for removed declarations | P2       | Pending | Ownership                            | Missing declarations warn without deleting records.                                                                                  |
-| Warnings for unmanaged records    | P2       | Pending | Ownership                            | UI-created records are reported without automatic adoption.                                                                          |
-| Execution history and audit       | P2       | Pending | Structured reports, persistent state | Runs and changes are recorded with sensitive values excluded.                                                                        |
-| Execution snapshots               | P2       | Pending | Persistent state, structured reports | Selected before/after values support diagnosis and comparison with sensitive values excluded; snapshots do not promise DDL rollback. |
-| Persistent drift tracking         | P2       | Pending | Ownership, execution history         | Drift is tracked across runs without changing the site.                                                                              |
+| Feature                           | Priority | Status    | Dependencies                         | Acceptance                                                                                                                           |
+| --------------------------------- | -------- | --------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `default`                         | P0       | Done      | Plan                                 | Missing records are created; existing records are preserved.                                                                         |
+| `managed`                         | P0       | Done      | Plan                                 | Missing records are created; only differing declared attributes are updated.                                                         |
+| `validate`                        | P0       | Done      | Plan                                 | Missing or differing records cause violations without writes.                                                                        |
+| Configurable persistent state     | P1       | In review | —                                    | Consumers choose storage for ownership and history; the optional app provides a default backend through the same contract.           |
+| Resource ownership                | P1       | In review | Persistent state                     | Ownership identifies a resource and its declaring app; adoption is explicit.                                                         |
+| Explicit resource adoption        | P1       | In review | Ownership                            | Existing resources enter ownership only through an explicit, permission-checked adoption that rejects conflicting owners.            |
+| `absent`                          | P2       | Pending   | Ownership                            | Only owned resources are removed through validated native APIs.                                                                      |
+| Additive collection policy        | P2       | Pending   | Collection semantics                 | Its purpose is evaluated separately from child-table merge strategies; undeclared entries survive.                                   |
+| UI-change reconciliation          | P1       | Partial   | Existing policies                    | Default preserves and managed overwrites declared values; ownership-aware decisions remain unspecified.                              |
+| Warnings for removed declarations | P2       | Pending   | Ownership                            | Missing declarations warn without deleting records.                                                                                  |
+| Warnings for unmanaged records    | P2       | Pending   | Ownership                            | UI-created records are reported without automatic adoption.                                                                          |
+| Execution history and audit       | P2       | Pending   | Structured reports, persistent state | Runs and changes are recorded with sensitive values excluded.                                                                        |
+| Execution snapshots               | P2       | Pending   | Persistent state, structured reports | Selected before/after values support diagnosis and comparison with sensitive values excluded; snapshots do not promise DDL rollback. |
+| Persistent drift tracking         | P2       | Pending   | Ownership, execution history         | Drift is tracked across runs without changing the site.                                                                              |
 
 ## Resource types
 

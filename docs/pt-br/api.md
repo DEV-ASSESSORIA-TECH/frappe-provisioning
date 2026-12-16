@@ -162,3 +162,5 @@ O responsável é `Source.app`; a posse cobre todo o registro pai e suas tabelas
 A biblioteca exige `execution_lock()` antes das leituras do apply com estado, mantendo-o até commit/rollback do consumidor. Planejamento nunca grava estado. O CLI fornece essa fronteira automaticamente. Callbacks nativos reconciliam reservas após commit/rollback, considerando escritas persistidas por DDL. Lotes falhos e tentativas interrompidas ficam pendentes; adoção administrativa explícita resolve casos sem evidência suficiente. O backend não confirma a conexão do consumidor.
 
 Handlers externos implementam `ownership_identity(spec)` e `check_adoption(spec)` para aderir; continuam compatíveis sem armazenamento. A identidade inclui hash lógico estável, hash físico quando existente e token de criação que muda se o registro for substituído. IDs declarativos e caminhos não são chaves de ownership.
+
+Quando o nome físico futuro é conhecido, a identidade também fornece um hash candidato para impedir recriar um registro ausente cuja posse continua com outro consumidor.

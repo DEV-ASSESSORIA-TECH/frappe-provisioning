@@ -73,7 +73,7 @@ O consumidor declara manifests e handlers por hooks ou fontes explícitas. O mod
 <div class="admonition warning" markdown>
 <p class="admonition-title">Escopo e transações</p>
 
-`managed` atualiza registros correspondentes sem rastrear ownership. O estado de execução descreve progresso e o lote ativo, não a durabilidade da transação.
+Sem armazenamento explícito, `managed` atualiza registros correspondentes sem rastrear ownership. Com ownership habilitado, managed existente exige adoção antes de escritas. O estado de execução descreve progresso e o lote ativo, não a durabilidade da transação.
 
 </div>
 

@@ -22,3 +22,7 @@ The same v15/v16 matrix validates the wheel-only embedded installation and the i
 ## Automation acceptance checks
 
 The disposable app suite and wheel-only consumer cover native export, locked apply, versioned reports and convergence on Frappe v15/v16. Independent processes verify contention, waiting, release after failure/connection termination and retention through real DDL. Structural schema validation runs in the package job with a development-only validator. See the [test commands](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/CONTRIBUTING.md#tests).
+
+## Persistent ownership checks
+
+Installed-app integration verifies native state permissions, isolation of the caller context, commit/rollback reconciliation, explicit adoption and all four native resource types through real schema changes. Wheel-only fixtures repeat the flow with a durable external SQLite test backend, without registering the Provisioning app. Only disposable sites may run these checks.

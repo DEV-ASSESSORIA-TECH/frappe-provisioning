@@ -20,11 +20,16 @@ class FrappeStateStore(StateStore):
 			)
 		self.site = frappe.local.site
 		self.sites_path = str(Path(frappe.get_site_path()).resolve().parent)
-		self.user = frappe.session.user
 		self.database = frappe.db.sql("SELECT DATABASE()")[0][0]
 		self.namespace = digest("database", self.database)
 
 	def _call(self, action, *, write=False):
+		import frappe
+
+		if frappe.local.site != self.site:
+			raise ProvisioningError("state store cannot be reused across sites")
+		user = frappe.session.user
+
 		def isolated():
 			import frappe
 
@@ -32,7 +37,7 @@ class FrappeStateStore(StateStore):
 			try:
 				frappe.init(self.site, sites_path=self.sites_path)
 				frappe.connect()
-				frappe.set_user(self.user)
+				frappe.set_user(user)
 				if frappe.db.sql("SELECT DATABASE()")[0][0] != self.database:
 					raise ProvisioningError("state backend database changed")
 				frappe.has_permission(DOCTYPE, "write" if write else "read", throw=True)

@@ -23,10 +23,11 @@ class OwnershipIdentity:
 	logical: str
 	physical: str | None = None
 	token: str = ""
+	candidate: str | None = None
 
 	@property
 	def keys(self):
-		return tuple(dict.fromkeys(key for key in (self.logical, self.physical) if key))
+		return tuple(dict.fromkeys(key for key in (self.logical, self.physical, self.candidate) if key))
 
 
 def digest(*parts):

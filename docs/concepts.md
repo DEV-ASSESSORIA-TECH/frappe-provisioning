@@ -73,7 +73,7 @@ Consumers declare manifests and handlers through hooks or explicit sources. Embe
 <div class="admonition warning" markdown>
 <p class="admonition-title">Scope and transactions</p>
 
-`managed` updates matching records without ownership tracking. Execution state describes progress and the active batch, not transaction durability.
+Without an explicit state store, `managed` updates matching records without ownership tracking. Opt-in ownership requires existing managed records to be adopted before writes. Execution state describes progress and the active batch, not transaction durability.
 
 </div>
 

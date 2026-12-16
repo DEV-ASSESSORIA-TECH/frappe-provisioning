@@ -31,6 +31,9 @@ def identity(handler, resource):
 
 def inspect(plan, handlers, store, run_id=""):
 	identities = {id(c.resource): identity(handlers[c.resource.type], c.resource) for c in plan.changes}
+	physical = [item.physical for item in identities.values() if item.physical]
+	if len(physical) != len(set(physical)):
+		raise ProvisioningError("duplicate physical ownership target")
 	claims = store.read([key for item in identities.values() for key in item.keys])
 	for change in plan.changes:
 		if change.resource.policy == "validate" or (change.resource.policy == "default" and change.exists):
@@ -130,6 +133,9 @@ class OwnershipExecution:
 				else:
 					results[key] = Claim(key, resource.source.app, "uncertain", self.run_id, current.token)
 		self.store.finish(self.run_id, results)
+		verified = self.store.read(results)
+		if any(verified.get(key) != claim for key, claim in results.items()):
+			raise ProvisioningError("ownership settlement changed concurrently or could not be verified")
 		self.closed = True
 
 	def failed(self, error):
