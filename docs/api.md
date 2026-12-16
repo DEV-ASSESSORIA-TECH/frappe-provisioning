@@ -166,3 +166,7 @@ External handlers opt into `ownership_identity(spec)`, `check_adoption(spec)` an
 When the future physical name is known, the identity also supplies a candidate digest so an absent record cannot be recreated over another consumer’s retained ownership.
 
 An owner may recreate its missing record, retaining the same ownership while updating the incarnation token only after settlement. Failed schema batches stay uncertain even when the record was previously owned.
+
+## History storage capability
+
+`HistoryStore` is an optional public capability alongside `StateStore`. It provides durable run creation, sequential event append, pending-outcome reads and paginated `list_runs()` / `get_run()` queries. `provisioner.history_enabled` indicates backend support; `provisioner.history` rejects unsupported backends explicitly. The native backend uses restricted `Provisioning Run` and `Provisioning Run Event` DocTypes, with independent state transactions. Events are separate records; listing summaries does not load full result payloads. Read queries never recover or modify runs.

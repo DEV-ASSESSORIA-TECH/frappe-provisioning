@@ -166,3 +166,7 @@ Handlers externos implementam `ownership_identity(spec)`, `check_adoption(spec)`
 Quando o nome físico futuro é conhecido, a identidade também fornece um hash candidato para impedir recriar um registro ausente cuja posse continua com outro consumidor.
 
 O proprietário pode recriar seu registro ausente, mantendo ownership e atualizando o token de criação somente após a finalização. Lotes de schema falhos continuam incertos mesmo quando o registro já tinha dono.
+
+## Capacidade de armazenamento de histórico
+
+`HistoryStore` é uma capacidade pública opcional junto a `StateStore`. Fornece criação durável de execuções, eventos sequenciais, leitura de resultados transacionais pendentes e consultas paginadas `list_runs()` / `get_run()`. `provisioner.history_enabled` indica suporte do backend; `provisioner.history` rejeita backend sem essa capacidade. O backend nativo usa DocTypes restritos `Provisioning Run` e `Provisioning Run Event`, com transações independentes. Eventos são registros separados; a listagem de resumos não carrega relatórios completos. Consultas nunca recuperam nem alteram execuções.

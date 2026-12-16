@@ -13,13 +13,15 @@ from frappe_provisioning.engine.registry import build_handlers
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.schemas import get_schema
 from frappe_provisioning.state import StateStore
-from frappe_provisioning.state.frappe_store import FrappeStateStore
+from frappe_provisioning.state.frappe_store import FrappeStateStore, configured_store
+from frappe_provisioning.state.history import HistoryStore
 
 _UNSET = object()
 
 __all__ = [
 	"ExecutionState",
 	"FrappeStateStore",
+	"HistoryStore",
 	"ManifestSource",
 	"Provisioner",
 	"StateStore",
@@ -81,10 +83,7 @@ class Provisioner:
 		from frappe_provisioning.handlers.document import validate_admission
 
 		if store is _UNSET:
-			backend = frappe.conf.get("provisioning_state_backend")
-			if backend not in (None, "frappe"):
-				raise ProvisioningError("unknown provisioning_state_backend")
-			store = FrappeStateStore() if backend == "frappe" else None
+			store = configured_store()
 		selected = installed_apps(apps)
 		admitted = []
 		for app in selected:
@@ -139,6 +138,16 @@ class Provisioner:
 		observer.succeeded = True
 		observer.register_outcome()
 		return result
+
+	@property
+	def history_enabled(self):
+		return isinstance(self.store, HistoryStore)
+
+	@property
+	def history(self):
+		if not self.history_enabled:
+			raise ProvisioningError("configured state store does not support execution history")
+		return self.store
 
 	def adopt(self, *references, dry_run=True):
 		"""Preview or explicitly adopt app:ID resources; never change their values."""
