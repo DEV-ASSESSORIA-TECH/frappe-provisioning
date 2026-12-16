@@ -4,12 +4,18 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
 GROUPS = ("linters", "unit", "server", "package", "automation", "docs")
 VERSION = 2
 PROOF_JOB = "Checkout proof"
+RELEASE_BRANCH = "release-please--branches--main"
+RELEASE_MANIFEST = ".release-please-manifest.json"
+VERSION_MODULE = "frappe_provisioning/__init__.py"
+RELEASE_FILES = frozenset({"CHANGELOG.md", RELEASE_MANIFEST, VERSION_MODULE})
+VERSION_LINE = re.compile(r'__version__ = "[^"\\]+"')
 JOBS = {
 	"linters": ["Linters"],
 	"unit": ["Unit / Python 3.11", "Unit / Python 3.14"],
@@ -81,11 +87,16 @@ def identity(ref="HEAD"):
 	}
 
 
-def changes(base, sha="HEAD", pull_request=False):
+def comparison_base(base, sha="HEAD", pull_request=False):
 	if not base or set(base) == {"0"}:
+		return None
+	return git("merge-base", base, sha).decode().strip() if pull_request else base
+
+
+def changes(base, sha="HEAD", pull_request=False):
+	base = comparison_base(base, sha, pull_request)
+	if base is None:
 		return [row[0] for row in inventory(sha)]
-	if pull_request:
-		base = git("merge-base", base, sha).decode().strip()
 	return [
 		name.decode()
 		for name in git("diff", "--name-only", "--no-renames", "-z", base, sha).split(b"\0")
@@ -93,16 +104,82 @@ def changes(base, sha="HEAD", pull_request=False):
 	]
 
 
-def make_plan(base=None, *, force=False, event="push"):
+def show(ref, path):
+	try:
+		return git("show", f"{ref}:{path}").decode()
+	except (subprocess.CalledProcessError, UnicodeDecodeError):
+		return None
+
+
+def version_only(base, sha):
+	"""Accept a version module whose only difference is the __version__ assignment."""
+	old, new = show(base, VERSION_MODULE), show(sha, VERSION_MODULE)
+	if old is None or new is None:
+		return False
+	old, new = old.splitlines(), new.splitlines()
+	return len(old) == len(new) and all(
+		before == after or (VERSION_LINE.fullmatch(before) and VERSION_LINE.fullmatch(after))
+		for before, after in zip(old, new, strict=True)
+	)
+
+
+def manifest_version_only(base, sha):
+	try:
+		old, new = (json.loads(show(ref, RELEASE_MANIFEST)) for ref in (base, sha))
+	except (TypeError, ValueError):
+		return False
+	return (
+		isinstance(old, dict)
+		and isinstance(new, dict)
+		and set(old) == set(new) == {"."}
+		and isinstance(new["."], str)
+		and bool(new["."])
+	)
+
+
+def release_metadata_only(base, changed, sha="HEAD"):
+	"""Recognize release PR content: changelog, release manifest and version assignment only."""
+	if base is None or not changed or not set(changed) <= RELEASE_FILES:
+		return False
+	if VERSION_MODULE in changed and not version_only(base, sha):
+		return False
+	return RELEASE_MANIFEST not in changed or manifest_version_only(base, sha)
+
+
+def make_plan(base=None, *, force=False, event="push", head_ref=None, head_repository=None, repository=None):
 	current = identity()
 	base_unavailable = False
+	pull_request = event == "pull_request"
 	try:
-		changed = changes(base, pull_request=event == "pull_request")
+		changed = changes(base, pull_request=pull_request)
+		release = (
+			pull_request
+			and not force
+			and head_ref == RELEASE_BRANCH
+			and bool(repository)
+			and head_repository == repository
+			and release_metadata_only(comparison_base(base, pull_request=True), changed)
+		)
 	except subprocess.CalledProcessError:
 		changed = [row[0] for row in inventory()]
 		base_unavailable = True
+		release = False
 	force = force or base_unavailable
 	affected = set().union(*(domains(path) for path in changed)) if changed else set()
+	if release:
+		# Release PRs are validated again on the final main commit before Release can publish.
+		return {
+			"version": VERSION,
+			**current,
+			"event": event,
+			"base_unavailable": False,
+			"release_only": True,
+			"changed": changed,
+			"groups": {
+				group: {"run": False, "reason": "release metadata; validated on main after merge"}
+				for group in GROUPS
+			},
+		}
 	return {
 		"version": VERSION,
 		**current,
@@ -149,8 +226,11 @@ if __name__ == "__main__":
 		args.base,
 		force=args.force or os.environ.get("FORCE_FULL") == "true",
 		event=os.environ.get("GITHUB_EVENT_NAME", "push"),
+		head_ref=os.environ.get("GITHUB_HEAD_REF"),
+		head_repository=os.environ.get("HEAD_REPOSITORY"),
+		repository=os.environ.get("GITHUB_REPOSITORY"),
 	)
-	if os.environ.get("GITHUB_REPOSITORY"):
+	if os.environ.get("GITHUB_REPOSITORY") and not plan.get("release_only"):
 		from scripts.ci_evidence import GitHub, reuse
 
 		reuse(

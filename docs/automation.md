@@ -12,7 +12,7 @@ CI also verifies the JUnit report: errors, failures, a missing report or no exec
 
 ## Releases and PyPI
 
-Conventional Commits feed an automated release PR with the version and changelog. Merging that PR triggers CI on the final main commit, followed by one release workflow: tag and GitHub Release creation, package build and verification, then PyPI publication.
+Conventional Commits feed an automated release PR with the version and changelog. Merging that PR triggers CI on the final main commit, followed by one release workflow: tag and GitHub Release creation, package build and verification, then PyPI publication. The release PR itself skips every validation group when it changes only the changelog, the release manifest version and the `__version__` assignment; any other change validates as usual. The final main commit always validates in full before Release can publish.
 
 GitHub and PyPI receive the same verified wheel and source distribution. PyPI uses Trusted Publishing, without a stored API token. An unsuccessful check blocks publication; existing tags are never moved. Manual dispatch supports recovery of an existing release.
 

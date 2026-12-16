@@ -12,7 +12,7 @@ A CI também verifica o relatório JUnit: erros, falhas, relatório ausente ou n
 
 ## Releases e PyPI
 
-Conventional Commits alimentam uma PR automática com a versão e o changelog. O merge dessa PR dispara a CI no commit final da main e, depois, um único workflow de release: criação da tag e GitHub Release, build e verificação dos pacotes e publicação no PyPI.
+Conventional Commits alimentam uma PR automática com a versão e o changelog. O merge dessa PR dispara a CI no commit final da main e, depois, um único workflow de release: criação da tag e GitHub Release, build e verificação dos pacotes e publicação no PyPI. A própria PR de release pula todos os grupos de validação quando altera apenas o changelog, a versão do manifest de release e a atribuição de `__version__`; qualquer outra alteração é validada normalmente. O commit final da main é sempre validado por completo antes de o Release publicar.
 
 GitHub e PyPI recebem o mesmo wheel e pacote-fonte verificados. O PyPI utiliza Trusted Publishing, sem token de API armazenado. Uma verificação malsucedida bloqueia a publicação; tags existentes nunca são movidas. O disparo manual permite recuperar uma release existente.
 

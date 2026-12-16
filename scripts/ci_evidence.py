@@ -342,6 +342,13 @@ def collect(plan, results, api, run_id, attempt, *, groups=GROUPS):
 				origins[group] = verify_origin(api, decision["origin"], group, current["fingerprints"][group])
 			except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, RuntimeError, zlib.error):
 				failed.append(group)
+		elif (
+			plan.get("release_only") is True
+			and plan["event"] == "pull_request"
+			and results[group]["result"] == "skipped"
+		):
+			# No evidence is recorded: the merged main commit must validate this content again.
+			continue
 		else:
 			failed.append(group)
 
