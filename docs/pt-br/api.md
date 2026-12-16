@@ -164,3 +164,5 @@ A biblioteca exige `execution_lock()` antes das leituras do apply com estado, ma
 Handlers externos implementam `ownership_identity(spec)` e `check_adoption(spec)` para aderir; continuam compatíveis sem armazenamento. A identidade inclui hash lógico estável, hash físico quando existente e token de criação que muda se o registro for substituído. IDs declarativos e caminhos não são chaves de ownership.
 
 Quando o nome físico futuro é conhecido, a identidade também fornece um hash candidato para impedir recriar um registro ausente cuja posse continua com outro consumidor.
+
+O proprietário pode recriar seu registro ausente, mantendo ownership e atualizando o token de criação somente após a finalização. Lotes de schema falhos continuam incertos mesmo quando o registro já tinha dono.

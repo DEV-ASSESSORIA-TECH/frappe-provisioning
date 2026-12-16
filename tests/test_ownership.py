@@ -143,3 +143,15 @@ class TestOwnership(TestCase):
 		with self.assertRaises(ProvisioningError):
 			self.provisioner.apply()
 		self.assertFalse(self.handler.calls)
+
+	def test_failed_owned_schema_batch_stays_uncertain_after_rollback(self):
+		self.provisioner.apply()
+		self.db.after_commit.run()
+		self.file.write_text(self.file.read_text().replace("desired", "changed"))
+		self.handler.changes_schema = True
+		self.handler.update = lambda *args: (_ for _ in ()).throw(RuntimeError("schema failed"))
+		with self.assertRaises(RuntimeError):
+			self.provisioner.apply()
+		self.db.after_rollback.run()
+		self.assertTrue(all(claim.status == "uncertain" for claim in self.store.claims.values()))
+		self.assertTrue(self.provisioner.plan().violations)

@@ -164,3 +164,5 @@ The library requires `execution_lock()` before tracked apply reads and through t
 External handlers opt into `ownership_identity(spec)` and `check_adoption(spec)`; they remain compatible without a store. Identities must include a stable logical digest, a physical digest when present, and an incarnation token that changes if the record is replaced. Declaration IDs and file paths are not ownership keys.
 
 When the future physical name is known, the identity also supplies a candidate digest so an absent record cannot be recreated over another consumer’s retained ownership.
+
+An owner may recreate its missing record, retaining the same ownership while updating the incarnation token only after settlement. Failed schema batches stay uncertain even when the record was previously owned.

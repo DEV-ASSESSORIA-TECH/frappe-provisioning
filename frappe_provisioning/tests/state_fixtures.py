@@ -112,6 +112,15 @@ def check_state(store):
 				raise AssertionError("another consumer managed an owned record")
 			if p.plan().writes or p.plan().violations:
 				raise AssertionError("owned fixture did not converge")
+
+			# The same owner may recreate its missing record; the new incarnation is confirmed after commit.
+			frappe.delete_doc(doctype, name)
+			frappe.db.commit()
+			with execution_lock():
+				p.apply()
+				frappe.db.commit()
+			if p.plan().violations:
+				raise AssertionError("owned missing record could not be recreated")
 			# A different record starts without ownership and requires explicit administrative adoption.
 			frappe.delete_doc(doctype, name)
 			frappe.db.commit()

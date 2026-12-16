@@ -100,8 +100,6 @@ class FrappeStateStore(StateStore):
 				)
 				current = Claim(claim.key, *[value or "" for value in rows[0]]) if rows else None
 				check_reservation(current, claim, run_id, adoption)
-				if current is not None and current.status == "owned" and not adoption:
-					continue
 				values = {
 					"consumer": claim.consumer,
 					"status": "reserved",

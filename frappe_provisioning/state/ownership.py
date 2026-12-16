@@ -65,6 +65,7 @@ class OwnershipExecution:
 		self.reservations = {}
 		self.resources = {}
 		self.completed = {}
+		self.failed_schema = set()
 		self.closed = False
 
 	def reserve(self, changes):
@@ -124,6 +125,7 @@ class OwnershipExecution:
 					results[key] = Claim(key, resource.source.app, "owned", token=current.token)
 				elif (
 					original
+					and resource_id not in self.failed_schema
 					and original.status == "owned"
 					and (not current.physical or original.token == current.token)
 				):
@@ -139,6 +141,13 @@ class OwnershipExecution:
 		self.closed = True
 
 	def failed(self, error):
+		state = self.plan.execution
+		if state is not None and state.stage == "apply":
+			self.failed_schema = {
+				id(change.resource)
+				for change in state.current_batch
+				if self.handlers[change.resource.type].changes_schema
+			}
 		try:
 			uncertain = {key: replace(claim, status="uncertain") for key, claim in self.reservations.items()}
 			self.store.finish(self.run_id, uncertain)
