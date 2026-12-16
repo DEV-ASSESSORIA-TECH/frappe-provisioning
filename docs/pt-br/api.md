@@ -114,7 +114,7 @@ Consulte [integração CI/CD](ci-cd-integration.md#consumidores-somente-incorpor
 
 Valores e identidades físicas são omitidos por padrão. `--include-values` (ou `include_values=True`) inclui valores autorizados da comparação, ocultando recursivamente nomes conhecidos de credenciais. Ausência usa `{"present": false}`; null usa `{"present": true, "value": null}`. Decimais preservam a precisão. Revise texto e código arbitrários antes de compartilhar relatórios.
 
-O relatório inclui declarações, violações iniciais/finais, instabilidade, lotes concluídos e execução parcial. Escritas concluídas não comprovam commits; DDL pode ter confirmado escritas anteriores. Mensagens nativas, SQL e tracebacks são excluídos. Operações Python preservam suas exceções originais; use `provisioner.last_plan` ao relatar uma falha de apply.
+O relatório inclui declarações, violações iniciais/finais, instabilidade, lotes concluídos e execução parcial. Escritas concluídas não comprovam commits; DDL pode ter confirmado escritas anteriores. Mensagens nativas, SQL e tracebacks são excluídos. Em caso de falha, o CLI também escreve em stderr a mensagem de erro do Provisioning; para outras exceções, escreve apenas o tipo da exceção. Operações Python preservam suas exceções originais; use `provisioner.last_plan` ao relatar uma falha de apply.
 
 Defaults de schema recebem filtragem conservadora: defaults de Custom Field sem tipo explícito e Property Setters para `default` continuam ocultos mesmo com valores habilitados. Isso evita expor defaults de Password quando o relatório já não tem contexto ativo de metadados.
 
@@ -126,7 +126,7 @@ Os schemas verificam a estrutura nativa e preservam um envelope genérico para h
 
 ## Bloqueio de execução
 
-O CLI adquire um lock consultivo do MariaDB antes da descoberta e do planejamento no `apply`, mantendo-o até commit ou rollback. `--lock-timeout 0` falha imediatamente quando ocupado; um timeout finito e não negativo permite esperar. `plan` e exportação continuam como leituras sem lock.
+O CLI adquire um lock consultivo do MariaDB antes da descoberta e do planejamento no `apply`, mantendo-o até commit ou rollback. `--lock-timeout 0` falha imediatamente quando ocupado; um timeout finito e não negativo permite esperar. Valores negativos ou não finitos são erros de uso, rejeitados antes da conexão. `plan` e exportação continuam como leituras sem lock.
 
 Na biblioteca, o contexto é explícito:
 

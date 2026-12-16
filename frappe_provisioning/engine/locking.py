@@ -2,7 +2,6 @@
 
 import hashlib
 import math
-import sys
 from contextlib import contextmanager
 
 from frappe_provisioning.engine.resource import ProvisioningError
@@ -39,16 +38,21 @@ def execution_lock(timeout=0):
 	if db.sql("SELECT GET_LOCK(%s, %s)", (name, timeout))[0][0] != 1:
 		raise ProvisioningError("provisioning execution lock could not be acquired")
 	connection = db._conn
+
+	def release():
+		if db._conn is not connection:
+			raise ProvisioningError("execution lock connection changed; ownership cannot be verified")
+		if db.sql("SELECT RELEASE_LOCK(%s)", (name,))[0][0] != 1:
+			raise ProvisioningError("execution lock was not owned at release")
+
+	# Only an error raised inside this context is primary; an outer handled error must not hide release failures.
 	try:
 		yield
-	finally:
-		primary = sys.exception()
+	except BaseException as primary:
 		try:
-			if db._conn is not connection:
-				raise ProvisioningError("execution lock connection changed; ownership cannot be verified")
-			if db.sql("SELECT RELEASE_LOCK(%s)", (name,))[0][0] != 1:
-				raise ProvisioningError("execution lock was not owned at release")
+			release()
 		except BaseException as cleanup_error:
-			if primary is None:
-				raise
 			primary.add_note("Lock cleanup failed: " + type(cleanup_error).__name__)
+		raise
+	else:
+		release()

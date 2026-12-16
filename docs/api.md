@@ -114,7 +114,7 @@ See [CI/CD Integration](ci-cd-integration.md#embedded-only-consumers) for a wrap
 
 Values and physical record identities are omitted by default. `--include-values` (or `include_values=True`) includes authorized comparison values, with known credential names redacted recursively. Missing values use `{"present": false}`; JSON null uses `{"present": true, "value": null}`. Decimals retain their precision. Review arbitrary text and code before sharing reports.
 
-Reports include declaration locations, initial/final violations, instability, completed batches and partial execution state. Completed writes do not establish committed transactions; DDL may already have committed preceding writes. Native exception messages, SQL and tracebacks are excluded. Python operations still raise their original exceptions; use `provisioner.last_plan` to report a failed apply.
+Reports include declaration locations, initial/final violations, instability, completed batches and partial execution state. Completed writes do not establish committed transactions; DDL may already have committed preceding writes. Native exception messages, SQL and tracebacks are excluded. On failure, the CLI also writes the Provisioning error message to stderr; for other exceptions it writes only the exception type. Python operations still raise their original exceptions; use `provisioner.last_plan` to report a failed apply.
 
 Schema defaults are filtered conservatively: Custom Field defaults without an explicit field type and Property Setters for `default` remain redacted even with values enabled. This avoids exposing Password defaults when the report no longer has a live metadata context.
 
@@ -126,7 +126,7 @@ Schemas check native resource structure and preserve a generic envelope for exte
 
 ## Execution lock
 
-The CLI acquires a MariaDB advisory lock before discovery and planning on `apply`, retaining it through commit or rollback. `--lock-timeout 0` fails immediately when occupied; a finite non-negative timeout permits waiting. `plan` and export remain unlocked reads.
+The CLI acquires a MariaDB advisory lock before discovery and planning on `apply`, retaining it through commit or rollback. `--lock-timeout 0` fails immediately when occupied; a finite non-negative timeout permits waiting. Negative or non-finite values are usage errors, rejected before connecting. `plan` and export remain unlocked reads.
 
 The library opts in explicitly:
 

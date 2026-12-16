@@ -56,3 +56,11 @@ class TestExecutionLock(TestCase):
 		self.fake(release=0)
 		with self.assertRaises(ProvisioningError), execution_lock():
 			pass
+
+	def test_release_failure_is_raised_inside_an_outer_exception_handler(self):
+		self.fake(release=0)
+		try:
+			raise KeyError("handled by the caller")
+		except KeyError:
+			with self.assertRaises(ProvisioningError), execution_lock():
+				pass

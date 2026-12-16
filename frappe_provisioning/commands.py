@@ -1,7 +1,6 @@
 import os
-import sys
 import tempfile
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 
 import click
@@ -11,6 +10,7 @@ from frappe.commands import get_site, pass_context
 from frappe_provisioning import engine
 from frappe_provisioning.api import Provisioner, execution_lock, export_resources, format_json_report
 from frappe_provisioning.engine.json_values import dumps, loads
+from frappe_provisioning.engine.locking import validate_timeout
 from frappe_provisioning.engine.report import format_execution, format_plan
 from frappe_provisioning.engine.resource import ProvisioningError
 
@@ -34,13 +34,12 @@ def plan(context, output_format="text", include_values=False):
 		raise click.UsageError("--include-values requires --format json")
 	site = get_site(context)
 	frappe.init(site)
-	try:
-		frappe.connect()
-		result = engine.plan()
-	except ProvisioningError as e:
-		raise click.ClickException(str(e)) from e
-	finally:
-		preserve_cleanup(frappe.destroy)
+	with cleanup_after(frappe.destroy):
+		try:
+			frappe.connect()
+			result = engine.plan()
+		except ProvisioningError as e:
+			raise click.ClickException(str(e)) from e
 
 	click.echo(format_plan(result))
 	if result.violations:
@@ -48,7 +47,14 @@ def plan(context, output_format="text", include_values=False):
 
 
 @provisioning.command("apply")
-@click.option("--lock-timeout", type=float, default=0, show_default=True)
+@click.option(
+	"--lock-timeout",
+	type=float,
+	default=0,
+	show_default=True,
+	callback=lambda context, parameter, value: checked_timeout(value),
+	help="Seconds to wait for the execution lock; 0 fails immediately.",
+)
 @click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
 @click.option("--include-values", is_flag=True)
 @pass_context
@@ -62,32 +68,48 @@ def apply(context, output_format="text", include_values=False, lock_timeout=0):
 		raise click.UsageError("--include-values requires --format json")
 
 	state = {"provisioner": None}
-	try:
-		frappe.init(get_site(context))
-		frappe.connect()
-		result = apply_connected(state, lock_timeout)
-	except ProvisioningError as error:
-		preserve_cleanup(lambda: report_failure(state["provisioner"]))
-		raise click.ClickException(str(error)) from error
-	except BaseException:
-		preserve_cleanup(lambda: report_failure(state["provisioner"]))
-		raise
-	finally:
-		preserve_cleanup(frappe.destroy)
+	with cleanup_after(frappe.destroy):
+		try:
+			frappe.init(get_site(context))
+			frappe.connect()
+			result = apply_connected(state, lock_timeout)
+		except ProvisioningError as error:
+			preserve_cleanup(lambda: report_failure(state["provisioner"]), error)
+			raise click.ClickException(str(error)) from error
+		except BaseException as error:
+			preserve_cleanup(lambda: report_failure(state["provisioner"]), error)
+			raise
 
 	click.echo(format_plan(result))
 	if result.unstable:
 		raise SystemExit(1)
 
 
-def preserve_cleanup(action):
-	primary = sys.exception()
+def checked_timeout(value):
+	try:
+		return validate_timeout(value)
+	except ValueError as error:
+		raise click.BadParameter(str(error)) from error
+
+
+def preserve_cleanup(action, primary):
+	"""Run cleanup after `primary` without letting a cleanup failure replace it."""
 	try:
 		action()
 	except BaseException as cleanup_error:
-		if primary is None:
-			raise
 		primary.add_note("Cleanup failed: " + type(cleanup_error).__name__)
+
+
+@contextmanager
+def cleanup_after(action):
+	"""Run `action` on exit; a cleanup failure is raised only when the block succeeded."""
+	try:
+		yield
+	except BaseException as primary:
+		preserve_cleanup(action, primary)
+		raise
+	else:
+		action()
 
 
 def apply_connected(state, timeout):
@@ -97,8 +119,8 @@ def apply_connected(state, timeout):
 			result = state["provisioner"].apply()
 			frappe.db.commit()
 			return result
-		except BaseException:
-			preserve_cleanup(frappe.db.rollback)
+		except BaseException as error:
+			preserve_cleanup(frappe.db.rollback, error)
 			raise
 
 
@@ -144,6 +166,10 @@ def run_json(context, operation, *, include_values, lock_timeout=0):
 		)
 		error = error or report_error
 	click.echo(text)
+	if isinstance(error, ProvisioningError):
+		click.echo(f"Error: {error}", err=True)
+	elif error is not None:
+		click.echo(f"Error: {type(error).__name__}; native messages are omitted from JSON mode", err=True)
 	if error is not None or (
 		result is not None and (result.violations or result.final_violations or result.unstable)
 	):
@@ -174,11 +200,9 @@ def export(context, selection_path, policy, output, force):
 		selection = loads(selection_path.read_text(encoding="utf-8"))
 		with redirect_stdout(click.get_text_stream("stderr")):
 			frappe.init(get_site(context))
-			try:
+			with cleanup_after(frappe.destroy):
 				frappe.connect()
 				manifest = export_resources(selection, policy=policy)
-			finally:
-				preserve_cleanup(frappe.destroy)
 		text = dumps(manifest) + "\n"
 		if output is None:
 			click.echo(text, nl=False)

@@ -218,6 +218,27 @@ class TestCommands(TestCase):
 		self.assertIn("execution", report)
 		self.assertNotIn("private", result.stdout)
 
+	def test_json_errors_explain_engine_failures_on_stderr_only(self):
+		self.provisioner.apply.side_effect = ProvisioningError("manifest is invalid")
+		result = self.runner.invoke(provisioning, ["apply", "--format", "json"], obj=self.context)
+		self.assertEqual(result.exit_code, 1)
+		self.assertEqual(json.loads(result.stdout)["error"], {"type": "ProvisioningError"})
+		self.assertIn("manifest is invalid", result.stderr)
+		self.provisioner.apply.side_effect = RuntimeError("private native value")
+		result = self.runner.invoke(provisioning, ["apply", "--format", "json"], obj=self.context)
+		self.assertIn("RuntimeError", result.stderr)
+		self.assertNotIn("private", result.stdout + result.stderr)
+
+	def test_invalid_lock_timeout_is_a_usage_error_before_connecting(self):
+		for value in ("-1", "inf", "nan"):
+			for options in ([], ["--format", "json"]):
+				result = self.runner.invoke(
+					provisioning, ["apply", "--lock-timeout", value, *options], obj=self.context
+				)
+				self.assertEqual(result.exit_code, 2, result.output)
+				self.assertIn("lock timeout", result.output)
+		self.lifecycle["connect"].assert_not_called()
+
 
 class TestExportCommand(TestCase):
 	def test_stdout_is_one_manifest_and_does_not_control_transactions(self):
