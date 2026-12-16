@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.4.0](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.3.1...v0.4.0) (2026-12-16)
+
+
+### Features
+
+* **automation:** add JSON reports, schemas and execution locking ([e3f7518](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/e3f7518dc9f84298f863a1ef6f76563d1a132a16))
+* **export:** add explicit selection and handler export contract ([61a4417](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/61a4417e253d79ac72b17fb3ee22f44ff2954f55))
+* **export:** support explicit native configuration export ([74a822e](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/74a822ebb302b1937c199b236a5bd32f812af03c))
+* **handlers:** export native resources with permission checks ([f40992f](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/f40992f0bd5f47f9ad1a74fe1cc00e28d03a57e2))
+* **locking:** coordinate apply through explicit execution locks ([74894eb](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/74894eb6cf8ea101fc28fc33dec980b757626dfb))
+* **report:** add versioned JSON results for plan and apply ([341f913](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/341f913dd86776c1074fda9616be04b2ab74edb4))
+* **schema:** publish versioned provisioning schemas ([abd7490](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/abd7490d760881305083aea7603397d7b45f14cc))
+
+
+### Bug Fixes
+
+* **automation:** report JSON errors on stderr and harden lock cleanup ([a1284cc](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/a1284cc3f8b2effa6d2ede2f5dca0924c476e813))
+* **ci:** reject unsuccessful native JUnit reports ([860d05c](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/860d05c0eeb82d767a65f87e5a0d7ef078a0fddd))
+* **report:** redact schema defaults with uncertain credential types ([a289bba](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/a289bba9257ec459216f91247ce11169497c5f37))
+* **schema:** accept compatible partial custom field manifests ([7dcc5c6](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/7dcc5c6fe8174a7d813617dc31938c6caa2a4b05))
+
+
+### Documentation
+
+* **automation:** hold execution lock in embedded pipeline examples ([32057d4](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/32057d4ff0336a32cea9c98450f8c7c42653ed53))
+* **contributing:** define branch names and prohibit AI prefixes ([0cd6001](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/0cd60016cfcf6263b6dd7140a7642cede751d2f7))
+
 ## [0.3.1](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.3.0...v0.3.1) (2026-12-15)
 
 
