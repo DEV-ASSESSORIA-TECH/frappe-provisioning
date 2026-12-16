@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.6.0](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.5.0...v0.6.0) (2026-12-16)
+
+
+### Features
+
+* **sources:** provision manifests from external directories ([1cceed4](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/1cceed4fd36cf70f9565f9be516efb8e93617adc))
+* **sources:** provision manifests from external directories ([c079346](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/c0793467cfd6b3a96cff6c7668d9bd392ebadd09))
+
+
+### Bug Fixes
+
+* **sources:** require consumed configuration to be tracked ([2da9400](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/2da9400f31557e5d6d32878483a4db7371994dd4))
+* **sources:** validate groups only for selected consumers ([0e5231b](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/0e5231b9d8a9de0a73fd878c0e6452b06a5fcbb4))
+
+
+### Documentation
+
+* **roadmap:** confirm reviewed features and remove unused public placeholder ([f5f7621](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/f5f7621867dc0037556ab2f5e9ddadb298124154))
+
 ## [0.5.0](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.4.0...v0.5.0) (2026-12-16)
 
 
