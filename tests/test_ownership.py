@@ -179,3 +179,18 @@ class TestOwnership(TestCase):
 		self.handler.store["setting"] = {"name": "setting", "label": "desired"}
 		with self.assertRaises(ProvisioningError):
 			self.provisioner.recover("consumer:setting", dry_run=False)
+
+	def test_settlement_failure_does_not_make_pending_claims_look_owned(self):
+		self.provisioner.apply()
+		self.store.finish = Mock(side_effect=RuntimeError("state unavailable"))
+		with self.assertRaises(RuntimeError):
+			self.db.after_commit.run()
+		self.assertTrue(self.provisioner.plan().violations)
+
+	def test_lock_must_remain_held_through_settlement(self):
+		self.provisioner.apply()
+		self.lock.side_effect = ProvisioningError("lock released too early")
+		with self.assertRaisesRegex(ProvisioningError, "too early"):
+			self.db.after_commit.run()
+		self.lock.side_effect = None
+		self.assertTrue(self.provisioner.plan().violations)

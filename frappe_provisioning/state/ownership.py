@@ -116,6 +116,8 @@ class OwnershipExecution:
 	def settle(self, outcome):
 		if self.closed:
 			return
+		self.succeeded = False
+		require_lock()
 		results = {}
 		for resource_id, (resource, before) in self.resources.items():
 			current = identity(self.handlers[resource.type], resource)
