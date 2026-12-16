@@ -4,10 +4,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from scripts.ci_plan import GROUPS, changes, domains, identity, make_plan
+from scripts.ci_plan import GROUPS, RELEASE_BRANCH, changes, domains, identity, make_plan
 
 
-class TestContentPlan(TestCase):
+class GitRepositoryTestCase(TestCase):
 	def setUp(self):
 		self.temp = self.enterContext(TemporaryDirectory())
 		previous = os.getcwd()
@@ -33,6 +33,8 @@ class TestContentPlan(TestCase):
 		self.run_git("commit", "-qm", "test")
 		return self.run_git("rev-parse", "HEAD")
 
+
+class TestContentPlan(GitRepositoryTestCase):
 	def test_docs_do_not_change_code_fingerprints(self):
 		before = identity()
 		self.write("docs/index.md", "second")
@@ -124,3 +126,69 @@ class TestContentPlan(TestCase):
 				before["fingerprints"][group] == after["fingerprints"][group],
 				group not in {"docs", "linters"},
 			)
+
+
+class TestReleasePullRequestPlan(GitRepositoryTestCase):
+	repository = "owner/repo"
+
+	def setUp(self):
+		super().setUp()
+		self.write("frappe_provisioning/__init__.py", '"""App."""\n\n__version__ = "0.3.1"\n')
+		self.write(".release-please-manifest.json", '{\n  ".": "0.3.1"\n}\n')
+		self.write("CHANGELOG.md", "# Changelog\n")
+		self.base = self.commit()
+
+	def release(self, version="0.4.0"):
+		self.write("frappe_provisioning/__init__.py", f'"""App."""\n\n__version__ = "{version}"\n')
+		self.write(".release-please-manifest.json", f'{{\n  ".": "{version}"\n}}\n')
+		self.write("CHANGELOG.md", f"# Changelog\n\n## {version}\n")
+
+	def plan(self, *, head_ref=RELEASE_BRANCH, head_repository=repository, event="pull_request", force=False):
+		return make_plan(
+			self.base,
+			force=force,
+			event=event,
+			head_ref=head_ref,
+			head_repository=head_repository,
+			repository=self.repository,
+		)
+
+	def test_release_metadata_pull_request_skips_every_group(self):
+		self.release()
+		self.commit()
+		plan = self.plan()
+		self.assertTrue(plan["release_only"])
+		self.assertFalse(any(group["run"] for group in plan["groups"].values()))
+
+	def test_other_branches_forks_pushes_and_forced_runs_validate_release_content(self):
+		self.release()
+		self.commit()
+		for options in (
+			{"head_ref": "feat/release"},
+			{"head_repository": "fork/repo"},
+			{"head_repository": None},
+			{"event": "push"},
+			{"force": True},
+		):
+			with self.subTest(**options):
+				plan = self.plan(**options)
+				self.assertNotIn("release_only", plan)
+				self.assertTrue(any(group["run"] for group in plan["groups"].values()))
+
+	def test_release_branch_with_other_changes_runs_affected_groups(self):
+		for path, content in (
+			("frappe_provisioning/__init__.py", '"""App."""\n\n__version__ = "0.4.0"\nimport os\n'),
+			("frappe_provisioning/__init__.py", '"""Changed."""\n\n__version__ = "0.4.0"\n'),
+			(".release-please-manifest.json", '{".": "0.4.0", "other": "1"}'),
+			(".release-please-manifest.json", "not json"),
+			("frappe_provisioning/api.py", "changed = True\n"),
+			("pyproject.toml", "changed = true\n"),
+		):
+			with self.subTest(path=path, content=content):
+				self.run_git("checkout", "-q", "-B", "candidate", self.base)
+				self.release()
+				self.write(path, content)
+				self.commit()
+				plan = self.plan()
+				self.assertNotIn("release_only", plan)
+				self.assertTrue(plan["groups"]["linters"]["run"])

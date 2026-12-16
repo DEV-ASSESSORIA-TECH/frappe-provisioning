@@ -183,6 +183,22 @@ class TestVerifiedOrigins(TestCase):
 		self.assertEqual(set(failed), set(GROUPS))
 		self.assertFalse(record["origins"])
 
+	def test_aggregate_accepts_release_metadata_skips_only_for_pull_requests(self):
+		current = {"sha": "commit", "tree": "tree", "fingerprints": self.api.hashes}
+		results = {g: {"result": "skipped"} for g in GROUPS}
+		results["changes"] = {"result": "success"}
+		for event, expected in (("pull_request", set()), ("push", set(GROUPS))):
+			plan = {
+				**current,
+				"event": event,
+				"release_only": True,
+				"groups": {g: {"run": False} for g in GROUPS},
+			}
+			with patch("scripts.ci_evidence.identity", return_value=current):
+				record, failed = collect(plan, results, self.api, 43, 1)
+			self.assertEqual(set(failed), expected)
+			self.assertFalse(record["origins"])
+
 	def test_aggregate_records_only_actual_successes(self):
 		current = {"sha": "commit", "tree": "tree", "fingerprints": self.api.hashes}
 		plan = {**current, "event": "push", "groups": {g: {"run": True} for g in GROUPS}}
