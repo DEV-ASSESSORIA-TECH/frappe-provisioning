@@ -2,7 +2,7 @@
 
 import re
 from abc import ABC, abstractmethod
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from frappe_provisioning.engine.json_values import dumps, loads
@@ -35,8 +35,35 @@ SUMMARY_FIELDS = (
 )
 
 
-def utc_now():
-	return datetime.now(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
+def utc_now(moment=None):
+	moment = moment or datetime.now(UTC)
+	return moment.isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
+def retention_cutoff(days):
+	"""Return the started_at bound for runs older than `days` whole days."""
+	if type(days) is not int or days < 1:
+		raise ProvisioningError("history retention must be a whole number of days, at least 1")
+	return utc_now(datetime.now(UTC) - timedelta(days=days))
+
+
+def check_cutoff(before):
+	if not isinstance(before, str) or not re.fullmatch(
+		r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z", before
+	):
+		raise ProvisioningError("history prune bound must be a UTC timestamp")
+	return before
+
+
+def prune_result(before, runs, events, applied):
+	return {
+		"format_version": 1,
+		"operation": "history_prune",
+		"before": before,
+		"runs": runs,
+		"events": events,
+		"applied": applied,
+	}
 
 
 def check_run_id(run_id):
@@ -170,3 +197,9 @@ class HistoryStore(ABC):
 	@abstractmethod
 	def get_run(self, run_id, *, limit=100, after=0):
 		"""Return a versioned run detail and an event page; reads never recover runs."""
+
+	def prune_runs(self, *, before, dry_run=True):
+		"""Count or delete settled runs started before `before`; pending runs are always kept.
+
+		Optional so existing history backends stay compatible; unsupported backends refuse explicitly."""
+		raise ProvisioningError("history backend does not support pruning")

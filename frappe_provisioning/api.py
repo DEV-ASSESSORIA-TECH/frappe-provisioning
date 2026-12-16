@@ -60,6 +60,7 @@ class Provisioner:
 			raise ProvisioningError("store must implement StateStore")
 		self.store = store
 		self._ownership_run = None
+		self._journal = None
 		self.last_run_id: str | None = None
 		self.last_plan: Plan | None = None
 		self.manifests = tuple(manifests)
@@ -117,6 +118,7 @@ class Provisioner:
 		"""Apply a fresh plan; resource transactions remain caller-owned."""
 		self.last_plan = None
 		self.last_run_id = None
+		self._journal = None
 		if self.store is None:
 			result = self.plan()
 			self.last_plan = result
@@ -130,6 +132,7 @@ class Provisioner:
 			self.store, "apply", [source.app for source in self.manifests if source.paths]
 		)
 		self.last_run_id = journal.run_id if journal else None
+		self._journal = journal
 		observer = None
 		try:
 			result = self.plan()
@@ -174,7 +177,9 @@ class Provisioner:
 	def settlement_error(self):
 		"""Return a state settlement failure observed after the caller's commit, if any."""
 		run = self._ownership_run
-		return run.settlement_error if run is not None else None
+		if run is not None and run.settlement_error is not None:
+			return run.settlement_error
+		return self._journal.settlement_error if self._journal is not None else None
 
 	def adoption_candidates(self):
 		"""Return app:ID references whose existing managed records only await a first adoption."""

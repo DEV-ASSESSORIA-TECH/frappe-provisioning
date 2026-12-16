@@ -6,7 +6,7 @@ from frappe_provisioning.engine.json_report import format_json_report
 from frappe_provisioning.engine.json_values import loads
 from frappe_provisioning.engine.planner import ExecutionState, Plan
 from frappe_provisioning.engine.resource import ProvisioningError
-from frappe_provisioning.state.history import HistoryStore, new_record, utc_now
+from frappe_provisioning.state.history import HistoryStore, new_record, retention_cutoff, utc_now
 
 
 class RunJournal:
@@ -18,6 +18,7 @@ class RunJournal:
 		self.schema_attempted = False
 		self.primary_error = None
 		self._settled = False
+		self.settlement_error = None
 		self._on_close = on_close or (lambda: None)
 		store.start_run(self.record)
 
@@ -87,6 +88,10 @@ class RunJournal:
 		try:
 			self.transaction(outcome)
 		except BaseException as cleanup_error:
+			if outcome == "commit" and isinstance(cleanup_error, Exception):
+				# The commit is already durable; keep the failure instead of raising it from commit().
+				self.settlement_error = cleanup_error
+				return
 			if self.primary_error is None or active is not self.primary_error:
 				raise
 			self.primary_error.add_note("History settlement failed: " + type(cleanup_error).__name__)
@@ -126,6 +131,9 @@ def begin_journal(store, operation, consumers):
 			store.append_event(
 				record["run_id"], "interrupted", {"transaction_outcome": "unknown"}, updates=updates
 			)
+	if (days := frappe.conf.get("provisioning_history_retention_days")) is not None:
+		# Opt-in retention runs only under the execution lock, before the new run is recorded.
+		store.prune_runs(before=retention_cutoff(days), dry_run=False)
 	journal = RunJournal(
 		store, operation, consumers, frappe.session.user, on_close=lambda: active.pop(journal.run_id, None)
 	)

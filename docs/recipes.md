@@ -246,3 +246,11 @@ bench --site SITE provisioning history show RUN_ID --limit 100 --after 0 --forma
 
 Use the returned `next_cursor` with `list --before`, and `next_event_cursor` with `show --after`. Text is the default. JSON contains a single versioned document, including handled read errors; native error messages are excluded. See the [history contract](api.md#history-storage-capability) for backend capabilities and transaction outcomes.
 
+Count, then delete, settled runs older than 90 days; pending runs are kept:
+
+```bash
+bench --site SITE provisioning history prune --older-than-days 90
+bench --site SITE provisioning history prune --older-than-days 90 --apply
+```
+
+Set `provisioning_history_retention_days` in the site configuration to apply the same retention automatically on each confirmed operation. See [history retention](api.md#history-retention).

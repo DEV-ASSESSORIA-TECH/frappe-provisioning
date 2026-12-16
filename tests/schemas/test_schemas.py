@@ -182,6 +182,14 @@ class TestHistorySchema(TestCase):
 				"status": "error",
 				"error": {"type": "PermissionError"},
 			},
+			{
+				"format_version": 1,
+				"operation": "history_prune",
+				"before": "2026-01-01T00:00:00.000000Z",
+				"runs": 2,
+				"events": 7,
+				"applied": False,
+			},
 		]
 		schema = get_schema("history")
 		Draft202012Validator.check_schema(schema)

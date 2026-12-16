@@ -9,13 +9,17 @@ from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.state import Claim, StateStore, check_reservation, digest
 from frappe_provisioning.state.history import (
 	HistoryStore,
+	check_cutoff,
 	check_event,
 	check_page,
 	check_run_id,
 	check_start,
+	prune_result,
 	summary,
 	utc_now,
 )
+
+PRUNE_CHUNK = 500
 
 DOCTYPE = "Provisioning Ownership"
 
@@ -324,6 +328,53 @@ class FrappeStateStore(StateStore, HistoryStore):
 			}
 
 		return self._call(list_page)
+
+	def prune_runs(self, *, before, dry_run=True):
+		check_cutoff(before)
+		if type(dry_run) is not bool:
+			raise ProvisioningError("dry_run must be a boolean")
+		settled = [["transaction_outcome", "!=", "pending"], ["started_at", "<", before]]
+
+		def access(frappe):
+			self._history_access(frappe)
+			for doctype in ("Provisioning Run", "Provisioning Run Event"):
+				frappe.has_permission(doctype, "delete", throw=True)
+
+		def count(frappe):
+			access(frappe)
+			runs = frappe.db.count("Provisioning Run", settled)
+			events = frappe.db.sql(
+				"SELECT COUNT(*) FROM `tabProvisioning Run Event` e JOIN `tabProvisioning Run` r"
+				" ON e.run_id=r.name WHERE r.transaction_outcome!='pending' AND r.started_at<%s",
+				(before,),
+			)[0][0]
+			return runs, events
+
+		def chunk(frappe):
+			access(frappe)
+			names = frappe.get_all(
+				"Provisioning Run",
+				filters=settled,
+				pluck="name",
+				order_by="started_at asc,name asc",
+				limit_page_length=PRUNE_CHUNK,
+			)
+			if not names:
+				return 0, 0
+			events = frappe.db.count("Provisioning Run Event", {"run_id": ["in", names]})
+			frappe.db.delete("Provisioning Run Event", {"run_id": ["in", names]})
+			frappe.db.delete("Provisioning Run", {"name": ["in", names]})
+			return len(names), events
+
+		if dry_run:
+			return prune_result(before, *self._call(count), False)
+		runs = events = 0
+		# Bounded independent transactions; each removes whole runs with their events.
+		while True:
+			removed, removed_events = self._call(chunk, write=True)
+			runs, events = runs + removed, events + removed_events
+			if removed < PRUNE_CHUNK:
+				return prune_result(before, runs, events, True)
 
 	def get_run(self, run_id, *, limit=100, after=0):
 		check_run_id(run_id)

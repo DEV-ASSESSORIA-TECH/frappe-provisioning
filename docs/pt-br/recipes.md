@@ -246,3 +246,11 @@ bench --site SITE provisioning history show RUN_ID --limit 100 --after 0 --forma
 
 Use `next_cursor` com `list --before`, e `next_event_cursor` com `show --after`. Texto é o padrão. JSON contém um único documento versionado, inclusive nas falhas tratadas de consulta; mensagens nativas são omitidas. Consulte o [contrato de histórico](api.md) para capacidades dos backends e resultados transacionais.
 
+Conte e depois remova as execuções finalizadas com mais de 90 dias; as pendentes são mantidas:
+
+```bash
+bench --site SITE provisioning history prune --older-than-days 90
+bench --site SITE provisioning history prune --older-than-days 90 --apply
+```
+
+Configure `provisioning_history_retention_days` no site para aplicar a mesma retenção automaticamente a cada operação confirmada. Consulte [retenção do histórico](api.md#retencao-do-historico).

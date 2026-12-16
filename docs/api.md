@@ -191,3 +191,8 @@ if provisioner.history_enabled:
 
 Queries return versioned dictionaries validated by `get_schema("history")`. `list_runs` uses `before=page["next_cursor"]`; `get_run` uses `after=detail["next_event_cursor"]`. Limits are 1–200; stop when the cursor is `None`. The native store restricts reads to authorized System Managers. Reports always omit field values, selector values, SQL, tracebacks and native exception messages; enabling values in a CLI report does not enable them in persistent history. Actor names and declaration references remain operational metadata and should be access-controlled.
 
+### History retention
+
+History grows with every confirmed apply, adoption and recovery, including applies without changes. `history.prune_runs(before=..., dry_run=True)` counts runs started before a UTC timestamp (`retention_cutoff(days)` builds one) and deletes them with `dry_run=False`, together with their events. Runs whose transaction outcome is still `pending` are never removed. The native store requires delete permission on both history DocTypes, granted to System Manager, and deletes in bounded independent transactions.
+
+Set `provisioning_history_retention_days` (a whole number, at least 1) in the site configuration to prune automatically: each confirmed apply, adoption or recovery removes older settled runs under the execution lock before recording its own run. Retention is off by default. A backend without `prune_runs()` keeps working until retention is configured, then fails explicitly.

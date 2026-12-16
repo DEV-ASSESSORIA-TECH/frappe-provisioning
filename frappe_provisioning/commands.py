@@ -308,6 +308,24 @@ def history_show(context, run_id, limit, after, output_format):
 	return read_history(context, "show", output_format, run_id=run_id, limit=limit, after=after)
 
 
+@history.command("prune")
+@click.option(
+	"--older-than-days",
+	"days",
+	type=click.IntRange(min=1),
+	required=True,
+	help="Remove settled runs started more than this many days ago.",
+)
+@click.option("--apply", "confirm", is_flag=True, help="Delete; the default is a read-only count.")
+@click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
+@pass_context
+def history_prune(context, days, confirm, output_format):
+	"""Count or delete old settled runs and their events; pending runs are always kept."""
+	from frappe_provisioning.state.history import retention_cutoff
+
+	return read_history(context, "prune", output_format, before=retention_cutoff(days), dry_run=not confirm)
+
+
 def read_history(context, action, output_format, **options):
 	from frappe_provisioning.state.frappe_store import configured_store
 	from frappe_provisioning.state.history import HistoryStore
@@ -322,7 +340,10 @@ def read_history(context, action, output_format, **options):
 				store = configured_store()
 				if not isinstance(store, HistoryStore):
 					raise ProvisioningError("configured state store does not support execution history")
-				result = store.list_runs(**options) if action == "list" else store.get_run(**options)
+				operation = {"list": store.list_runs, "show": store.get_run, "prune": store.prune_runs}[
+					action
+				]
+				result = operation(**options)
 		except Exception as primary:
 			error = primary
 	if error is not None:
@@ -337,10 +358,17 @@ def read_history(context, action, output_format, **options):
 					}
 				)
 			)
-		click.echo("History read failed: " + type(error).__name__, err=True)
+		click.echo(
+			f"History {'prune' if action == 'prune' else 'read'} failed: " + type(error).__name__, err=True
+		)
 		raise SystemExit(1)
 	if output_format == "json":
 		click.echo(dumps(result))
+	elif action == "prune":
+		verb = "Deleted" if result["applied"] else "Would delete"
+		click.echo(
+			f"{verb} {result['runs']} runs and {result['events']} events started before {result['before']}"
+		)
 	elif action == "list":
 		for run in result["runs"]:
 			click.echo(f"{run['run_id']}  {run['operation']}  {run['status']}  {run['transaction_outcome']}")

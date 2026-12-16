@@ -442,3 +442,33 @@ class TestHistoryCommands(TestCase):
 			self.assertEqual(result.exit_code, 1)
 			self.assertEqual(json.loads(result.stdout)["error"], {"type": "PermissionError"})
 			self.assertNotIn("private native message", result.output)
+
+	def test_history_prune_previews_by_default_and_deletes_only_when_confirmed(self):
+		from unittest.mock import create_autospec
+
+		from frappe_provisioning.state.history import HistoryStore, prune_result
+
+		store = create_autospec(HistoryStore, instance=True)
+		store.prune_runs.side_effect = lambda *, before, dry_run: prune_result(before, 3, 9, not dry_run)
+		with (
+			patch("frappe_provisioning.state.frappe_store.configured_store", return_value=store),
+			patch("frappe_provisioning.commands.frappe.init"),
+			patch("frappe_provisioning.commands.frappe.connect"),
+			patch("frappe_provisioning.commands.frappe.destroy"),
+		):
+			runner = CliRunner()
+			context = frappe._dict(sites=["disposable_test"], profile=False)
+			result = runner.invoke(provisioning, ["history", "prune", "--older-than-days", "30"], obj=context)
+			self.assertEqual(result.exit_code, 0, result.output)
+			self.assertIn("Would delete 3 runs and 9 events", result.stdout)
+			self.assertTrue(store.prune_runs.call_args.kwargs["dry_run"])
+			result = runner.invoke(
+				provisioning,
+				["history", "prune", "--older-than-days", "30", "--apply", "--format", "json"],
+				obj=context,
+			)
+			self.assertEqual(result.exit_code, 0, result.output)
+			self.assertTrue(json.loads(result.stdout)["applied"])
+			self.assertFalse(store.prune_runs.call_args.kwargs["dry_run"])
+			result = runner.invoke(provisioning, ["history", "prune", "--older-than-days", "0"], obj=context)
+			self.assertEqual(result.exit_code, 2)

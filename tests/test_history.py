@@ -98,6 +98,7 @@ class TestJournal(TestCase):
 			db=SimpleNamespace(_conn=object()),
 			local=SimpleNamespace(),
 			session=SimpleNamespace(user="Administrator"),
+			conf={},
 		)
 		with patch.dict("sys.modules", {"frappe": runtime}):
 			journal = begin_journal(store, "apply", ["consumer"])
@@ -128,3 +129,59 @@ class TestJournal(TestCase):
 		closed.assert_called_once()
 		with self.assertRaises(ValueError):
 			journal.settle_callback("rollback")
+
+	def test_retention_is_opt_in_and_prunes_before_recording_the_new_run(self):
+		from frappe_provisioning.state.journal import begin_journal
+
+		for conf, pruned in (({}, False), ({"provisioning_history_retention_days": 30}, True)):
+			store = self.store()
+			store.pending_runs.return_value = []
+			calls = []
+			store.prune_runs.side_effect = lambda **options: calls.append("prune")
+			store.start_run.side_effect = lambda record: calls.append("start")
+			runtime = SimpleNamespace(
+				db=SimpleNamespace(_conn=object()),
+				local=SimpleNamespace(),
+				session=SimpleNamespace(user="Administrator"),
+				conf=conf,
+			)
+			with patch.dict("sys.modules", {"frappe": runtime}):
+				begin_journal(store, "apply", ["consumer"]).close()
+			self.assertEqual(calls, ["prune", "start"] if pruned else ["start"])
+			if pruned:
+				self.assertFalse(store.prune_runs.call_args.kwargs["dry_run"])
+		runtime.conf = {"provisioning_history_retention_days": 0}
+		with patch.dict("sys.modules", {"frappe": runtime}), self.assertRaises(ProvisioningError):
+			begin_journal(store, "apply", ["consumer"])
+
+	def test_history_settlement_after_commit_is_kept_instead_of_raised(self):
+		from frappe_provisioning.state.journal import RunJournal
+
+		store = self.store()
+		closed = Mock()
+		journal = RunJournal(store, "apply", ["consumer"], "Administrator", on_close=closed)
+		error = ValueError("private backend failure")
+		store.append_event.side_effect = error
+		journal.settle_callback("commit")
+		self.assertIs(journal.settlement_error, error)
+		closed.assert_called_once()
+
+
+class TestRetentionContract(TestCase):
+	def test_bounds_are_validated_and_pruning_is_optional_for_backends(self):
+		from frappe_provisioning.state.history import HistoryStore, check_cutoff, retention_cutoff
+
+		cutoff = retention_cutoff(30)
+		self.assertEqual(check_cutoff(cutoff), cutoff)
+		for days in (0, -1, 1.5, True, "30"):
+			with self.assertRaises(ProvisioningError):
+				retention_cutoff(days)
+		for before in ("2026-01-01", "2026-01-01T00:00:00Z", "' OR 1=1 --", None):
+			with self.assertRaises(ProvisioningError):
+				check_cutoff(before)
+
+		class Minimal(HistoryStore):
+			start_run = append_event = pending_runs = list_runs = get_run = lambda self, *a, **k: None
+
+		with self.assertRaisesRegex(ProvisioningError, "does not support pruning"):
+			Minimal().prune_runs(before=cutoff)

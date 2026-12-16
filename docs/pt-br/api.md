@@ -191,3 +191,8 @@ if provisioner.history_enabled:
 
 As consultas retornam dicionários versionados validados por `get_schema("history")`. `list_runs` usa `before=page["next_cursor"]`; `get_run` usa `after=detail["next_event_cursor"]`. Limites: 1–200; encerre quando o cursor for `None`. O backend nativo restringe leituras a System Managers autorizados. Relatórios sempre omitem valores de campos, valores de seletores, SQL, tracebacks e mensagens nativas; habilitar valores no relatório do CLI não os habilita no histórico. Nomes de usuários e referências declarativas continuam sendo metadados operacionais com acesso restrito.
 
+### Retenção do histórico
+
+O histórico cresce a cada apply, adoção e recuperação confirmados, inclusive applies sem alterações. `history.prune_runs(before=..., dry_run=True)` conta as execuções iniciadas antes de um instante UTC (`retention_cutoff(days)` gera um) e as remove com `dry_run=False`, junto com seus eventos. Execuções cujo resultado transacional ainda é `pending` nunca são removidas. O backend nativo exige permissão de exclusão nos dois DocTypes de histórico, concedida a System Manager, e remove em transações independentes e limitadas.
+
+Configure `provisioning_history_retention_days` (número inteiro, no mínimo 1) no site para limpar automaticamente: cada apply, adoção ou recuperação confirmados remove execuções finalizadas mais antigas sob o lock de execução, antes de registrar a própria execução. A retenção começa desativada. Um backend sem `prune_runs()` continua funcionando até a retenção ser configurada; a partir daí, falha explicitamente.
