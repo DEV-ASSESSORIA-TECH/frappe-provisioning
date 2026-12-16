@@ -67,7 +67,7 @@ plan = engine.apply()  # plans and applies; the caller commits
 
 - **Ordem.** O grafo completo de dependências é validado antes das leituras dos handlers. Dependências têm precedência; entre recursos disponíveis, o desempate utiliza `order` do handler, tipo e posição da declaração. Consultar [dependências nos manifests](manifest-format.md#ids-de-recursos-e-dependencias).
 - **Violações bloqueiam.** Um plano com qualquer violação não aplica alterações.
-- **Transações.** O motor não chama commit nem rollback. Operações nativas de schema podem confirmar transações; consultar [diagnóstico de execução](api.md#diagnostico-de-execucao) para falhas parciais e limites do rollback no CLI.
+- **Transações.** O motor não chama commit nem rollback na conexão do consumidor. Backends habilitados controlam transações separadas de estado. Operações nativas de schema podem confirmar transações; consultar [diagnóstico de execução](api.md#diagnostico-de-execucao) para falhas parciais e limites do rollback no CLI.
 - **Verificação de estabilidade.** Consultar [verificação final das políticas](#verificacao-final-das-politicas) para verificações após a aplicação e comportamento do CLI nas falhas.
 - **Conexões.** A CLI encerra seu contexto mesmo quando a conexão falha; o rollback ocorre somente após uma conexão bem-sucedida.
 - **Idempotência.** Aplicar um plano estável e planejar novamente resulta em um plano sem escritas.

@@ -161,7 +161,7 @@ Ownership belongs to `Source.app` and covers the whole parent record and its chi
 
 The library requires `execution_lock()` before tracked apply reads and through the caller's commit/rollback. Planning never writes state. The CLI supplies that boundary automatically. Native transaction callbacks reconcile reservations after commit/rollback, accounting for DDL that persisted earlier writes. Failed batches and interrupted attempts remain unresolved; explicit administrative adoption is required when ownership cannot be proven. The persistent backend does not commit the consumer connection.
 
-External handlers opt into `ownership_identity(spec)` and `check_adoption(spec)`; they remain compatible without a store. Identities must include a stable logical digest, a physical digest when present, and an incarnation token that changes if the record is replaced. Declaration IDs and file paths are not ownership keys.
+External handlers opt into `ownership_identity(spec)`, `check_adoption(spec)` and `check_recovery(spec)`; they remain compatible without a store. Identities must include a stable logical digest, a physical digest when present, and an incarnation token that changes if the record is replaced. Declaration IDs and file paths are not ownership keys.
 
 When the future physical name is known, the identity also supplies a candidate digest so an absent record cannot be recreated over another consumer’s retained ownership.
 

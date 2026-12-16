@@ -67,7 +67,7 @@ plan = engine.apply()  # plans and applies; the caller commits
 
 - **Order.** The complete dependency graph is validated before handler reads. Dependencies take precedence; ready resources use handler `order`, type and declaration position as tie-breakers. See [manifest dependencies](manifest-format.md#resource-ids-and-dependencies).
 - **Violations block.** A plan with any violation applies nothing.
-- **Transactions.** The engine does not call commit or rollback. Native schema operations can commit; see [execution diagnostics](api.md#execution-diagnostics) for partial failures and CLI rollback limits.
+- **Transactions.** The engine does not call commit or rollback on the consumer connection. Enabled state backends own separate state transactions. Native schema operations can commit; see [execution diagnostics](api.md#execution-diagnostics) for partial failures and CLI rollback limits.
 - **Stability check.** See [final policy verification](#final-policy-verification) for post-apply checks and CLI failure behavior.
 - **Connections.** The CLI closes its context even when connection setup fails; rollback runs only after a successful connection.
 - **Idempotence.** Applying a stable plan, then planning again, gives a plan with no writes.

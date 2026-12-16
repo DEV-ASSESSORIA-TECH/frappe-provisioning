@@ -112,3 +112,7 @@ Sem armazenamento explícito, `managed` atualiza registros correspondentes sem r
 | Drift — divergência                         | Diferença entre um manifest e o site.                                                                                                          |
 
 No código, utilize os termos em inglês, sem sinônimos. Adicione termos à fonte em inglês antes de utilizá-los no código.
+
+## Ownership cooperativo
+
+As verificações se aplicam a chamadas que usam o mesmo armazenamento habilitado. Formulários nativos, escritores externos e `store=None` explícito mantêm comportamento nativo ou legado. Ownership complementa permissões nativas; não é uma fronteira de controle de acesso.
