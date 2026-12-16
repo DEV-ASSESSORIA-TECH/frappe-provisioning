@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -14,17 +15,23 @@ MANIFEST_ATTRIBUTES = {"$schema", "policy", "resources"}
 
 @dataclass(frozen=True)
 class ManifestSource:
-	"""A consumer namespace, permitted package root and relative manifest paths."""
+	"""A consumer namespace, permitted package root and relative manifest paths.
+
+	With `recursive`, directories include `*.json` files in visible subdirectories too.
+	"""
 
 	app: str
 	root: Path
 	paths: tuple[str, ...]
+	recursive: bool = False
 
 	def __post_init__(self):
 		if not isinstance(self.app, str) or not self.app.strip():
 			raise ProvisioningError("manifest source app must be a non-empty string")
 		if not isinstance(self.paths, (list, tuple)):
 			raise ProvisioningError("manifest source paths must be a list or tuple")
+		if not isinstance(self.recursive, bool):
+			raise ProvisioningError("manifest source recursive must be a boolean")
 		object.__setattr__(self, "root", Path(self.root).resolve())
 		object.__setattr__(self, "paths", tuple(self.paths))
 
@@ -38,7 +45,7 @@ def source_files(source: ManifestSource) -> list[Path]:
 		if not path.is_relative_to(source.root):
 			raise ProvisioningError(f"manifest path '{entry}' declared by '{source.app}' is outside the app")
 		if path.is_dir():
-			for file in sorted(path.glob("*.json")):
+			for file in tree_files(path) if source.recursive else sorted(path.glob("*.json")):
 				checked_file(file, source.root, source.app)
 				files.append(file)
 		elif path.is_file():
@@ -46,6 +53,19 @@ def source_files(source: ManifestSource) -> list[Path]:
 		else:
 			raise ProvisioningError(f"manifest path '{entry}' declared by '{source.app}' does not exist")
 	return files
+
+
+def tree_files(directory: Path) -> list[Path]:
+	"""Return visible `*.json` files below `directory`, ordered by relative path.
+
+	Hidden entries (names starting with a dot) are skipped and directory links are not followed.
+	"""
+	found = []
+	for current, directories, names in os.walk(directory):
+		directories[:] = [name for name in directories if not name.startswith(".")]
+		base = Path(current)
+		found.extend(base / name for name in names if name.endswith(".json") and not name.startswith("."))
+	return sorted(found, key=lambda file: file.relative_to(directory).parts)
 
 
 def get_manifest_files() -> list[tuple[str, Path]]:

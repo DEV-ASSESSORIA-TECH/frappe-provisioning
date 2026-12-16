@@ -10,6 +10,7 @@ These manifests use native handlers. Register the manifest directory as in the [
 - [Configure a Single](#configure-a-single)
 - [Merge a child table](#merge-a-child-table)
 - [Scope an embedded invocation](#scope-an-embedded-invocation)
+- [Provision from a configuration repository](#provision-from-a-configuration-repository)
 
 </div>
 
@@ -172,6 +173,53 @@ Only selected installed consumers contribute manifests, handlers and admission. 
 <p class="admonition-title">Expected result</p>
 
 `plan()` considers only selected apps and performs no site writes.
+
+</div>
+
+## Provision from a configuration repository
+
+**When to use:** Keep an environment's configuration in its own repository instead of a consumer app.
+
+Check out the repository on the server, for example at `/srv/provisioning/production`, with a descriptor at its root:
+
+```json title="/srv/provisioning/production/provisioning.json"
+{
+	"format_version": 1,
+	"name": "production",
+	"groups": [{"path": "core"}],
+	"document_doctypes": ["Role"]
+}
+```
+
+```json title="/srv/provisioning/production/core/roles/reviewer.json"
+{
+	"policy": "default",
+	"resources": [
+		{
+			"type": "document",
+			"id": "role-reviewer",
+			"spec": {
+				"doctype": "Role",
+				"identity": {"fields": {"role_name": "Document Reviewer"}},
+				"fields": {"desk_access": 1}
+			}
+		}
+	]
+}
+```
+
+List the directory on the site, inspect it, then plan:
+
+```bash
+bench --site <site> set-config -p provisioning_sources '[{"path": "/srv/provisioning/production"}]'
+bench --site <site> provisioning sources
+bench --site <site> provisioning plan
+```
+
+<div class="admonition success" markdown>
+<p class="admonition-title">Expected result</p>
+
+`sources` lists `core: 1 manifest(s)` and the checked-out commit. The plan starts with the source line and creates the Role, declared at `production:core/roles/reviewer.json#0`. See [external sources](external-sources.md) for groups, app requirements and conventions.
 
 </div>
 

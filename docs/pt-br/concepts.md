@@ -68,7 +68,7 @@ flowchart LR
 
 Antes de escrever, `apply()` recalcula o plano. Ao final, relê os recursos para verificar políticas e detectar instabilidade.
 
-O consumidor declara manifests e handlers por hooks ou fontes explícitas. O modo incorporado escolhe quando chamar a API; o adaptador Frappe lê apenas os consumidores instalados selecionados.
+O consumidor declara manifests e handlers por hooks ou fontes explícitas. Um site também pode listar [fontes externas](external-sources.md): diretórios de manifests fora de qualquer app, como um repositório de configuração. O modo incorporado escolhe quando chamar a API; o adaptador Frappe lê apenas os consumidores instalados selecionados e as fontes configuradas.
 
 <div class="admonition warning" markdown>
 <p class="admonition-title">Escopo e transações</p>
@@ -82,6 +82,11 @@ Sem armazenamento explícito, `managed` atualiza registros correspondentes sem r
 | Termo                                       | Significado                                                                                                                                    |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Consumer app — aplicação consumidora        | Aplicação Frappe que declara manifests ou handlers por hooks ou configuração explícita.                                                        |
+| Consumer — consumidor                       | Uma aplicação consumidora ou uma fonte externa: o namespace de IDs de recursos, origens e propriedade.                                         |
+| External source — fonte externa             | Diretório de manifests fora de qualquer app instalado, descrito pelo próprio `provisioning.json` e identificado por um nome de fonte.          |
+| Source descriptor — descritor de fonte      | O arquivo `provisioning.json` na raiz de uma fonte externa: nome, grupos, admissão e exigência de Git.                                         |
+| Source group — grupo de fonte               | Diretório ou arquivo de uma fonte externa, lido recursivamente e ativo só quando seus apps exigidos estão instalados.                          |
+| Source revision — revisão da fonte          | Commit Git, tags e estado de alterações não commitadas de uma fonte externa, registrados em relatórios e no histórico.                         |
 | Manifest                                    | Arquivo que declara recursos, distribuído por uma aplicação consumidora.                                                                       |
 | Resource — recurso                          | Unidade de configuração declarada em um manifest, como um campo personalizado ou documento.                                                    |
 | Resource type — tipo de recurso             | Categoria de recurso. Cada tipo tem exatamente um handler.                                                                                     |
@@ -95,7 +100,7 @@ Sem armazenamento explícito, `managed` atualiza registros correspondentes sem r
 | Table strategy — estratégia da tabela       | Semântica explícita replace, merge ou append, independente da política do recurso.                                                             |
 | Key — chave                                 | Texto que identifica um recurso entre os recursos do mesmo tipo, construído pelo handler a partir da spec.                                     |
 | Spec                                        | Atributos do recurso declarados no manifest.                                                                                                   |
-| Source — origem                             | Local da declaração: aplicação, caminho do manifest e posição (`app:path#index`).                                                              |
+| Source — origem                             | Local da declaração: consumidor, caminho do manifest e posição (`app:path#index`).                                                             |
 | Handler                                     | Código que lê, cria, atualiza e exclui recursos de um tipo.                                                                                    |
 | Policy — política                           | Regra que determina a ação do handler quando o recurso já existe no site.                                                                      |
 | Comparison — comparação                     | Regras de igualdade definidas pelo handler que produzem diferenças entre campos declarados e atuais.                                           |
@@ -108,7 +113,7 @@ Sem armazenamento explícito, `managed` atualiza registros correspondentes sem r
 | Planning effect — efeito de planejamento    | Descrição, feita por um handler, de uma escrita de schema planejada, visível aos recursos dependentes durante o planejamento.                  |
 | Plan — plano                                | Lista de alterações necessárias para o site corresponder aos manifests. Seu cálculo não altera dados.                                          |
 | Apply — aplicação                           | Execução de um plano no site.                                                                                                                  |
-| Ownership — propriedade                     | Registro de que um recurso é gerenciado pelo Frappe Provisioning e de sua aplicação consumidora.                                               |
+| Ownership — propriedade                     | Registro de que um recurso é gerenciado pelo Frappe Provisioning e de seu consumidor.                                                          |
 | Drift — divergência                         | Diferença entre um manifest e o site.                                                                                                          |
 
 No código, utilize os termos em inglês, sem sinônimos. Adicione termos à fonte em inglês antes de utilizá-los no código.

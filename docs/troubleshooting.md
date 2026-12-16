@@ -10,6 +10,7 @@ Start with `bench --site <site> provisioning plan`. Keep the full source identif
 - [Permission denied](#permission-denied)
 - [Exit code 1](#exit-code-1)
 - [Failed apply after a schema change](#failed-apply-after-a-schema-change)
+- [External sources](#external-sources)
 
 </div>
 
@@ -93,3 +94,18 @@ Recovery requires System Manager, native read/create permissions, the execution 
 ## Pending or interrupted history
 
 A `pending` transaction outcome means no final commit/rollback was observed; it does not mean nothing was persisted. Keep the execution lock through the caller's decision. After connection/process loss, the next tracked mutation records the unknown outcome; history reads remain read-only. Review unresolved ownership separately: adopt an existing target or explicitly recover an absent target. Never infer ownership from a successful history entry alone.
+
+## External sources
+
+| Symptom                                                                | Check                                                                                                                                                                                            |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `must be absolute`, `is not a directory` or `has no provisioning.json` | Each `provisioning_sources` entry is `{"path": "<absolute directory>"}` and the directory contains `provisioning.json` at its root.                                                              |
+| `is an app name`                                                       | The source name equals an installed app, an app of the Bench, `frappe` or `frappe_provisioning`. Choose a name no app uses.                                                                      |
+| `requires apps that are not installed`                                 | Install the app, or set `"when_missing": "skip"` on the group when the site legitimately lacks it.                                                                                               |
+| `contains no manifests` or a plan without the expected files           | Group paths are relative to the source root; files must end in `.json` and no path component may start with a dot. Run `bench --site <site> provisioning sources` to see manifest counts.        |
+| `groups ... overlap`                                                   | A directory is listed together with one of its subdirectories. Keep each file in exactly one group.                                                                                              |
+| `untrusted_repository`                                                 | Git refuses a checkout owned by another user, common with mounted volumes. Make the Bench user own the checkout, or add it with `git config --global --add safe.directory <path>` for that user. |
+| `requires a clean Git checkout`                                        | Commit or discard local changes below the source, check out a commit, or disable `require_clean_git` outside production.                                                                         |
+| `already declared` between two sources                                 | A base and an environment source declare the same resource. Keep it in one source; overrides are not supported.                                                                                  |
+
+See [external sources](external-sources.md).

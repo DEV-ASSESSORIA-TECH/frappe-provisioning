@@ -57,11 +57,11 @@ Precisa de um exemplo completo? O [início rápido](quick-start.md) percorre man
 ### App coordenador
 
 ```bash
-bench get-app --branch v0.3.0 https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
+bench get-app --branch v0.6.0 https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
 bench --site <site> install-app frappe_provisioning
 ```
 
-Consumidores apenas declaram hooks. Os comandos do app coletam declarações de todos os consumidores instalados.
+Consumidores apenas declaram hooks. Os comandos do app coletam declarações de todos os consumidores instalados e das [fontes externas](external-sources.md) listadas na configuração do site.
 
 ### Biblioteca incorporada
 
@@ -70,7 +70,7 @@ Declare o pacote nas dependências Python do consumidor; o Bench instala no ambi
 ```toml
 [project]
 dependencies = [
-    "frappe_provisioning @ git+https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning.git@v0.3.0",
+    "frappe_provisioning @ git+https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning.git@v0.6.0",
 ]
 ```
 
@@ -155,6 +155,16 @@ Automatize plan e apply na esteira do seu app consumidor.
 Seleção de consumidores, fontes explícitas e controle de execução.
 
 [Consultar a API](api.md)
+
+</div>
+
+<div class="card" markdown>
+
+**Fontes externas**
+
+Manifests de um repositório de configuração, organizados por ambiente e app.
+
+[Organizar um repositório de configuração](external-sources.md)
 
 </div>
 

@@ -14,7 +14,7 @@ Use a **disposable site**, a [compatible Frappe Bench](compatibility.md), and ru
 ## 01 · Install the coordinating app
 
 ```bash title="Bench"
-bench get-app --branch v0.3.0 https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
+bench get-app --branch v0.6.0 https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
 bench new-site provisioning-demo.localhost
 bench --site provisioning-demo.localhost install-app frappe_provisioning
 ```

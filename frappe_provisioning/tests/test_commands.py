@@ -472,3 +472,68 @@ class TestHistoryCommands(TestCase):
 			self.assertFalse(store.prune_runs.call_args.kwargs["dry_run"])
 			result = runner.invoke(provisioning, ["history", "prune", "--older-than-days", "0"], obj=context)
 			self.assertEqual(result.exit_code, 2)
+
+
+class TestSourcesCommand(TestCase):
+	def setUp(self):
+		for name in ("init", "connect", "destroy"):
+			self.enterContext(patch(f"frappe_provisioning.commands.frappe.{name}"))
+		self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
+		(self.root / "access").mkdir()
+		(self.root / "access" / "roles.json").write_text('{"resources":[]}')
+		self.runner = CliRunner()
+		self.context = frappe._dict(sites=["disposable_test"], profile=False)
+		self.revision = {"vcs": "git", "commit": "a" * 40, "tags": ["v1.0.0"], "dirty": False}
+		self.enterContext(
+			patch(
+				"frappe_provisioning.engine.provenance.git_revision",
+				side_effect=lambda root, **kwargs: self.revision,
+			)
+		)
+
+	def source(self, require_clean_git=False):
+		from frappe_provisioning.engine.external import ExternalSource, SourceGroup
+
+		return ExternalSource(
+			"production",
+			self.root,
+			(
+				SourceGroup("access"),
+				SourceGroup("optional_app", ("optional_app",), "skip", ("optional_app",)),
+			),
+			require_clean_git=require_clean_git,
+		)
+
+	def invoke(self, sources, *arguments):
+		with patch("frappe_provisioning.engine.discovery.configured_sources", return_value=sources):
+			return self.runner.invoke(provisioning, ["sources", *arguments], obj=self.context)
+
+	def test_lists_groups_and_revision_without_reading_manifests(self):
+		result = self.invoke([self.source()])
+		self.assertEqual(result.exit_code, 0, result.output)
+		self.assertEqual(
+			result.stdout.splitlines(),
+			[
+				f"Source production: {self.root} at {'a' * 12} (v1.0.0)",
+				"    access: 1 manifest(s)",
+				"    optional_app: skipped, missing optional_app",
+			],
+		)
+		self.assertIn("No external sources configured", self.invoke([]).stdout)
+
+	def test_json_listing_and_unusable_sources(self):
+		self.revision = {**self.revision, "dirty": True}
+		result = self.invoke([self.source(require_clean_git=True)], "--format", "json")
+		self.assertEqual(result.exit_code, 1)
+		report = json.loads(result.stdout)
+		self.assertEqual(report["status"], "error")
+		self.assertEqual(report["sources"][0]["groups"][0]["files"], 1)
+		self.assertIn("uncommitted changes", report["problems"][0])
+		self.assertIn("Error: source 'production' requires a clean Git checkout", result.stderr)
+		with patch(
+			"frappe_provisioning.engine.discovery.configured_sources",
+			side_effect=ProvisioningError("provisioning_sources must be a list"),
+		):
+			result = self.runner.invoke(provisioning, ["sources", "--format", "json"], obj=self.context)
+		self.assertEqual(result.exit_code, 1)
+		self.assertEqual(json.loads(result.stdout)["error"], {"type": "ProvisioningError"})

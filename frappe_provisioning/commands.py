@@ -195,13 +195,15 @@ def run_json(context, operation, *, include_values, lock_timeout=0):
 
 
 @provisioning.command("adopt")
-@click.option("--resource", "references", multiple=True, help="Explicit consumer_app:resource_id.")
+@click.option("--resource", "references", multiple=True, help="Explicit consumer:resource_id.")
 @click.option(
 	"--pending",
 	is_flag=True,
 	help="Select every existing managed resource that only awaits a first adoption.",
 )
-@click.option("--app", "apps", multiple=True, help="Limit --pending to these consumer apps.")
+@click.option(
+	"--app", "apps", multiple=True, help="Limit --pending to these consumer apps or external sources."
+)
 @click.option(
 	"--apply", "confirm", is_flag=True, help="Record ownership; the default is a read-only preview."
 )
@@ -381,6 +383,53 @@ def read_history(context, action, output_format, **options):
 			click.echo(f"{event['sequence']}: {event['kind']}")
 		if result["next_event_cursor"] is not None:
 			click.echo(f"Next events: --after {result['next_event_cursor']}")
+
+
+@provisioning.command("sources")
+@click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
+@pass_context
+def sources(context, output_format):
+	"""List the external sources configured for the site, with their groups and Git revisions.
+
+	Reads no manifest content and writes nothing. Exits with status 1 when a source is unusable."""
+	from frappe_provisioning.engine.discovery import configured_sources
+	from frappe_provisioning.engine.provenance import clean_revision_error, git_revision
+	from frappe_provisioning.engine.report import format_sources
+
+	described, problems, error = [], [], None
+	with redirect_stdout(click.get_text_stream("stderr")):
+		try:
+			with cleanup_after(frappe.destroy):
+				frappe.init(get_site(context))
+				frappe.connect()
+				for source in configured_sources():
+					revision = git_revision(source.root, files=source.revision_files())
+					described.append(source.describe(revision, files=True))
+					if source.require_clean_git and (problem := clean_revision_error(source.name, revision)):
+						problems.append(problem)
+		except ProvisioningError as primary:
+			error = primary
+	if output_format == "json":
+		click.echo(
+			dumps(
+				{
+					"format_version": 1,
+					"operation": "sources",
+					"status": "error" if error is not None or problems else "success",
+					"sources": described,
+					"error": {"type": type(error).__name__} if error is not None else None,
+					"problems": problems,
+				}
+			)
+		)
+	elif described:
+		click.echo(format_sources(described))
+	elif error is None:
+		click.echo("No external sources configured")
+	for message in ([str(error)] if error is not None else []) + problems:
+		click.echo(f"Error: {message}", err=True)
+	if error is not None or problems:
+		raise SystemExit(1)
 
 
 @provisioning.command("export")

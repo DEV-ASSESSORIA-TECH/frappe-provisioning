@@ -28,6 +28,7 @@ Use it as a **Python library** inside your app or install the **coordinating Fra
 - **Child tables**, with `replace`, `merge` or `append` strategies.
 - **Selected fields**, while preserving attributes you do not declare.
 - **Dependencies between resources**, with app-scoped IDs and validation before execution.
+- **External sources**, such as a configuration repository per environment, with recursive groups, app requirements and recorded Git revisions. See [external sources](https://dev-assessoria-tech.github.io/frappe-provisioning/external-sources/).
 
 Choose how each resource behaves:
 
@@ -44,7 +45,7 @@ Stable applies are idempotent: the next plan has no writes. The engine also chec
 In an existing [compatible Frappe Bench](https://dev-assessoria-tech.github.io/frappe-provisioning/compatibility/), install the coordinating app:
 
 ```bash
-bench get-app --branch v0.3.0 https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
+bench get-app --branch v0.6.0 https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
 bench --site <site> install-app frappe_provisioning
 ```
 
@@ -97,7 +98,7 @@ For embedded use, pin the library in the consumer's Python dependencies:
 ```toml
 [project]
 dependencies = [
-    "frappe_provisioning @ git+https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning.git@v0.3.0",
+    "frappe_provisioning @ git+https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning.git@v0.6.0",
 ]
 ```
 

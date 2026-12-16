@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 
 from frappe_provisioning.engine.executor import execute
 from frappe_provisioning.engine.export import export_resources
+from frappe_provisioning.engine.external import ExternalSource, load_external_source
 from frappe_provisioning.engine.handler import Handler
 from frappe_provisioning.engine.json_report import format_json_report
 from frappe_provisioning.engine.locking import execution_lock
@@ -20,6 +21,7 @@ _UNSET = object()
 
 __all__ = [
 	"ExecutionState",
+	"ExternalSource",
 	"FrappeStateStore",
 	"HistoryStore",
 	"ManifestSource",
@@ -30,6 +32,7 @@ __all__ = [
 	"export_resources",
 	"format_json_report",
 	"get_schema",
+	"load_external_source",
 ]
 
 
@@ -55,7 +58,14 @@ def default_handlers(*, admitted_doctypes=()) -> dict[str, Handler]:
 
 
 class Provisioner:
-	def __init__(self, *, manifests: Sequence[ManifestSource], handlers: Mapping[str, Handler], store=None):
+	def __init__(
+		self,
+		*,
+		manifests: Sequence[ManifestSource],
+		handlers: Mapping[str, Handler],
+		store=None,
+		sources: Sequence[ExternalSource] = (),
+	):
 		if store is not None and not isinstance(store, StateStore):
 			raise ProvisioningError("store must implement StateStore")
 		self.store = store
@@ -63,9 +73,19 @@ class Provisioner:
 		self._journal = None
 		self.last_run_id: str | None = None
 		self.last_plan: Plan | None = None
-		self.manifests = tuple(manifests)
-		if any(not isinstance(source, ManifestSource) for source in self.manifests):
+		manifests = tuple(manifests)
+		if any(not isinstance(source, ManifestSource) for source in manifests):
 			raise ProvisioningError("manifests must contain ManifestSource instances")
+		self.sources = tuple(sources)
+		if any(not isinstance(source, ExternalSource) for source in self.sources):
+			raise ProvisioningError("sources must contain ExternalSource instances")
+		taken = {source.app for source in manifests}
+		for source in self.sources:
+			if source.name in taken:
+				raise ProvisioningError(f"external source name '{source.name}' is already a consumer")
+			taken.add(source.name)
+		# External sources follow the explicit manifests, in their declared order.
+		self.manifests = (*manifests, *(source.manifest_source() for source in self.sources))
 		self.handlers = dict(handlers)
 		for resource_type, handler in self.handlers.items():
 			if not isinstance(handler, Handler) or handler.resource_type != resource_type:
@@ -73,35 +93,56 @@ class Provisioner:
 
 	@classmethod
 	def from_apps(cls, *apps: str, store=_UNSET):
-		"""Read only selected installed consumers, in installation order."""
+		"""Read selected installed consumers in installation order, then configured external sources.
+
+		Names select installed apps or sources from the site's `provisioning_sources`; none selects all.
+		"""
 		import frappe
 
 		from frappe_provisioning.defaults import HANDLER_PATHS
 		from frappe_provisioning.engine.discovery import (
 			handler_declarations,
-			installed_apps,
 			manifest_sources,
+			select_consumers,
 		)
 		from frappe_provisioning.handlers.document import validate_admission
 
 		if store is _UNSET:
 			store = configured_store()
-		selected = installed_apps(apps)
+		selected, sources = select_consumers(apps)
 		admitted = []
 		for app in selected:
 			declared = frappe.get_hooks("provisioning_document_doctypes", app_name=app) or []
 			validate_admission(declared)
 			admitted.extend(declared)
+		for source in sources:
+			validate_admission(list(source.document_doctypes))
+			admitted.extend(source.document_doctypes)
 		declarations = [("frappe_provisioning", HANDLER_PATHS), *handler_declarations(selected)]
 		return cls(
 			store=store,
 			manifests=manifest_sources(selected),
 			handlers=build_handlers(declarations, factory=native_factory(tuple(dict.fromkeys(admitted)))),
+			sources=sources,
 		)
+
+	def describe_sources(self) -> list[dict]:
+		"""Describe external sources with their current Git revisions; enforce `require_clean_git`."""
+		from frappe_provisioning.engine.provenance import clean_revision_error, git_revision
+
+		described = []
+		for source in self.sources:
+			revision = git_revision(source.root, files=source.revision_files())
+			if source.require_clean_git and (error := clean_revision_error(source.name, revision)):
+				raise ProvisioningError(error)
+			described.append(source.describe(revision))
+		return described
 
 	def plan(self) -> Plan:
 		"""Reload and compare manifests. Does not write or manage site context."""
+		sources = self.describe_sources()
 		result = build_plan(load_manifest_sources(self.manifests, self.handlers), self.handlers)
+		result.sources = sources
 		if self.store is not None:
 			from frappe_provisioning.state.ownership import inspect
 

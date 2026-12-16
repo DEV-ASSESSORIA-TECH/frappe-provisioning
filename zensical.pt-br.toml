@@ -16,6 +16,7 @@ nav = [
     { "API Python" = "api.md" },
     { "Manifests" = "manifest-format.md" },
     { "Tipos de recurso" = "resource-types.md" },
+    { "Fontes externas" = "external-sources.md" },
     { "Receitas" = "recipes.md" },
     { "Diagnóstico" = "troubleshooting.md" },
     { "Integração CI/CD" = "ci-cd-integration.md" },

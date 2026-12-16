@@ -68,7 +68,7 @@ flowchart LR
 
 Before writing, `apply()` recalculates the plan. Afterwards it rereads resources to verify policies and detect instability.
 
-Consumers declare manifests and handlers through hooks or explicit sources. Embedded integrations choose when to call the API; the Frappe adapter reads only selected installed consumers.
+Consumers declare manifests and handlers through hooks or explicit sources. A site can also list [external sources](external-sources.md): directories of manifests outside any app, such as a configuration repository. Embedded integrations choose when to call the API; the Frappe adapter reads only selected installed consumers and configured sources.
 
 <div class="admonition warning" markdown>
 <p class="admonition-title">Scope and transactions</p>
@@ -82,6 +82,11 @@ Without an explicit state store, `managed` updates matching records without owne
 | Term              | Meaning                                                                                                                                               |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Consumer app      | A Frappe app that supplies manifests and handlers through hooks or explicit configuration.                                                            |
+| Consumer          | A consumer app or an external source: the namespace of resource IDs, sources and ownership.                                                           |
+| External source   | A directory of manifests outside any installed app, described by its own `provisioning.json` and identified by a source name.                         |
+| Source descriptor | The `provisioning.json` file at the root of an external source: name, groups, admission and Git requirement.                                          |
+| Source group      | A directory or file of an external source, read recursively and active only when its required apps are installed.                                     |
+| Source revision   | The Git commit, tags and uncommitted-change state of an external source, recorded in reports and history.                                             |
 | Manifest          | A file that declares resources. Shipped by a consumer app.                                                                                            |
 | Resource          | One unit of configuration declared in a manifest, such as a custom field or a document.                                                               |
 | Resource type     | The kind of a resource. Each resource type has exactly one handler.                                                                                   |
@@ -95,7 +100,7 @@ Without an explicit state store, `managed` updates matching records without owne
 | Table strategy    | Explicit replace, merge or append semantics, independent of the resource policy.                                                                      |
 | Key               | The string that identifies a resource among the resources of its type, built by the handler from the spec.                                            |
 | Spec              | The attributes of a resource, as declared in the manifest.                                                                                            |
-| Source            | Where a resource is declared: app, manifest path and position (`app:path#index`).                                                                     |
+| Source            | Where a resource is declared: consumer, manifest path and position (`app:path#index`).                                                                |
 | Handler           | The code that reads, creates, updates and deletes the resources of one resource type.                                                                 |
 | Policy            | The rule that decides what a handler does with a resource that already exists on the site.                                                            |
 | Comparison        | Handler-defined equality rules that produce differences between declared and current fields.                                                          |
@@ -108,7 +113,7 @@ Without an explicit state store, `managed` updates matching records without owne
 | Planning effect   | A handler's description of a planned schema write, visible to dependent resources while planning.                                                     |
 | Plan              | The list of changes needed to make the site match the manifests. Computing a plan changes nothing.                                                    |
 | Apply             | Executing a plan on the site.                                                                                                                         |
-| Ownership         | The record that a resource is managed by Frappe Provisioning, and by which consumer app.                                                              |
+| Ownership         | The record that a resource is managed by Frappe Provisioning, and by which consumer.                                                                  |
 | Drift             | A difference between a manifest and the site.                                                                                                         |
 
 Use the English terms in code without synonyms. Add a term to the English source before using it in code.

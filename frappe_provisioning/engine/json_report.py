@@ -123,9 +123,11 @@ def format_json_report(plan=None, *, operation, error=None, include_values=False
 		"applied": None,
 		"execution": None,
 		"error": {"type": type(error).__name__} if error is not None else None,
+		"sources": [],
 	}
 	if plan is not None:
 		result.update(
+			sources=safe_value(plan.sources),
 			summary={
 				**{
 					action: len(plan.by_action(action))

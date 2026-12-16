@@ -12,7 +12,7 @@ plan = provisioner.plan()
 result = provisioner.apply()
 ```
 
-A seleção lê apenas apps instalados selecionados, na ordem de instalação. Sem argumentos, seleciona todos. Handlers nativos ficam disponíveis mesmo sem instalar o app Provisioning. Caminhos idênticos são consolidados; implementações conflitantes falham. Dependências fora da seleção falham antes das leituras dos handlers.
+A seleção lê apenas apps instalados selecionados, na ordem de instalação, e depois as [fontes externas](external-sources.md) selecionadas do `provisioning_sources` do site, na ordem da lista. Os nomes podem ser de apps ou de fontes; sem argumentos, seleciona todos os apps instalados e todas as fontes configuradas. Handlers nativos ficam disponíveis mesmo sem instalar o app Provisioning. Caminhos idênticos são consolidados; implementações conflitantes falham. Dependências fora da seleção falham antes das leituras dos handlers.
 
 `plan()` não escreve. `apply()` recarrega manifests e calcula um plano novo; não gerencia a conexão do consumidor nem chama commit/rollback nela. Um backend de estado habilitado controla somente sua conexão e transações separadas. O retorno é `Plan`, incluindo violações e recursos instáveis. Violações bloqueiam a aplicação. Alterações de schema MariaDB mantêm limites nativos de commit implícito.
 
@@ -28,11 +28,33 @@ provisioner = Provisioner(
 )
 ```
 
-`ManifestSource(app, root, paths)` identifica o namespace do consumidor, a raiz permitida e arquivos JSON ou diretórios relativos. Arquivos de diretório carregam por nome. Caminhos e links simbólicos não podem escapar da raiz; a leitura verifica novamente esse limite. A configuração explícita não descobre hooks.
+`ManifestSource(app, root, paths, recursive=False)` identifica o namespace do consumidor, a raiz permitida e arquivos JSON ou diretórios relativos. Arquivos de diretório carregam por nome; com `recursive=True`, subdiretórios visíveis também carregam, ordenados pelo caminho relativo. Caminhos e links simbólicos não podem escapar da raiz; a leitura verifica novamente esse limite. A configuração explícita não descobre hooks.
 
 `default_handlers()` retorna instâncias novas dos handlers de custom field, property setter, document e singleton. A admissão explícita começa vazia e não concede permissões nativas. Handlers próprios são fornecidos como instâncias indexadas pelo tipo de recurso.
 
 Handlers de documentos aceitam `admitted_doctypes=` e oferecem `set_admitted_doctypes()` para configuração pelas fábricas. O construtor legado sem argumentos mantém admissão por hooks. Fábricas configuram instâncias novas, incluindo subclasses com construtores sem argumentos.
+
+## Fontes externas
+
+```python title="consumer_app/provisioning.py"
+import frappe
+from frappe_provisioning.api import Provisioner, default_handlers, load_external_source
+
+source = load_external_source(
+    "/srv/provisioning/production",
+    installed_apps=frappe.get_installed_apps(),
+    reserved_names=frappe.get_all_apps(with_internal_apps=True),
+)
+provisioner = Provisioner(
+    manifests=[],
+    handlers=default_handlers(admitted_doctypes=source.document_doctypes),
+    sources=[source],
+)
+```
+
+`load_external_source(path, installed_apps=..., reserved_names=())` lê e valida o descritor `provisioning.json` de um diretório absoluto e retorna uma `ExternalSource`. Todos os erros do descritor são relatados de uma vez. `installed_apps` decide quais grupos ficam ativos; apps instalados, `reserved_names`, `frappe` e `frappe_provisioning` não podem ser o nome da fonte.
+
+`Provisioner(..., sources=[...])` lê cada fonte depois dos `manifests` explícitos, com o nome da fonte. A admissão continua explícita. Cada `plan()` lê a revisão Git de todas as fontes e aplica `require_clean_git`; `describe_sources()` devolve as mesmas descrições. Veja [fontes externas](external-sources.md) para o descritor e as convenções.
 
 ## Exportação explícita
 
@@ -114,13 +136,13 @@ Consulte [integração CI/CD](ci-cd-integration.md#consumidores-somente-incorpor
 
 Valores e identidades físicas são omitidos por padrão. `--include-values` (ou `include_values=True`) inclui valores autorizados da comparação, ocultando recursivamente nomes conhecidos de credenciais. Ausência usa `{"present": false}`; null usa `{"present": true, "value": null}`. Decimais preservam a precisão. Revise texto e código arbitrários antes de compartilhar relatórios.
 
-O relatório inclui declarações, violações iniciais/finais, instabilidade, lotes concluídos e execução parcial. Escritas concluídas não comprovam commits; DDL pode ter confirmado escritas anteriores. Mensagens nativas, SQL e tracebacks são excluídos. Em caso de falha, o CLI também escreve em stderr a mensagem de erro do Provisioning; para outras exceções, escreve apenas o tipo da exceção. Operações Python preservam suas exceções originais; use `provisioner.last_plan` ao relatar uma falha de apply.
+O relatório inclui declarações, violações iniciais/finais, instabilidade, lotes concluídos e execução parcial. `sources` descreve as fontes externas lidas, com seus grupos e [revisões Git](external-sources.md#revisoes-git); fica vazio sem fontes externas. Escritas concluídas não comprovam commits; DDL pode ter confirmado escritas anteriores. Mensagens nativas, SQL e tracebacks são excluídos. Em caso de falha, o CLI também escreve em stderr a mensagem de erro do Provisioning; para outras exceções, escreve apenas o tipo da exceção. Operações Python preservam suas exceções originais; use `provisioner.last_plan` ao relatar uma falha de apply.
 
 Defaults de schema recebem filtragem conservadora: defaults de Custom Field sem tipo explícito e Property Setters para `default` continuam ocultos mesmo com valores habilitados. Isso evita expor defaults de Password quando o relatório já não tem contexto ativo de metadados.
 
 ## JSON schemas offline
 
-`get_schema("manifest")`, `get_schema("selection")` e `get_schema("report")` retornam dicionários independentes Draft 2020-12 (`version=1`). Os arquivos canônicos acompanham wheel/sdist em `frappe_provisioning/schemas/` e estão no [repositório raw](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/manifest-v1.schema.json). Substitua `manifest` por `selection` ou `report` para os outros schemas; fixe um ref Git revisado quando necessário.
+`get_schema("manifest")`, `get_schema("selection")`, `get_schema("report")`, `get_schema("source")` (descritor de fonte externa) e `get_schema("sources")` (`bench provisioning sources --format json`) retornam dicionários independentes Draft 2020-12 (`version=1`). Os arquivos canônicos acompanham wheel/sdist em `frappe_provisioning/schemas/` e estão no [repositório raw](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/manifest-v1.schema.json). Substitua `manifest` por `selection`, `report`, `source` ou `sources` para os outros schemas; fixe um ref Git revisado quando necessário.
 
 Os schemas verificam a estrutura nativa e preservam um envelope genérico para handlers externos. Existência de DocTypes, permissões, resolução de dependências, relações entre chaves das tabelas e regras dos handlers continuam sendo verificações de runtime. O validador é uma ferramenta opcional, sem dependência em runtime.
 

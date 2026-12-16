@@ -15,7 +15,7 @@ flowchart LR
     classDef output stroke:#10b981,stroke-width:1.5px
 ```
 
-A descoberta transforma hooks em fontes e registros explícitos. O registro escolhe um handler por tipo; o leitor carrega manifests, valida recursos e resolve suas chaves. O planejador combina `read`, `compare` e a política, sem escrever.
+A descoberta transforma hooks e as fontes externas do site em fontes e registros explícitos. O registro escolhe um handler por tipo; o leitor carrega manifests, valida recursos e resolve suas chaves. O planejador combina `read`, `compare` e a política, sem escrever.
 
 ### Aplicação e verificação
 
@@ -34,23 +34,27 @@ O executor chama `create` e `update` por lotes. A [verificação final](#verific
 
 ## Módulos
 
-| Módulo                        | Responsabilidade                                                                        |
-| ----------------------------- | --------------------------------------------------------------------------------------- |
-| `engine/resource.py`          | `Resource`, `Source`, `ProvisioningError`.                                              |
-| `engine/comparison.py`        | Compatibilidade escalar e comparação estruturada de JSON opcional.                      |
-| `engine/handler.py`           | Classe base `Handler`.                                                                  |
-| `engine/registry.py`          | Instancia handlers a partir do hook `provisioning_handlers`.                            |
-| `engine/manifest.py`          | Localiza, interpreta e valida manifests.                                                |
-| `engine/policies.py`          | Uma função por política: (existência, diferenças) → ação.                               |
-| `engine/dependencies.py`      | Valida IDs e dependências; ordena recursos topologicamente.                             |
-| `engine/planner.py`           | Constrói o plano sem gravar dados.                                                      |
-| `engine/executor.py`          | Executa criações e atualizações do plano.                                               |
-| `engine/report.py`            | Relatório textual de um plano.                                                          |
-| `engine/__init__.py`          | API pública: `plan()` e `apply()`.                                                      |
-| `commands.py`                 | `bench provisioning plan` e `bench provisioning apply`.                                 |
-| `handlers/document_fields.py` | Validação, normalização e serialização compartilhadas de campos escalares.              |
-| `handlers/child_tables.py`    | Validação pura de identidade das linhas e reconciliação de tabelas.                     |
-| `handlers/`                   | Handlers incluídos, registrados pelo próprio hook `provisioning_handlers` da aplicação. |
+| Módulo                        | Responsabilidade                                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `api.py`                      | `Provisioner`, `ManifestSource` e `default_handlers` públicos.                                            |
+| `engine/discovery.py`         | Hooks dos apps instalados selecionados e fontes externas configuradas adaptados para entradas explícitas. |
+| `engine/external.py`          | Descritores de fontes externas, grupos e apps exigidos.                                                   |
+| `engine/provenance.py`        | Revisão Git local, somente leitura, do diretório de uma fonte.                                            |
+| `engine/resource.py`          | `Resource`, `Source`, `ProvisioningError`.                                                                |
+| `engine/comparison.py`        | Compatibilidade escalar e comparação estruturada de JSON opcional.                                        |
+| `engine/handler.py`           | Classe base `Handler`.                                                                                    |
+| `engine/registry.py`          | Instancia handlers a partir do hook `provisioning_handlers`.                                              |
+| `engine/manifest.py`          | Localiza, interpreta e valida manifests.                                                                  |
+| `engine/policies.py`          | Uma função por política: (existência, diferenças) → ação.                                                 |
+| `engine/dependencies.py`      | Valida IDs e dependências; ordena recursos topologicamente.                                               |
+| `engine/planner.py`           | Constrói o plano sem gravar dados.                                                                        |
+| `engine/executor.py`          | Executa criações e atualizações do plano.                                                                 |
+| `engine/report.py`            | Relatório textual de um plano.                                                                            |
+| `engine/__init__.py`          | API pública: `plan()` e `apply()`.                                                                        |
+| `commands.py`                 | Comandos `bench provisioning`: plan, apply, sources, adopt, recover, history e export.                    |
+| `handlers/document_fields.py` | Validação, normalização e serialização compartilhadas de campos escalares.                                |
+| `handlers/child_tables.py`    | Validação pura de identidade das linhas e reconciliação de tabelas.                                       |
+| `handlers/`                   | Handlers incluídos, registrados pelo próprio hook `provisioning_handlers` da aplicação.                   |
 
 ## API Python
 

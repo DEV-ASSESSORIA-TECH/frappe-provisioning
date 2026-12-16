@@ -10,6 +10,7 @@ Estes manifests usam os handlers nativos. Registre o diretório conforme o [iní
 - [Configure um Single](#configure-um-single)
 - [Mescle uma tabela filha](#mescle-uma-tabela-filha)
 - [Delimite uma chamada incorporada](#delimite-uma-chamada-incorporada)
+- [Provisione a partir de um repositório de configuração](#provisione-a-partir-de-um-repositorio-de-configuracao)
 
 </div>
 
@@ -172,6 +173,53 @@ Somente os consumidores instalados selecionados fornecem manifests, handlers e a
 <p class="admonition-title">Resultado esperado</p>
 
 `plan()` considera apenas os apps selecionados e não escreve no site.
+
+</div>
+
+## Provisione a partir de um repositório de configuração
+
+**Quando usar:** Manter a configuração de um ambiente num repositório próprio, em vez de num app consumidor.
+
+Faça checkout do repositório no servidor, por exemplo em `/srv/provisioning/production`, com um descritor na raiz:
+
+```json title="/srv/provisioning/production/provisioning.json"
+{
+	"format_version": 1,
+	"name": "production",
+	"groups": [{"path": "core"}],
+	"document_doctypes": ["Role"]
+}
+```
+
+```json title="/srv/provisioning/production/core/roles/reviewer.json"
+{
+	"policy": "default",
+	"resources": [
+		{
+			"type": "document",
+			"id": "role-reviewer",
+			"spec": {
+				"doctype": "Role",
+				"identity": {"fields": {"role_name": "Document Reviewer"}},
+				"fields": {"desk_access": 1}
+			}
+		}
+	]
+}
+```
+
+Liste o diretório no site, inspecione-o e planeje:
+
+```bash
+bench --site <site> set-config -p provisioning_sources '[{"path": "/srv/provisioning/production"}]'
+bench --site <site> provisioning sources
+bench --site <site> provisioning plan
+```
+
+<div class="admonition success" markdown>
+<p class="admonition-title">Resultado esperado</p>
+
+`sources` lista `core: 1 manifest(s)` e o commit em checkout. O plano começa com a linha da fonte e cria o Role, declarado em `production:core/roles/reviewer.json#0`. Veja [fontes externas](external-sources.md) para grupos, apps exigidos e convenções.
 
 </div>
 

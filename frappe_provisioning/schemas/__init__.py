@@ -6,7 +6,16 @@ from importlib.resources import files
 
 def get_schema(kind, *, version=1):
 	"""Return an independent schema dictionary without remote resolution."""
-	if kind not in ("manifest", "selection", "report", "adoption", "recovery", "history"):
+	if kind not in (
+		"manifest",
+		"selection",
+		"report",
+		"adoption",
+		"recovery",
+		"history",
+		"source",
+		"sources",
+	):
 		raise ValueError("unknown provisioning schema")
 	if type(version) is not int or version != 1:
 		raise ValueError("unsupported schema version")
