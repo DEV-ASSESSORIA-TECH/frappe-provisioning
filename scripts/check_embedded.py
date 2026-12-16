@@ -144,8 +144,11 @@ def check(site):
 		from frappe_provisioning.tests.automation_fixtures import check_automation
 		from frappe_provisioning.tests.locking_fixtures import check_locking
 		from frappe_provisioning.tests.state_fixtures import (
+			SQLiteHistoryStore,
 			SQLiteStateStore,
 			check_all_types,
+			check_history_flow,
+			check_history_interruption,
 			check_state,
 			check_state_failure,
 		)
@@ -155,6 +158,11 @@ def check(site):
 			check_state(store)
 			check_all_types(store)
 			check_state_failure(store)
+		with TemporaryDirectory() as history_directory:
+			history_store = SQLiteHistoryStore(Path(history_directory) / "history.sqlite")
+			check_history_flow(history_store)
+			check_state_failure(history_store)
+			check_history_interruption(history_store)
 		check_automation()
 		check_locking()
 		check_execution_failure()

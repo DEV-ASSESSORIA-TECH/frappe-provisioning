@@ -167,6 +167,32 @@ Quando o nome físico futuro é conhecido, a identidade também fornece um hash 
 
 O proprietário pode recriar seu registro ausente, mantendo ownership e atualizando o token de criação somente após a finalização. Lotes de schema falhos continuam incertos mesmo quando o registro já tinha dono.
 
+## Capacidade de armazenamento de histórico
+
+`HistoryStore` é uma capacidade pública opcional junto a `StateStore`. Fornece criação durável de execuções, eventos sequenciais, leitura de resultados transacionais pendentes e consultas paginadas `list_runs()` / `get_run()`. `provisioner.history_enabled` indica suporte do backend; `provisioner.history` rejeita backend sem essa capacidade. O backend nativo usa DocTypes restritos `Provisioning Run` e `Provisioning Run Event`, com transações independentes. Eventos são registros separados; a listagem de resumos não carrega relatórios completos. Consultas nunca recuperam nem alteram execuções.
+
 Se a finalização falhar enquanto a exceção original do provisionamento ainda está sendo tratada, o callback acrescenta uma nota sanitizada à mesma exceção. Após um rollback sem esse erro original ativo, a falha de finalização é propagada explicitamente. Uma falha de finalização após commit nunca é propagada por `commit()`, porque as alterações nos recursos já são duráveis: `provisioner.settlement_error` a registra, as reservas afetadas continuam pendentes e exigem adoção explícita, e o CLI informa que as alterações foram confirmadas, com status de saída 1.
 
 Durante um apply, lotes cujas chaves de ownership já foram reservadas pela mesma execução reaproveitam essas reservas em vez de ler e gravar o estado novamente; o lock de execução as mantém estáveis.
+
+### Execução registrada e resultado transacional
+
+Com backend capaz de histórico, `apply`, `adopt` e `recover` confirmados registram usuário, consumidores, observações ordenadas dos lotes e falhas sanitizadas. `last_run_id` identifica a tentativa, incluindo falhas anteriores ao plano. `plan`, exportação e prévias de adoção/recuperação nunca criam histórico. Backends somente `StateStore` continuam suportados sem histórico.
+
+Apply registra `completed` ou `failed` separadamente de `transaction_outcome`. Este permanece `pending` até o consumidor confirmar ou desfazer a transação mantendo `execution_lock()`. `rolled_back_open_transaction` refere-se somente à transação aberta: `schema_attempted` alerta que DDL pode ter persistido escritas anteriores. Adoção/recuperação usam `state_committed` após a transação independente de estado. Essas observações não comprovam atomicidade dos recursos.
+
+Somente uma operação rastreada pode aguardar finalização transacional por conexão. A próxima operação de escrita sob lock marca tentativas abandonadas em andamento como `interrupted`, com resultado transacional `unknown`. Tentativas concluídas/falhas sem resultado observado preservam seu estado de execução e recebem `unknown`. Consultar nunca dispara essa recuperação. Reservas de ownership continuam exigindo adoção ou recuperação explícita; o histórico não as libera.
+
+```python
+if provisioner.history_enabled:
+    page = provisioner.history.list_runs(consumer="consumer_app", limit=20)
+    detail = provisioner.history.get_run(run_id, limit=100, after=0)
+```
+
+As consultas retornam dicionários versionados validados por `get_schema("history")`. `list_runs` usa `before=page["next_cursor"]`; `get_run` usa `after=detail["next_event_cursor"]`. Limites: 1–200; encerre quando o cursor for `None`. O backend nativo restringe leituras a System Managers autorizados. Relatórios sempre omitem valores de campos, valores de seletores, SQL, tracebacks e mensagens nativas; habilitar valores no relatório do CLI não os habilita no histórico. Nomes de usuários e referências declarativas continuam sendo metadados operacionais com acesso restrito.
+
+### Retenção do histórico
+
+O histórico cresce a cada apply, adoção e recuperação confirmados, inclusive applies sem alterações. `history.prune_runs(before=..., dry_run=True)` conta as execuções iniciadas antes de um instante UTC (`retention_cutoff(days)` gera um) e as remove com `dry_run=False`, junto com seus eventos. Execuções cujo resultado transacional ainda é `pending` nunca são removidas. O backend nativo exige permissão de exclusão nos dois DocTypes de histórico, concedida a System Manager, e remove em transações independentes e limitadas.
+
+Configure `provisioning_history_retention_days` (número inteiro, no mínimo 1) no site para limpar automaticamente: cada apply, adoção ou recuperação confirmados remove execuções finalizadas mais antigas sob o lock de execução, antes de registrar a própria execução. A retenção começa desativada. Um backend sem `prune_runs()` continua funcionando até a retenção ser configurada; a partir daí, falha explicitamente.

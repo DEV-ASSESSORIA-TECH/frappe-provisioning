@@ -146,3 +146,62 @@ class TestSchemas(TestCase):
 		self.validate("recovery", value)
 		with self.assertRaises(ValidationError):
 			self.validate("adoption", value)
+
+
+class TestHistorySchema(TestCase):
+	def test_history_pages_and_embedded_reports_are_offline_and_value_free(self):
+		from frappe_provisioning.state.history import new_record, summary
+
+		record = new_record("apply", ["consumer"], "Administrator")
+		report = json.loads(format_json_report(Plan([]), operation="apply"))
+		record["result"] = report
+		pages = [
+			{
+				"format_version": 1,
+				"operation": "history_list",
+				"runs": [summary(record)],
+				"next_cursor": None,
+			},
+			{
+				"format_version": 1,
+				"operation": "history_show",
+				"run": record,
+				"events": [
+					{
+						"sequence": 1,
+						"kind": "execution_completed",
+						"recorded_at": record["started_at"],
+						"data": {"report": report},
+					}
+				],
+				"next_event_cursor": None,
+			},
+			{
+				"format_version": 1,
+				"operation": "history_show",
+				"status": "error",
+				"error": {"type": "PermissionError"},
+			},
+			{
+				"format_version": 1,
+				"operation": "history_prune",
+				"before": "2026-01-01T00:00:00.000000Z",
+				"runs": 2,
+				"events": 7,
+				"applied": False,
+			},
+		]
+		schema = get_schema("history")
+		Draft202012Validator.check_schema(schema)
+		validator = Draft202012Validator(schema)
+		with patch("socket.socket", side_effect=AssertionError("network forbidden")):
+			for page in pages:
+				validator.validate(page)
+			bad = deepcopy(pages[1])
+			bad["run"]["result"]["values_included"] = True
+			with self.assertRaises(ValidationError):
+				validator.validate(bad)
+			bad = deepcopy(pages[1])
+			bad["events"][0]["data"]["message"] = "private native message"
+			with self.assertRaises(ValidationError):
+				validator.validate(bad)

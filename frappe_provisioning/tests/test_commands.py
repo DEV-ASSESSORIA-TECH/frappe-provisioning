@@ -407,3 +407,68 @@ class TestRecoveryCLI(TestCase):
 			factory.assert_called_once_with("consumer")
 			factory.return_value.recover.assert_called_once_with("consumer:setting", dry_run=False)
 			lock.assert_called_once()
+
+
+class TestHistoryCommands(TestCase):
+	def test_history_does_not_discover_manifests_and_emits_one_json_document(self):
+		from unittest.mock import create_autospec
+
+		from frappe_provisioning.state.history import HistoryStore
+
+		store = create_autospec(HistoryStore, instance=True)
+		page = {"format_version": 1, "operation": "history_list", "runs": [], "next_cursor": None}
+		store.list_runs.return_value = page
+		with (
+			patch("frappe_provisioning.state.frappe_store.configured_store", return_value=store),
+			patch(
+				"frappe_provisioning.commands.Provisioner.from_apps", side_effect=AssertionError("discovery")
+			),
+			patch("frappe_provisioning.commands.frappe.init"),
+			patch("frappe_provisioning.commands.frappe.connect"),
+			patch("frappe_provisioning.commands.frappe.destroy"),
+		):
+			runner = CliRunner()
+			context = frappe._dict(sites=["disposable_test"], profile=False)
+			result = runner.invoke(
+				provisioning, ["history", "list", "--format", "json", "--limit", "1"], obj=context
+			)
+			self.assertEqual(result.exit_code, 0, result.output)
+			self.assertEqual(json.loads(result.stdout), page)
+			store.list_runs.assert_called_once_with(consumer=None, limit=1, before=None)
+			store.get_run.side_effect = frappe.PermissionError("private native message")
+			result = runner.invoke(
+				provisioning, ["history", "show", "a" * 32, "--format", "json"], obj=context
+			)
+			self.assertEqual(result.exit_code, 1)
+			self.assertEqual(json.loads(result.stdout)["error"], {"type": "PermissionError"})
+			self.assertNotIn("private native message", result.output)
+
+	def test_history_prune_previews_by_default_and_deletes_only_when_confirmed(self):
+		from unittest.mock import create_autospec
+
+		from frappe_provisioning.state.history import HistoryStore, prune_result
+
+		store = create_autospec(HistoryStore, instance=True)
+		store.prune_runs.side_effect = lambda *, before, dry_run: prune_result(before, 3, 9, not dry_run)
+		with (
+			patch("frappe_provisioning.state.frappe_store.configured_store", return_value=store),
+			patch("frappe_provisioning.commands.frappe.init"),
+			patch("frappe_provisioning.commands.frappe.connect"),
+			patch("frappe_provisioning.commands.frappe.destroy"),
+		):
+			runner = CliRunner()
+			context = frappe._dict(sites=["disposable_test"], profile=False)
+			result = runner.invoke(provisioning, ["history", "prune", "--older-than-days", "30"], obj=context)
+			self.assertEqual(result.exit_code, 0, result.output)
+			self.assertIn("Would delete 3 runs and 9 events", result.stdout)
+			self.assertTrue(store.prune_runs.call_args.kwargs["dry_run"])
+			result = runner.invoke(
+				provisioning,
+				["history", "prune", "--older-than-days", "30", "--apply", "--format", "json"],
+				obj=context,
+			)
+			self.assertEqual(result.exit_code, 0, result.output)
+			self.assertTrue(json.loads(result.stdout)["applied"])
+			self.assertFalse(store.prune_runs.call_args.kwargs["dry_run"])
+			result = runner.invoke(provisioning, ["history", "prune", "--older-than-days", "0"], obj=context)
+			self.assertEqual(result.exit_code, 2)

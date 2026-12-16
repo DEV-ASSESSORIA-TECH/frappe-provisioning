@@ -26,3 +26,7 @@ A suíte do app e o consumidor instalado por wheel cobrem exportação nativa, a
 ## Verificações de ownership persistente
 
 A integração com app verifica permissões do estado, isolamento do contexto do consumidor, reconciliação após commit/rollback, adoção explícita e os quatro tipos nativos durante alterações reais de schema. Fixtures somente wheel repetem o fluxo com backend SQLite externo durável de testes, sem registrar o app Provisioning. Execute apenas em sites descartáveis.
+
+## Verificações de histórico durável
+
+Fixtures do app e do wheel verificam transações independentes de histórico após rollback dos recursos, erros nativos sanitizados, falhas anteriores ao plano, paginação e encerramento de processo. O consumidor do wheel fornece backend externo com histórico sem registrar o app. DDL real falho preserva diagnóstico dos lotes concluídos e alerta conservador de schema; histórico nunca significa rollback completo.

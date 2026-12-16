@@ -234,3 +234,23 @@ bench --site SITE provisioning adopt --pending --app consumer_app --apply
 ```
 
 `--pending` comes from a read-only plan and never includes foreign, replaced or unresolved ownership; those stay individual decisions. It fails while such a resource has no `id`, listing the declarations to fix. Without `--app` it covers every installed consumer. The confirmation selects the resources inside the execution lock. Python callers use `provisioner.adoption_candidates()`.
+
+## Inspect execution history
+
+With persistent history enabled, inspect runs without loading manifests or changing their state:
+
+```bash
+bench --site SITE provisioning history list --app consumer_app --limit 20 --format json
+bench --site SITE provisioning history show RUN_ID --limit 100 --after 0 --format json
+```
+
+Use the returned `next_cursor` with `list --before`, and `next_event_cursor` with `show --after`. Text is the default. JSON contains a single versioned document, including handled read errors; native error messages are excluded. See the [history contract](api.md#history-storage-capability) for backend capabilities and transaction outcomes.
+
+Count, then delete, settled runs older than 90 days; pending runs are kept:
+
+```bash
+bench --site SITE provisioning history prune --older-than-days 90
+bench --site SITE provisioning history prune --older-than-days 90 --apply
+```
+
+Set `provisioning_history_retention_days` in the site configuration to apply the same retention automatically on each confirmed operation. See [history retention](api.md#history-retention).

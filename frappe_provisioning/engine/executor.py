@@ -50,6 +50,8 @@ def apply_batches(plan, handlers, state, observer=None):
 			state.stage = "apply"
 			state.current_batch = batch.writes
 			state.schema_attempted |= handler.changes_schema
+			if observer is not None and hasattr(observer, "before_write"):
+				observer.before_write(batch.writes)
 			handler.apply_changes(batch.writes)
 			plan.applied.extend(batch.writes)
 			if observer is not None:

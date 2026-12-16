@@ -13,13 +13,15 @@ from frappe_provisioning.engine.registry import build_handlers
 from frappe_provisioning.engine.resource import ProvisioningError
 from frappe_provisioning.schemas import get_schema
 from frappe_provisioning.state import StateStore
-from frappe_provisioning.state.frappe_store import FrappeStateStore
+from frappe_provisioning.state.frappe_store import FrappeStateStore, configured_store
+from frappe_provisioning.state.history import HistoryStore
 
 _UNSET = object()
 
 __all__ = [
 	"ExecutionState",
 	"FrappeStateStore",
+	"HistoryStore",
 	"ManifestSource",
 	"Provisioner",
 	"StateStore",
@@ -58,6 +60,8 @@ class Provisioner:
 			raise ProvisioningError("store must implement StateStore")
 		self.store = store
 		self._ownership_run = None
+		self._journal = None
+		self.last_run_id: str | None = None
 		self.last_plan: Plan | None = None
 		self.manifests = tuple(manifests)
 		if any(not isinstance(source, ManifestSource) for source in self.manifests):
@@ -81,10 +85,7 @@ class Provisioner:
 		from frappe_provisioning.handlers.document import validate_admission
 
 		if store is _UNSET:
-			backend = frappe.conf.get("provisioning_state_backend")
-			if backend not in (None, "frappe"):
-				raise ProvisioningError("unknown provisioning_state_backend")
-			store = FrappeStateStore() if backend == "frappe" else None
+			store = configured_store()
 		selected = installed_apps(apps)
 		admitted = []
 		for app in selected:
@@ -114,37 +115,71 @@ class Provisioner:
 		return result
 
 	def apply(self) -> Plan:
-		"""Build and execute a fresh plan. The caller owns the transaction."""
+		"""Apply a fresh plan; resource transactions remain caller-owned."""
 		self.last_plan = None
-		if self.store is not None:
-			from frappe_provisioning.state.ownership import require_lock
-
-			require_lock()
-		result = self.plan()
-		self.last_plan = result
+		self.last_run_id = None
+		self._journal = None
 		if self.store is None:
+			result = self.plan()
+			self.last_plan = result
 			execute(result, self.handlers)
 			return result
+		from frappe_provisioning.state.journal import begin_journal, note_failure
 		from frappe_provisioning.state.ownership import OwnershipExecution, require_lock
 
-		if result.violations:
-			execute(result, self.handlers)
-		observer = self._ownership_run = OwnershipExecution(result, self.handlers, self.store)
+		require_lock()
+		journal = begin_journal(
+			self.store, "apply", [source.app for source in self.manifests if source.paths]
+		)
+		self.last_run_id = journal.run_id if journal else None
+		self._journal = journal
+		observer = None
 		try:
+			result = self.plan()
+			self.last_plan = result
+			if result.violations:
+				execute(result, self.handlers)
+			observer = self._ownership_run = OwnershipExecution(
+				result, self.handlers, self.store, journal=journal
+			)
 			observer.reserve(result.changes)
 			execute(result, self.handlers, observer=observer)
+			if journal:
+				journal.execution(result)
+			observer.succeeded = True
+			observer.register_outcome()
+			return result
 		except BaseException as error:
-			observer.failed(error)
+			if observer is not None:
+				observer.failed(error)
+			note_failure(journal, self.last_plan, error)
+			if journal is not None and observer is None:
+				try:
+					journal.register_outcome()
+				except BaseException as callback_error:
+					error.add_note("History callback registration failed: " + type(callback_error).__name__)
+					journal.close()
+			elif journal is not None and not observer.outcome_registered:
+				journal.close()
 			raise
-		observer.succeeded = True
-		observer.register_outcome()
-		return result
+
+	@property
+	def history_enabled(self):
+		return isinstance(self.store, HistoryStore)
+
+	@property
+	def history(self):
+		if not self.history_enabled:
+			raise ProvisioningError("configured state store does not support execution history")
+		return self.store
 
 	@property
 	def settlement_error(self):
 		"""Return a state settlement failure observed after the caller's commit, if any."""
 		run = self._ownership_run
-		return run.settlement_error if run is not None else None
+		if run is not None and run.settlement_error is not None:
+			return run.settlement_error
+		return self._journal.settlement_error if self._journal is not None else None
 
 	def adoption_candidates(self):
 		"""Return app:ID references whose existing managed records only await a first adoption."""

@@ -281,6 +281,108 @@ def recover(context, references, confirm, lock_timeout, output_format):
 	)
 
 
+@provisioning.group("history")
+def history():
+	"""Read durable execution observations without loading manifests."""
+
+
+@history.command("list")
+@click.option("--app", "consumer")
+@click.option("--limit", type=click.IntRange(1, 200), default=50, show_default=True)
+@click.option("--before")
+@click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
+@pass_context
+def history_list(context, consumer, limit, before, output_format):
+	"""List recent runs; --before continues a previous page."""
+	return read_history(context, "list", output_format, consumer=consumer, limit=limit, before=before)
+
+
+@history.command("show")
+@click.argument("run_id")
+@click.option("--limit", type=click.IntRange(1, 200), default=100, show_default=True)
+@click.option("--after", type=click.IntRange(min=0), default=0)
+@click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
+@pass_context
+def history_show(context, run_id, limit, after, output_format):
+	"""Show one run and a bounded page of its events."""
+	return read_history(context, "show", output_format, run_id=run_id, limit=limit, after=after)
+
+
+@history.command("prune")
+@click.option(
+	"--older-than-days",
+	"days",
+	type=click.IntRange(min=1),
+	required=True,
+	help="Remove settled runs started more than this many days ago.",
+)
+@click.option("--apply", "confirm", is_flag=True, help="Delete; the default is a read-only count.")
+@click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
+@pass_context
+def history_prune(context, days, confirm, output_format):
+	"""Count or delete old settled runs and their events; pending runs are always kept."""
+	from frappe_provisioning.state.history import retention_cutoff
+
+	return read_history(context, "prune", output_format, before=retention_cutoff(days), dry_run=not confirm)
+
+
+def read_history(context, action, output_format, **options):
+	from frappe_provisioning.state.frappe_store import configured_store
+	from frappe_provisioning.state.history import HistoryStore
+
+	result = None
+	error = None
+	with redirect_stdout(click.get_text_stream("stderr")):
+		try:
+			with cleanup_after(frappe.destroy):
+				frappe.init(get_site(context))
+				frappe.connect()
+				store = configured_store()
+				if not isinstance(store, HistoryStore):
+					raise ProvisioningError("configured state store does not support execution history")
+				operation = {"list": store.list_runs, "show": store.get_run, "prune": store.prune_runs}[
+					action
+				]
+				result = operation(**options)
+		except Exception as primary:
+			error = primary
+	if error is not None:
+		if output_format == "json":
+			click.echo(
+				dumps(
+					{
+						"format_version": 1,
+						"operation": "history_" + action,
+						"status": "error",
+						"error": {"type": type(error).__name__},
+					}
+				)
+			)
+		click.echo(
+			f"History {'prune' if action == 'prune' else 'read'} failed: " + type(error).__name__, err=True
+		)
+		raise SystemExit(1)
+	if output_format == "json":
+		click.echo(dumps(result))
+	elif action == "prune":
+		verb = "Deleted" if result["applied"] else "Would delete"
+		click.echo(
+			f"{verb} {result['runs']} runs and {result['events']} events started before {result['before']}"
+		)
+	elif action == "list":
+		for run in result["runs"]:
+			click.echo(f"{run['run_id']}  {run['operation']}  {run['status']}  {run['transaction_outcome']}")
+		if result["next_cursor"]:
+			click.echo("Next page: --before " + result["next_cursor"])
+	else:
+		run = result["run"]
+		click.echo(f"{run['run_id']}: {run['status']} ({run['transaction_outcome']})")
+		for event in result["events"]:
+			click.echo(f"{event['sequence']}: {event['kind']}")
+		if result["next_event_cursor"] is not None:
+			click.echo(f"Next events: --after {result['next_event_cursor']}")
+
+
 @provisioning.command("export")
 @click.option(
 	"--selection",

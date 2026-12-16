@@ -69,9 +69,11 @@ def inspect(plan, handlers, store, run_id="", identities=None):
 
 
 class OwnershipExecution:
-	def __init__(self, plan, handlers, store):
+	def __init__(self, plan, handlers, store, *, journal=None):
 		self.plan, self.handlers, self.store = plan, handlers, store
-		self.run_id = uuid4().hex
+		self.journal = journal
+		self.outcome_registered = False
+		self.run_id = journal.run_id if journal is not None else uuid4().hex
 		self.original = {}
 		self.reservations = {}
 		self.resources = {}
@@ -118,6 +120,10 @@ class OwnershipExecution:
 			for key in item.keys
 		)
 
+	def before_write(self, changes):
+		if self.journal is not None:
+			self.journal.batch("batch_apply", changes, schema_attempted=self.plan.execution.schema_attempted)
+
 	def after_batch(self, changes):
 		desired = []
 		for change in changes:
@@ -134,12 +140,17 @@ class OwnershipExecution:
 					desired.append(claim)
 		if desired:
 			self.store.reserve(desired, run_id=self.run_id)
+		if self.journal is not None:
+			self.journal.batch(
+				"batch_completed", changes, schema_attempted=self.plan.execution.schema_attempted
+			)
 
 	def register_outcome(self):
 		import frappe
 
 		frappe.db.after_commit.add(lambda: self.settle_callback("commit"))
 		frappe.db.after_rollback.add(lambda: self.settle_callback("rollback"))
+		self.outcome_registered = True
 
 	def settle_callback(self, outcome):
 		active = sys.exception()
@@ -155,6 +166,27 @@ class OwnershipExecution:
 			self.primary_error.add_note("State settlement failed: " + type(cleanup_error).__name__)
 
 	def settle(self, outcome):
+		if self.closed:
+			return
+		failure = None
+		try:
+			self._settle_claims(outcome)
+		except BaseException as error:
+			failure = error
+		if self.journal is not None:
+			try:
+				self.journal.transaction(outcome, state_error=failure)
+			except BaseException as journal_error:
+				if failure is None:
+					failure = journal_error
+				else:
+					failure.add_note("History settlement failed: " + type(journal_error).__name__)
+			finally:
+				self.journal.close()
+		if failure is not None:
+			raise failure
+
+	def _settle_claims(self, outcome):
 		if self.closed:
 			return
 		self.succeeded = False
