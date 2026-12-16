@@ -313,3 +313,29 @@ class TestAdoptionCLI(TestCase):
 					"consumer:setting", **({"dry_run": False} if confirm else {})
 				)
 				self.assertEqual(lock.call_count, int(confirm))
+
+
+class TestRecoveryCLI(TestCase):
+	def test_confirmation_is_explicit_and_consumer_scope_is_selected(self):
+		from contextlib import nullcontext
+
+		from frappe_provisioning.state.adoption import AdoptionResult
+
+		with (
+			patch("frappe_provisioning.commands.frappe.init"),
+			patch("frappe_provisioning.commands.frappe.connect"),
+			patch("frappe_provisioning.commands.frappe.destroy"),
+			patch("frappe_provisioning.commands.execution_lock", return_value=nullcontext()) as lock,
+			patch("frappe_provisioning.commands.Provisioner.from_apps") as factory,
+		):
+			factory.return_value.recover.return_value = AdoptionResult(("consumer:setting",), True, "recover")
+			result = CliRunner().invoke(
+				provisioning,
+				["recover", "--resource", "consumer:setting", "--apply", "--format", "json"],
+				obj=frappe._dict(sites=["disposable_test"], profile=False),
+			)
+			self.assertEqual(result.exit_code, 0, result.output)
+			self.assertEqual(json.loads(result.stdout)["operation"], "recover")
+			factory.assert_called_once_with("consumer")
+			factory.return_value.recover.assert_called_once_with("consumer:setting", dry_run=False)
+			lock.assert_called_once()

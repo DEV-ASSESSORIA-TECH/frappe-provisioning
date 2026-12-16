@@ -113,6 +113,11 @@ class Handler:
 
 		raise ProvisioningError(f"export is not supported for resource type '{self.resource_type}'")
 
+	def check_recovery(self, spec):
+		from frappe_provisioning.engine.resource import ProvisioningError
+
+		raise ProvisioningError(f"recovery is not supported for resource type '{self.resource_type}'")
+
 	def check_adoption(self, spec):
 		from frappe_provisioning.engine.resource import ProvisioningError
 

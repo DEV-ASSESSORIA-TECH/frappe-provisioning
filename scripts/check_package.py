@@ -34,6 +34,7 @@ def check(directory, tag=None):
 		"frappe_provisioning/state/ownership.py",
 		"frappe_provisioning/state/adoption.py",
 		"frappe_provisioning/schemas/adoption-v1.schema.json",
+		"frappe_provisioning/schemas/recovery-v1.schema.json",
 		"frappe_provisioning/provisioning/doctype/provisioning_ownership/provisioning_ownership.json",
 		"frappe_provisioning/engine/locking.py",
 		"frappe_provisioning/engine/json_report.py",

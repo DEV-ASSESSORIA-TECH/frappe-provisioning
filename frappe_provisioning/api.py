@@ -139,3 +139,9 @@ class Provisioner:
 		from frappe_provisioning.state.adoption import adopt
 
 		return adopt(self, references, dry_run=dry_run)
+
+	def recover(self, *references, dry_run=True):
+		"""Release only unresolved own reservations for missing resources, after explicit review."""
+		from frappe_provisioning.state.adoption import adopt
+
+		return adopt(self, references, dry_run=dry_run, recovery=True)

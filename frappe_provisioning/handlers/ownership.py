@@ -24,6 +24,7 @@ def native_identity(handler, spec):
 		}
 	else:
 		doctype = spec["doctype"]
+		frappe.has_permission(doctype, "read", throw=True)
 		doc = handler.existing(spec)
 		name = doc.name if doc else None
 		selector = {"doctype": doctype}

@@ -97,3 +97,19 @@ finally:frappe.destroy()
 				if process.poll() is None:
 					process.kill()
 					process.communicate()
+
+	def test_site_backend_configuration_and_explicit_override(self):
+		from unittest.mock import patch
+
+		import frappe
+
+		from frappe_provisioning.api import Provisioner
+
+		with patch.dict(frappe.conf, {"provisioning_state_backend": "frappe"}):
+			self.assertIsInstance(Provisioner.from_apps("frappe_provisioning").store, FrappeStateStore)
+			self.assertIsNone(Provisioner.from_apps("frappe_provisioning", store=None).store)
+		with patch.dict(frappe.conf, {"provisioning_state_backend": "invalid"}):
+			from frappe_provisioning.engine.resource import ProvisioningError
+
+			with self.assertRaises(ProvisioningError):
+				Provisioner.from_apps("frappe_provisioning")

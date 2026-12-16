@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from test_state_store import DictStore
 
@@ -27,6 +27,9 @@ class Callbacks:
 
 
 class OwnedMemory(MemoryHandler):
+	def check_recovery(self, spec):
+		pass
+
 	def ownership_identity(self, spec):
 		exists = spec["name"] in self.store
 
@@ -44,8 +47,8 @@ class TestOwnership(TestCase):
 		self.file = self.root / "manifest.json"
 		self.handler = OwnedMemory()
 		self.store = DictStore()
-		self.db = SimpleNamespace(after_commit=Callbacks(), after_rollback=Callbacks())
-		self.enterContext(patch.dict("sys.modules", {"frappe": SimpleNamespace(db=self.db)}))
+		self.db = SimpleNamespace(after_commit=Callbacks(), after_rollback=Callbacks(), transaction_writes=0)
+		self.enterContext(patch.dict("sys.modules", {"frappe": SimpleNamespace(db=self.db, only_for=Mock())}))
 		self.lock = self.enterContext(patch("frappe_provisioning.state.ownership.require_lock"))
 		self.write()
 		self.provisioner = Provisioner(
@@ -155,3 +158,23 @@ class TestOwnership(TestCase):
 		self.db.after_rollback.run()
 		self.assertTrue(all(claim.status == "uncertain" for claim in self.store.claims.values()))
 		self.assertTrue(self.provisioner.plan().violations)
+
+	def test_recovery_is_explicit_and_never_releases_owned_or_foreign_claims(self):
+		keys = self.handler.ownership_identity({"name": "setting"}).keys
+		self.store.reserve([Claim(key, "consumer", "reserved") for key in keys], run_id="abandoned")
+		preview = self.provisioner.recover("consumer:setting")
+		self.assertFalse(preview.applied)
+		self.assertTrue(self.store.claims)
+		result = self.provisioner.recover("consumer:setting", dry_run=False)
+		self.assertTrue(result.applied)
+		self.assertFalse(self.store.claims)
+		self.assertEqual(result.operation, "recover")
+		for consumer, status in (("consumer", "owned"), ("foreign", "uncertain")):
+			self.store.claims = {key: Claim(key, consumer, status) for key in keys}
+			with self.assertRaises(ProvisioningError):
+				self.provisioner.recover("consumer:setting", dry_run=False)
+			self.assertTrue(self.store.claims)
+		self.store.claims = {}
+		self.handler.store["setting"] = {"name": "setting", "label": "desired"}
+		with self.assertRaises(ProvisioningError):
+			self.provisioner.recover("consumer:setting", dry_run=False)

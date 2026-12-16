@@ -78,3 +78,14 @@ Include the package/Frappe versions, adoption mode, minimal manifest and depende
 ## Ownership and adoption failures
 
 An existing managed resource needs explicit adoption when persistent state is enabled. A foreign owner cannot be overridden. Interrupted or partial batches remain unresolved; inspect the site and the declaration before explicitly adopting for the same consumer. Do not delete state records to bypass a conflict. Missing state schema requires the normal migration of the installed app; an unavailable backend never silently disables checks.
+
+## Recover an abandoned reservation
+
+If an interrupted run reserved a resource that is still absent, adoption cannot create that resource. Review the failure, then explicitly release only its unresolved reservation:
+
+```bash
+bench --site SITE provisioning recover --resource consumer_app:setting
+bench --site SITE provisioning recover --resource consumer_app:setting --apply
+```
+
+Recovery requires System Manager, native read/create permissions, the execution lock on confirmation and a clean transaction. It never releases confirmed ownership, another consumer's reservation or an existing record. Python uses `provisioner.recover("consumer_app:setting", dry_run=False)` inside `execution_lock()`; `get_schema("recovery")` describes its JSON result. No resource data is created or deleted.

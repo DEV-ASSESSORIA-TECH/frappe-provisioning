@@ -68,6 +68,10 @@ class CustomFieldHandler(Handler):
 			attributes.setdefault("fieldtype", frappe.get_meta("Custom Field").get_field("fieldtype").default)
 		return FieldEffect(spec["dt"], spec["fieldname"], attributes)
 
+	def check_recovery(self, spec):
+		check_read("Custom Field")
+		frappe.has_permission("Custom Field", "create", throw=True)
+
 	def check_adoption(self, spec):
 		from frappe_provisioning.handlers.ownership import check_schema_adoption
 

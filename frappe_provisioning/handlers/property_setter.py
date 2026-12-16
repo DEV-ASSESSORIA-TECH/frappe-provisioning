@@ -149,6 +149,10 @@ class PropertySetterHandler(Handler):
 			property_setter=True,
 		)
 
+	def check_recovery(self, spec):
+		check_read("Property Setter")
+		frappe.has_permission("Property Setter", "create", throw=True)
+
 	def check_adoption(self, spec):
 		from frappe_provisioning.handlers.ownership import check_schema_adoption
 

@@ -138,3 +138,11 @@ class TestSchemas(TestCase):
 			value["references"] = ["missing-consumer"]
 			with self.assertRaises(ValidationError):
 				self.validate("adoption", value)
+
+	def test_recovery_has_its_own_versioned_schema(self):
+		from frappe_provisioning.state.adoption import AdoptionResult
+
+		value = json.loads(AdoptionResult(("consumer:setting",), False, "recover").to_json())
+		self.validate("recovery", value)
+		with self.assertRaises(ValidationError):
+			self.validate("adoption", value)

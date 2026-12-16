@@ -79,3 +79,14 @@ Inclua versões do pacote e Frappe, modo de adoção, manifest mínimo e depend�
 ## Falhas de ownership e adoção
 
 Managed existente exige adoção explícita quando a persistência está habilitada. Não é permitido sobrescrever outro proprietário. Lotes interrompidos ou parciais permanecem pendentes; confira o site e a declaração antes de adotar explicitamente para o mesmo consumidor. Não exclua registros de estado para contornar conflitos. Schema de estado ausente exige migração normal do app instalado; backend indisponível nunca desativa as verificações silenciosamente.
+
+## Recupere uma reserva abandonada
+
+Se uma execução interrompida reservou um recurso ainda ausente, a adoção não pode criá-lo. Revise a falha e libere explicitamente somente a reserva pendente:
+
+```bash
+bench --site SITE provisioning recover --resource consumer_app:setting
+bench --site SITE provisioning recover --resource consumer_app:setting --apply
+```
+
+A recuperação exige System Manager, permissões nativas de leitura/criação, lock na confirmação e transação sem escritas pendentes. Nunca libera ownership confirmado, reserva de outro consumidor nem registro existente. Na API, use `provisioner.recover("consumer_app:setting", dry_run=False)` dentro de `execution_lock()`; `get_schema("recovery")` descreve o JSON retornado. Nenhum dado de recurso é criado ou excluído.

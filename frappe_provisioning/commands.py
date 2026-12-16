@@ -196,15 +196,54 @@ def adopt(context, references, confirm, lock_timeout, output_format):
 		try:
 			if confirm:
 				with execution_lock(timeout=lock_timeout):
-					result = Provisioner.from_apps().adopt(*references, dry_run=False)
+					result = Provisioner.from_apps(
+						*dict.fromkeys(ref.split(":", 1)[0] for ref in references)
+					).adopt(*references, dry_run=False)
 			else:
-				result = Provisioner.from_apps().adopt(*references)
+				result = Provisioner.from_apps(
+					*dict.fromkeys(ref.split(":", 1)[0] for ref in references)
+				).adopt(*references)
 		except ProvisioningError as error:
 			raise click.ClickException(str(error)) from error
 	click.echo(
 		result.to_json()
 		if output_format == "json"
 		else ("Adopted: " if result.applied else "Would adopt: ") + ", ".join(result.references)
+	)
+
+
+@provisioning.command("recover")
+@click.option("--resource", "references", multiple=True, required=True)
+@click.option(
+	"--apply", "confirm", is_flag=True, help="Release unresolved own reservations for absent targets."
+)
+@click.option(
+	"--lock-timeout", type=float, default=0, callback=lambda context, parameter, value: checked_timeout(value)
+)
+@click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
+@pass_context
+def recover(context, references, confirm, lock_timeout, output_format):
+	"""Preview or release abandoned reservations; never release confirmed ownership."""
+	with redirect_stdout(click.get_text_stream("stderr")), cleanup_after(frappe.destroy):
+		frappe.init(get_site(context))
+		frappe.connect()
+		try:
+			if confirm:
+				with execution_lock(timeout=lock_timeout):
+					result = Provisioner.from_apps(
+						*dict.fromkeys(ref.split(":", 1)[0] for ref in references)
+					).recover(*references, dry_run=False)
+			else:
+				result = Provisioner.from_apps(
+					*dict.fromkeys(ref.split(":", 1)[0] for ref in references)
+				).recover(*references)
+		except ProvisioningError as error:
+			raise click.ClickException(str(error)) from error
+	click.echo(
+		result.to_json()
+		if output_format == "json"
+		else ("Recovered reservations: " if result.applied else "Would recover reservations: ")
+		+ ", ".join(result.references)
 	)
 
 

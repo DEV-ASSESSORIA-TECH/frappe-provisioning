@@ -15,12 +15,13 @@ from frappe_provisioning.state.ownership import identity, require_lock
 class AdoptionResult:
 	references: tuple[str, ...]
 	applied: bool
+	operation: str = "adopt"
 
 	def to_json(self):
-		return dumps({"format_version": 1, "operation": "adopt", **asdict(self)})
+		return dumps({"format_version": 1, **asdict(self)})
 
 
-def adopt(provisioner, references, *, dry_run=True):
+def adopt(provisioner, references, *, dry_run=True, recovery=False):
 	import frappe
 
 	frappe.only_for("System Manager")
@@ -49,6 +50,19 @@ def adopt(provisioner, references, *, dry_run=True):
 	for reference in references:
 		resource = by_id[reference]
 		handler = provisioner.handlers[resource.type]
+		if recovery:
+			handler.check_recovery(resource.spec)
+			item = identity(handler, resource)
+			if item.physical:
+				raise ProvisioningError("existing resources must be adopted, not recovered as missing")
+			existing = provisioner.store.read(item.keys)
+			if any(
+				claim.consumer != resource.source.app or claim.status == "owned"
+				for claim in existing.values()
+			):
+				raise ProvisioningError("recovery cannot release confirmed or foreign ownership")
+			claims.extend(existing.values())
+			continue
 		current = handler.read(resource.spec)
 		if current is None:
 			raise ProvisioningError("cannot adopt a missing resource")
@@ -67,8 +81,8 @@ def adopt(provisioner, references, *, dry_run=True):
 	if not dry_run:
 		run_id = uuid4().hex
 		provisioner.store.reserve(claims, run_id=run_id, adoption=True)
-		provisioner.store.finish(run_id, {claim.key: claim for claim in claims})
+		provisioner.store.finish(run_id, {claim.key: None if recovery else claim for claim in claims})
 		verified = provisioner.store.read([claim.key for claim in claims])
-		if any(verified.get(claim.key) != claim for claim in claims):
+		if any(verified.get(claim.key) != (None if recovery else claim) for claim in claims):
 			raise ProvisioningError("adoption settlement could not be verified")
-	return AdoptionResult(tuple(references), not dry_run)
+	return AdoptionResult(tuple(references), not dry_run, "recover" if recovery else "adopt")

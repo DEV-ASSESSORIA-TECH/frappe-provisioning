@@ -265,6 +265,10 @@ class DocumentHandler(Handler):
 			for index, row in enumerate(rows, 1):
 				row.idx = index
 
+	def check_recovery(self, spec):
+		self.schema({**spec, "fields": {}, "tables": {}})
+		frappe.has_permission(spec["doctype"], "create", throw=True)
+
 	def check_adoption(self, spec):
 		meta = self.schema(spec)
 		doc = self.existing(spec)

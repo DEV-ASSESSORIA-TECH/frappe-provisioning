@@ -99,6 +99,19 @@ def check_state(store):
 				pass
 			else:
 				raise AssertionError("tracked apply ran without a lock")
+
+			item = handlers["document"].ownership_identity(spec)
+			abandoned = [Claim(key, "consumer", "reserved", "abandoned") for key in item.keys]
+			store.reserve(abandoned, run_id="abandoned")
+			if not p.plan().violations:
+				raise AssertionError("abandoned reservation was ignored")
+			preview = p.recover("consumer:setting")
+			if preview.applied or not store.read(item.keys):
+				raise AssertionError("recovery preview mutated state")
+			with execution_lock():
+				p.recover("consumer:setting", dry_run=False)
+			if store.read(item.keys):
+				raise AssertionError("explicit recovery did not release abandoned claims")
 			with execution_lock():
 				p.apply()
 				frappe.db.rollback()
