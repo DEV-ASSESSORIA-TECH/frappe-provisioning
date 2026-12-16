@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.5.0](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.4.0...v0.5.0) (2026-12-16)
+
+
+### Features
+
+* **adoption:** add explicit permission-checked resource adoption ([464f226](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/464f226b77ec557884695c4e7c269d6d8d64cde2))
+* **history:** expose durable execution outcomes through API and CLI ([3a4d4fb](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/3a4d4fb20a3c0bb744d97d3046d4255b7fcd236c))
+* **history:** persist sanitized execution events and outcomes ([7f87adc](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/7f87adc33500f2f3c5f25f53fe06a0500971ace9))
+* **history:** record durable provisioning execution outcomes ([e6f0190](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/e6f0190e2de2371ebf971dc0d045e51eb570dd1d))
+* **ownership:** add configurable state and explicit resource adoption ([fe03849](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/fe038496eed6be0535dbc3a97687ebf56ce16417))
+* **ownership:** enforce consumer ownership during provisioning ([fbb3e07](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/fbb3e07c50b63b6d783c13fb00180b90e70392d6))
+* **state:** add configurable storage and isolated Frappe backend ([67e45f4](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/67e45f49bd8ecb82a9b1d6a4fbf5ebd07da07b44))
+
+
+### Bug Fixes
+
+* **ci:** publish documentation after reused validation ([223115b](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/223115b70df75787023a3bab55b2b0ec1ea225a7))
+* **history:** add retention and keep post-commit settlement failures ([cf907cc](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/cf907cc2607af78dd4fa7272bf812594acf9d646))
+* **ownership:** ease first adoption, report post-commit settlement, cut state calls ([76d7f01](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/76d7f01be53a64cfd6a60dab7db1a2c90e91e9ea))
+* **ownership:** keep failed executions unresolved before transaction settlement ([8a3f7fb](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/8a3f7fb33edc3b654602c9c7b6c93d184eec2f3c))
+* **ownership:** recover abandoned reservations for absent resources ([51f4809](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/51f48090dc89f7972ca9c1518a48cc43cbb0d3f6))
+* **ownership:** settle recreated and failed schema claims conservatively ([76e97f6](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/76e97f637eb9c39c574a0226855c2a0af36a9cab))
+* **state:** preserve active provisioning errors during settlement ([b44fab5](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/b44fab5298f7f28e2b9810c378110a427b312d4a))
+* **state:** require execution lock through transaction settlement ([cd9d123](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/cd9d123f092c1efb2c2bbc1123c41bda416010e5))
+
+
+### Documentation
+
+* describe optional ownership in repository overview ([0af2f94](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/0af2f94e3d37655ee92ae09d23207c50d7e5c72d))
+* **ownership:** clarify cooperative and transaction boundaries ([8e43ba1](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/8e43ba1a12a5f71f7e4026e9d5a7a2d7472ef0db))
+
 ## [0.4.0](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.3.1...v0.4.0) (2026-12-16)
 
 
