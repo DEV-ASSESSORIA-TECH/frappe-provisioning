@@ -189,6 +189,7 @@ jobs:
           test_options=()
           if [ "$FRAPPE_MAJOR" = "16" ]; then test_options+=(--test-category all); fi
           bench --site test_site run-tests --app frappe_provisioning "${test_options[@]}" --junit-xml-output "$PWD/logs/provisioning-tests.xml"
+          python "$GITHUB_WORKSPACE/scripts/check_test_results.py" "$PWD/logs/provisioning-tests.xml"
           bench --site test_site provisioning plan
           bench --site test_site provisioning apply
       - name: Preserve failure logs

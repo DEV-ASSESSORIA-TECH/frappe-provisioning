@@ -141,6 +141,9 @@ def check(site):
 					if explicit.apply().unstable or explicit.plan().writes:
 						raise AssertionError(f"{kind} {strategy} is not idempotent")
 					frappe.db.rollback()
+		from frappe_provisioning.tests.export_fixtures import check_export
+
+		check_export()
 		check_execution_failure()
 		frappe.set_user("Guest")
 		try:

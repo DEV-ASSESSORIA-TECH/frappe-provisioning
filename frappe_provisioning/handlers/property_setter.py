@@ -149,6 +149,11 @@ class PropertySetterHandler(Handler):
 			property_setter=True,
 		)
 
+	def export(self, selector, *, fields, tables=None):
+		from frappe_provisioning.handlers.exporting import schema_export
+
+		return schema_export(self, selector, fields=fields, tables=tables or {})
+
 	def create(self, spec: dict[str, Any]) -> None:
 		self.check_target(spec)
 		doc = frappe.get_doc(

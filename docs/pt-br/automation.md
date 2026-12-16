@@ -8,6 +8,8 @@ PRs e pushes na main executam um classificador leve de mudanças e a verificaç�
 
 Somente os grupos afetados são executados. Conteúdo equivalente pode reaproveitar verificações bem-sucedidas, conferidas pela API do GitHub, por até sete dias; evidência ausente ou não verificável exige nova execução. As verificações semanais e o disparo manual com `force_full` executam todos os grupos.
 
+A CI também verifica o relatório JUnit: erros, falhas, relatório ausente ou nenhuma execução não são aprovados mesmo quando o comando nativo retorna código 0.
+
 ## Releases e PyPI
 
 Conventional Commits alimentam uma PR automática com a versão e o changelog. O merge dessa PR dispara a CI no commit final da main e, depois, um único workflow de release: criação da tag e GitHub Release, build e verificação dos pacotes e publicação no PyPI.

@@ -175,6 +175,37 @@ Only selected installed consumers contribute manifests, handlers and admission. 
 
 </div>
 
+## Export an existing configuration
+
+**When to use:** Capture selected fields from a site and review a manifest before adding it to a consumer. This example uses the field and ToDo already created by the Quick Start.
+
+```json title="selection.json"
+{
+  "resources": [
+    {
+      "id": "review_note",
+      "type": "custom_field",
+      "selector": {"dt": "ToDo", "fieldname": "custom_review_note"},
+      "fields": ["fieldtype", "label"]
+    },
+    {
+      "type": "document",
+      "depends_on": ["review_note"],
+      "selector": {"doctype": "ToDo", "identity": {"name": "provisioning-demo-review"}},
+      "fields": ["description", "custom_review_note"]
+    }
+  ]
+}
+```
+
+```bash title="Bench"
+bench --site <site> provisioning export --selection selection.json --policy managed --output manifest.json
+```
+
+Without `--output`, stdout contains only JSON. Existing files require `--force`; the selection file cannot be overwritten. Export does not modify the site or commit/roll back transactions.
+
+**Expected result:** `manifest.json` contains only selected declarations and fields, with an explicit policy. Review contents and identities, distribute it through the consumer and configure admission before applying. The [export API](api.md#explicit-export) covers all four types and child tables. Arbitrary text, code and JSON require human review to avoid sharing secrets.
+
 <div class="admonition tip" markdown>
 <p class="admonition-title">Continue from here</p>
 

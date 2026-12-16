@@ -34,6 +34,38 @@ provisioner = Provisioner(
 
 Document handlers accept `admitted_doctypes=` and expose `set_admitted_doctypes()` for factory configuration. A legacy no-argument constructor retains hook-based admission. Factories configure fresh instances, including subclasses with no-argument constructors.
 
+## Explicit export
+
+`export_resources(selection, policy=..., handlers=...)` returns an in-memory manifest without writing files, site data or transactions. The policy is required: `managed`, `default` or `validate`. Explicit handlers avoid global discovery.
+
+Selections contain `resources`. Each entry specifies `type`, `selector` and `fields`; local `id` and `depends_on` are optional. Invalid dependencies fail before reads. Output preserves selection order; explicit dependencies govern application.
+
+```python
+from frappe_provisioning.api import export_resources
+
+selection = {"resources": [{
+    "type": "document",
+    "selector": {"doctype": "ToDo", "identity": {"name": "review-task"}},
+    "fields": ["description"],
+}]}
+manifest = export_resources(selection, policy="managed", handlers=handlers)
+```
+
+A handler can implement `export(selector, fields=..., tables=...)` and return its spec. The default implementation rejects export without affecting plan/apply. Credential fields and values are rejected; arbitrary text, code and JSON require human review before sharing or versioning.
+
+Omitting `handlers` uses fresh instances of the four native handlers. Selection admits its DocTypes for export reads only, without hooks and without changing plan/apply admission.
+
+| Type              | Selector                                      | Minimum fields                             |
+| ----------------- | --------------------------------------------- | ------------------------------------------ |
+| `custom_field`    | `dt`, `fieldname`                             | `fieldtype`                                |
+| `property_setter` | `doc_type`, `property`, optional `field_name` | `value`, `property_type`                   |
+| `document`        | `doctype`, `identity` by name or fields       | Explicit `fields`, including an empty list |
+| `singleton`       | `doctype`                                     | Explicit `fields`, including an empty list |
+
+`tables` maps table names to `strategy`, `key` and `fields`. Keys are included in rows and checked for uniqueness. Control fields, Password, read-only fields and known credentials are rejected, including sensitive keys in JSON values. An invalid selection fails entirely without a partial manifest.
+
+Export does not automatically include prerequisites or linked records. IDs and dependencies are local to the file; retain explicit Custom Field dependencies on resources that use them. Names and identities must suit the destination site. The `default` policy preserves logically existing Singles; use `managed` when their values must converge.
+
 ## Coordination
 
 The app's Bench commands and `engine.plan()` / `engine.apply()` coordinate every installed consumer. Embedded consumers choose their own invocation and scope. Choose one coordinator for a resource set; installing the app does not automatically execute provisioning. Overlapping explicit calls remain the caller's responsibility.

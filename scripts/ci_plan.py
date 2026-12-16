@@ -35,6 +35,8 @@ def domains(path):
 		return {"docs"}
 	if path in {"scripts/check_site.py", "scripts/check_ci.py", "scripts/check_docs.py"}:
 		return {"linters", "automation", "docs"}
+	if path == "scripts/check_test_results.py":
+		return {"linters", "automation", "server"}
 	if path == "scripts/check_package.py":
 		return {"linters", "automation", "package"}
 	if path.startswith(("scripts/ci_", ".github/workflows/")):

@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -29,7 +32,7 @@ class TestCommands(TestCase):
 	def test_plan_does_not_write_and_closes_connection(self):
 		with patch("frappe_provisioning.commands.engine.plan", return_value=Plan([])):
 			result = self.invoke("plan")
-		self.assertEqual(result.exit_code, 0, result.output)
+		self.assertEqual(result.exit_code, 0, f"{result.output} {result.exception!r}")
 		self.db.commit.assert_not_called()
 		self.db.rollback.assert_not_called()
 		self.lifecycle["init"].assert_called_once_with("disposable_test")
@@ -51,7 +54,7 @@ class TestCommands(TestCase):
 	def test_apply_commits(self):
 		with patch.object(self.provisioner, "apply", return_value=Plan([])):
 			result = self.invoke("apply")
-		self.assertEqual(result.exit_code, 0, result.output)
+		self.assertEqual(result.exit_code, 0, f"{result.output} {result.exception!r}")
 		self.db.commit.assert_called_once_with()
 		self.db.rollback.assert_not_called()
 		self.lifecycle["destroy"].assert_called_once_with()
@@ -127,3 +130,49 @@ class TestCommands(TestCase):
 		self.assertIn("during verify", result.output)
 		self.db.rollback.assert_called_once_with()
 		self.db.commit.assert_not_called()
+
+
+class TestExportCommand(TestCase):
+	def test_stdout_is_one_manifest_and_does_not_control_transactions(self):
+		runner = CliRunner()
+		with TemporaryDirectory() as directory:
+			path = Path(directory) / "selection.json"
+			path.write_text('{"resources": []}')
+			with (
+				patch("frappe_provisioning.commands.frappe.init"),
+				patch("frappe_provisioning.commands.frappe.connect"),
+				patch("frappe_provisioning.commands.frappe.destroy"),
+				patch("frappe_provisioning.commands.frappe.db") as db,
+				patch(
+					"frappe_provisioning.commands.export_resources",
+					return_value={"policy": "managed", "resources": []},
+				),
+			):
+				result = runner.invoke(
+					provisioning,
+					["export", "--selection", str(path), "--policy", "managed"],
+					obj=frappe._dict(sites=["disposable_test"], profile=False),
+				)
+				self.assertEqual(result.exit_code, 0, f"{result.output} {result.exception!r}")
+				self.assertEqual(json.loads(result.stdout), {"policy": "managed", "resources": []})
+				db.commit.assert_not_called()
+				db.rollback.assert_not_called()
+
+	def test_output_never_overwrites_selection_and_requires_force(self):
+		from frappe_provisioning.commands import write_export
+
+		with TemporaryDirectory() as directory:
+			path = Path(directory) / "output.json"
+			path.write_text("original")
+			with self.assertRaises(FileExistsError):
+				write_export(path, "new", force=False)
+			self.assertEqual(path.read_text(), "original")
+			write_export(path, "new", force=True)
+			self.assertEqual(path.read_text(), "new")
+			result = CliRunner().invoke(
+				provisioning,
+				["export", "--selection", str(path), "--policy", "managed", "--output", str(path), "--force"],
+				obj=frappe._dict(sites=["disposable_test"], profile=False),
+			)
+			self.assertNotEqual(result.exit_code, 0)
+			self.assertEqual(path.read_text(), "new")

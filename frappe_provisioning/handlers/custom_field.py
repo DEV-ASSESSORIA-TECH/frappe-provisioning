@@ -68,6 +68,11 @@ class CustomFieldHandler(Handler):
 			attributes.setdefault("fieldtype", frappe.get_meta("Custom Field").get_field("fieldtype").default)
 		return FieldEffect(spec["dt"], spec["fieldname"], attributes)
 
+	def export(self, selector, *, fields, tables=None):
+		from frappe_provisioning.handlers.exporting import schema_export
+
+		return schema_export(self, selector, fields=fields, tables=tables or {})
+
 	def create(self, spec: dict[str, Any]) -> None:
 		frappe.get_doc({"doctype": "Custom Field", "is_system_generated": 1, **spec}).insert()
 
