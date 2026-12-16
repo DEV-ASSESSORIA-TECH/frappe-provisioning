@@ -220,7 +220,7 @@ bench --site <site> provisioning history list --app production
 ```
 
 - `plan` and `apply` read all installed apps, then all configured sources.
-- `Provisioner.from_apps("production")` selects only that source; dependencies outside the selection fail, as for apps.
+- `Provisioner.from_apps("production")` selects only that source; dependencies outside the selection fail, as for apps. All configured paths, descriptor JSON and source names remain checked for namespace conflicts. Group paths, app requirements and manifests are validated only for selected sources; errors in unselected groups do not block the selection.
 - `document_doctypes` joins the admission of the run, as each app's hook does.
 - Sources contain only JSON. Resource types come from the native handlers and from installed apps' `provisioning_handlers`.
 

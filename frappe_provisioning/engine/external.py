@@ -96,9 +96,14 @@ def load_external_source(
 ) -> ExternalSource:
 	"""Read and validate the descriptor of an external source directory.
 
-	`installed_apps` decides which groups are active; `reserved_names` are names the source may not
-	take, such as the apps of the bench. Every descriptor error is reported at once.
+	Every descriptor error is reported at once; reserved names cannot become source consumers.
 	"""
+	root, content = read_source_descriptor(path)
+	return source_from_descriptor(root, content, installed_apps=installed_apps, reserved_names=reserved_names)
+
+
+def read_source_descriptor(path):
+	"""Read a bounded descriptor without inspecting its groups."""
 	if not isinstance(path, (str, Path)) or not str(path).strip():
 		raise ProvisioningError("external source path must be a non-empty string")
 	given = Path(path)
@@ -115,6 +120,12 @@ def load_external_source(
 	except (ValueError, OSError) as error:
 		raise ProvisioningError(f"{root}/{DESCRIPTOR}: invalid JSON: {error}") from error
 
+	return root, content
+
+
+def source_from_descriptor(root, content, *, installed_apps, reserved_names=()):
+	"""Validate a previously read descriptor for a selected source."""
+
 	installed = set(installed_apps)
 	reserved = set(reserved_names) | RESERVED_NAMES | installed
 	errors = []
@@ -130,6 +141,19 @@ def load_external_source(
 	return source
 
 
+def descriptor_name(content, reserved, errors):
+	"""Validate the global consumer namespace independently of group selection."""
+	if not isinstance(content, dict):
+		errors.append("the descriptor must be a JSON object")
+		return None
+	name = content.get("name")
+	if not isinstance(name, str) or not SOURCE_NAME.fullmatch(name):
+		errors.append("name must start with a lowercase letter and contain only a-z, 0-9 and _")
+	elif name in reserved:
+		errors.append(f"name '{name}' is an app name; choose a name no app uses")
+	return name
+
+
 def parse_descriptor(content, root, installed, reserved, errors):
 	errors.extend(f"unknown attribute '{name}'" for name in content if name not in DESCRIPTOR_ATTRIBUTES)
 	if "$schema" in content and (not isinstance(content["$schema"], str) or not content["$schema"].strip()):
@@ -139,11 +163,7 @@ def parse_descriptor(content, root, installed, reserved, errors):
 	elif type(content["format_version"]) is not int or content["format_version"] != 1:
 		errors.append("format_version must be 1")
 
-	name = content.get("name")
-	if not isinstance(name, str) or not SOURCE_NAME.fullmatch(name):
-		errors.append("name must start with a lowercase letter and contain only a-z, 0-9 and _")
-	elif name in reserved:
-		errors.append(f"name '{name}' is an app name; choose a name no app uses")
+	name = descriptor_name(content, reserved, errors)
 
 	doctypes = content.get("document_doctypes", [])
 	if not isinstance(doctypes, list) or any(

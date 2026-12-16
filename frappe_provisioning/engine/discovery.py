@@ -50,11 +50,16 @@ def bench_apps():
 		return []
 
 
-def configured_sources(installed=None):
-	"""Load the external sources listed in the site configuration's `provisioning_sources`."""
+def configured_sources(installed=None, *, requested=()):
+	"""Check all source names, then load only the requested external consumers."""
 	import frappe
 
-	from frappe_provisioning.engine.external import load_external_source
+	from frappe_provisioning.engine.external import (
+		RESERVED_NAMES,
+		descriptor_name,
+		read_source_descriptor,
+		source_from_descriptor,
+	)
 
 	declared = frappe.conf.get("provisioning_sources")
 	if declared is None:
@@ -62,16 +67,26 @@ def configured_sources(installed=None):
 	if not isinstance(declared, list):
 		raise ProvisioningError("provisioning_sources must be a list of objects with an absolute path")
 	installed = frappe.get_installed_apps() if installed is None else installed
-	reserved = {*installed, *bench_apps()}
-	sources = []
+	reserved = {*installed, *bench_apps(), *RESERVED_NAMES}
+	descriptors = []
+	names = set()
 	for index, entry in enumerate(declared):
 		if not isinstance(entry, dict) or set(entry) != {"path"}:
 			raise ProvisioningError(f"provisioning_sources[{index}] must be an object with only 'path'")
-		source = load_external_source(entry["path"], installed_apps=installed, reserved_names=reserved)
-		if any(other.name == source.name for other in sources):
-			raise ProvisioningError(f"provisioning_sources declares source '{source.name}' twice")
-		sources.append(source)
-	return sources
+		root, content = read_source_descriptor(entry["path"])
+		errors = []
+		name = descriptor_name(content, reserved, errors)
+		if errors:
+			raise ProvisioningError(f"invalid external source {root}: " + "; ".join(errors))
+		if name in names:
+			raise ProvisioningError(f"provisioning_sources declares source '{name}' twice")
+		names.add(name)
+		descriptors.append((name, root, content))
+	return [
+		source_from_descriptor(root, content, installed_apps=installed, reserved_names=reserved)
+		for name, root, content in descriptors
+		if not requested or name in requested
+	]
 
 
 def select_consumers(requested=()):
@@ -81,7 +96,7 @@ def select_consumers(requested=()):
 	if any(not isinstance(name, str) or not name for name in requested):
 		raise ProvisioningError("selected apps must be non-empty strings")
 	installed = frappe.get_installed_apps()
-	sources = configured_sources(installed)
+	sources = configured_sources(installed, requested=requested)
 	unknown = set(requested) - set(installed) - {source.name for source in sources}
 	if unknown:
 		raise ProvisioningError(

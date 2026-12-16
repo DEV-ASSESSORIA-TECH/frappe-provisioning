@@ -2,8 +2,10 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import TestCase, skipIf
 from unittest.mock import patch
 
@@ -14,6 +16,7 @@ from frappe_provisioning.api import (
 	format_json_report,
 	load_external_source,
 )
+from frappe_provisioning.engine.discovery import configured_sources, select_consumers
 from frappe_provisioning.engine.external import SourceGroup
 from frappe_provisioning.engine.manifest import source_files
 from frappe_provisioning.engine.provenance import clean_revision_error, git_revision
@@ -383,3 +386,77 @@ class TestGitProvenance(SourceTestCase):
 		self.write("shared/[local].json", manifest("untracked"))
 		source = self.load()
 		self.assertTrue(git_revision(source.root, files=source.revision_files())["dirty"])
+
+
+class TestConsumerSelection(SourceTestCase):
+	def setUp(self):
+		super().setUp()
+		self.site = SimpleNamespace(
+			conf={"provisioning_sources": [{"path": str(self.root)}]},
+			get_installed_apps=lambda: list(INSTALLED),
+			get_all_apps=lambda **kwargs: list(INSTALLED),
+		)
+		self.enterContext(patch.dict(sys.modules, {"frappe": self.site}))
+
+	def test_app_selection_does_not_validate_unselected_groups(self):
+		self.descriptor["groups"] = [{"path": "missing", "requires_apps": ["absent_app"]}]
+		self.save()
+		with patch("frappe_provisioning.engine.external.parse_group") as parse_group:
+			apps, sources = select_consumers(("consumer_app",))
+			parse_group.assert_not_called()
+		self.assertEqual(apps, ["consumer_app"])
+		self.assertEqual(sources, [])
+
+	def test_source_selection_ignores_other_sources_group_errors(self):
+		other = self.root / "other"
+		self.write(
+			"other/provisioning.json",
+			json.dumps(
+				{
+					"format_version": 1,
+					"name": "other_environment",
+					"groups": [{"path": "missing", "requires_apps": ["absent_app"]}],
+				}
+			),
+		)
+		self.site.conf["provisioning_sources"].append({"path": str(other)})
+		apps, sources = select_consumers(("production",))
+		self.assertEqual(apps, [])
+		self.assertEqual([source.name for source in sources], ["production"])
+		with self.assertRaisesRegex(ProvisioningError, "does not exist"):
+			select_consumers(("other_environment",))
+
+	def test_selected_and_all_consumers_still_validate_app_requirements(self):
+		self.descriptor["groups"] = [{"path": "shared", "requires_apps": ["absent_app"]}]
+		self.save()
+		for requested in [(), ("production",)]:
+			with self.subTest(requested=requested):
+				with self.assertRaisesRegex(ProvisioningError, "requires apps"):
+					select_consumers(requested)
+
+	def test_duplicate_names_remain_errors_for_app_only_selection(self):
+		self.site.conf["provisioning_sources"] *= 2
+		with self.assertRaisesRegex(ProvisioningError, "declares source 'production' twice"):
+			select_consumers(("consumer_app",))
+
+	def test_bench_names_remain_reserved_for_unselected_sources(self):
+		self.site.get_all_apps = lambda **kwargs: [*INSTALLED, "production"]
+		with self.assertRaisesRegex(ProvisioningError, "is an app name"):
+			select_consumers(("consumer_app",))
+
+	def test_unknown_selection_is_reported_without_loading_unselected_groups(self):
+		self.descriptor["groups"] = [{"path": "missing"}]
+		self.save()
+		with self.assertRaisesRegex(ProvisioningError, "not installed or configured as sources: unknown"):
+			select_consumers(("unknown",))
+
+	def test_source_order_follows_configuration_not_selection(self):
+		other = self.root / "other"
+		self.write("other/shared/roles.json", manifest("other"))
+		self.write(
+			"other/provisioning.json",
+			json.dumps({"format_version": 1, "name": "other_environment", "groups": [{"path": "shared"}]}),
+		)
+		self.site.conf["provisioning_sources"].append({"path": str(other)})
+		sources = configured_sources(requested=("other_environment", "production"))
+		self.assertEqual([source.name for source in sources], ["production", "other_environment"])

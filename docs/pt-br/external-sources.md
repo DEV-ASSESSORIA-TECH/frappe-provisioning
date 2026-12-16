@@ -220,7 +220,7 @@ bench --site <site> provisioning history list --app production
 ```
 
 - `plan` e `apply` leem todos os apps instalados e depois todas as fontes configuradas.
-- `Provisioner.from_apps("production")` seleciona só essa fonte; dependências fora da seleção falham, como para apps.
+- `Provisioner.from_apps("production")` seleciona só essa fonte; dependências fora da seleção falham, como para apps. Os caminhos configurados, o JSON dos descritores e os nomes de todas as fontes continuam sendo verificados para evitar conflitos de identidade. Caminhos de grupos, requisitos de apps e manifests são validados apenas nas fontes selecionadas; erros em grupos não selecionados não bloqueiam a seleção.
 - `document_doctypes` entra na admissão da execução, como o hook de cada app.
 - Fontes contêm apenas JSON. Os tipos de recurso vêm dos handlers nativos e do `provisioning_handlers` dos apps instalados.
 
