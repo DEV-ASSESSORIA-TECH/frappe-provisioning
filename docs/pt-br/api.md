@@ -166,3 +166,5 @@ Handlers externos implementam `ownership_identity(spec)`, `check_adoption(spec)`
 Quando o nome físico futuro é conhecido, a identidade também fornece um hash candidato para impedir recriar um registro ausente cuja posse continua com outro consumidor.
 
 O proprietário pode recriar seu registro ausente, mantendo ownership e atualizando o token de criação somente após a finalização. Lotes de schema falhos continuam incertos mesmo quando o registro já tinha dono.
+
+Se a finalização falhar enquanto a exceção original do provisionamento ainda está sendo tratada, o callback acrescenta uma nota sanitizada à mesma exceção. Sem esse erro original ativo, a falha de finalização é propagada explicitamente.

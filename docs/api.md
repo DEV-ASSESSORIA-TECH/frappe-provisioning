@@ -166,3 +166,5 @@ External handlers opt into `ownership_identity(spec)`, `check_adoption(spec)` an
 When the future physical name is known, the identity also supplies a candidate digest so an absent record cannot be recreated over another consumer’s retained ownership.
 
 An owner may recreate its missing record, retaining the same ownership while updating the incarnation token only after settlement. Failed schema batches stay uncertain even when the record was previously owned.
+
+If settlement fails while the original provisioning exception is still being handled, the callback adds a sanitized note to that same exception. A settlement failure without that active original error is raised explicitly.

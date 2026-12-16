@@ -1,5 +1,6 @@
 """Opt-in ownership orchestration with transaction-aware reservation settlement."""
 
+import sys
 from dataclasses import replace
 from uuid import uuid4
 
@@ -68,6 +69,7 @@ class OwnershipExecution:
 		self.failed_schema = set()
 		self.closed = False
 		self.succeeded = False
+		self.primary_error = None
 
 	def reserve(self, changes):
 		from frappe_provisioning.engine.planner import Plan
@@ -110,8 +112,17 @@ class OwnershipExecution:
 	def register_outcome(self):
 		import frappe
 
-		frappe.db.after_commit.add(lambda: self.settle("commit"))
-		frappe.db.after_rollback.add(lambda: self.settle("rollback"))
+		frappe.db.after_commit.add(lambda: self.settle_callback("commit"))
+		frappe.db.after_rollback.add(lambda: self.settle_callback("rollback"))
+
+	def settle_callback(self, outcome):
+		active = sys.exception()
+		try:
+			self.settle(outcome)
+		except BaseException as cleanup_error:
+			if self.primary_error is None or active is not self.primary_error:
+				raise
+			self.primary_error.add_note("State settlement failed: " + type(cleanup_error).__name__)
 
 	def settle(self, outcome):
 		if self.closed:
@@ -144,6 +155,7 @@ class OwnershipExecution:
 		self.closed = True
 
 	def failed(self, error):
+		self.primary_error = error
 		state = self.plan.execution
 		if state is not None and state.stage == "apply":
 			self.failed_schema = {

@@ -194,3 +194,25 @@ class TestOwnership(TestCase):
 			self.db.after_commit.run()
 		self.lock.side_effect = None
 		self.assertTrue(self.provisioner.plan().violations)
+
+	def test_rollback_callback_failure_preserves_the_active_native_exception(self):
+		primary = RuntimeError("native resource failure")
+		self.handler.create = lambda spec: (_ for _ in ()).throw(primary)
+		try:
+			try:
+				self.provisioner.apply()
+			except RuntimeError:
+				self.store.finish = Mock(side_effect=ValueError("state settlement unavailable"))
+				self.db.after_rollback.run()
+				raise
+		except RuntimeError as caught:
+			self.assertIs(caught, primary)
+		self.assertTrue(any("State settlement failed" in note for note in primary.__notes__))
+
+	def test_settlement_error_is_not_hidden_after_original_error_was_handled(self):
+		self.handler.create = lambda spec: (_ for _ in ()).throw(RuntimeError("handled"))
+		with self.assertRaises(RuntimeError):
+			self.provisioner.apply()
+		self.store.finish = Mock(side_effect=ValueError("state settlement unavailable"))
+		with self.assertRaises(ValueError):
+			self.db.after_rollback.run()
