@@ -7,14 +7,11 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase, skipIf
 from unittest.mock import patch
 
-from jsonschema import Draft202012Validator
-
 from frappe_provisioning.api import (
 	ExternalSource,
 	ManifestSource,
 	Provisioner,
 	format_json_report,
-	get_schema,
 	load_external_source,
 )
 from frappe_provisioning.engine.external import SourceGroup
@@ -184,19 +181,6 @@ class TestDescriptor(SourceTestCase):
 		with self.assertRaisesRegex(ProvisioningError, "has no provisioning.json"):
 			self.load()
 
-	def test_descriptor_schema_matches_loader(self):
-		validator = Draft202012Validator(get_schema("source"))
-		Draft202012Validator.check_schema(get_schema("source"))
-		validator.validate(self.descriptor)
-		for broken in (
-			{**self.descriptor, "name": "frappe"},
-			{**self.descriptor, "groups": []},
-			{**self.descriptor, "groups": [{"path": "shared", "when_missing": "skip"}]},
-			{**self.descriptor, "extra": 1},
-		):
-			with self.subTest(broken=broken):
-				self.assertTrue(list(validator.iter_errors(broken)))
-
 
 class TestEmbeddedExternalSources(SourceTestCase):
 	def test_sources_follow_explicit_manifests_and_own_their_resources(self):
@@ -238,7 +222,6 @@ class TestEmbeddedExternalSources(SourceTestCase):
 		self.assertEqual(set(handler.store), {"base", "role", "note", "todo"})
 		self.assertEqual(plan.sources[0]["revision"], {"vcs": None, "reason": "git_unavailable"})
 		report = json.loads(format_json_report(plan, operation="apply"))
-		Draft202012Validator(get_schema("report")).validate(report)
 		self.assertEqual(report["sources"][0]["name"], "production")
 		self.assertIn("Source production: " + str(self.root) + " without Git revision", format_plan(plan))
 

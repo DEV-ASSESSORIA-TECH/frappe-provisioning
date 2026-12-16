@@ -205,3 +205,71 @@ class TestHistorySchema(TestCase):
 			bad["events"][0]["data"]["message"] = "private native message"
 			with self.assertRaises(ValidationError):
 				validator.validate(bad)
+
+
+class TestSourceSchemas(TestCase):
+	def setUp(self):
+		from pathlib import Path
+		from tempfile import TemporaryDirectory
+
+		self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
+		(self.root / "shared").mkdir()
+		(self.root / "shared" / "roles.json").write_text('{"resources":[]}')
+		self.descriptor = {
+			"format_version": 1,
+			"name": "production",
+			"groups": [
+				{"path": "shared"},
+				{"path": "optional", "requires_apps": ["optional_app"], "when_missing": "skip"},
+			],
+			"document_doctypes": ["Role"],
+			"require_clean_git": True,
+		}
+
+	def source(self):
+		from frappe_provisioning.api import load_external_source
+
+		(self.root / "provisioning.json").write_text(json.dumps(self.descriptor))
+		(self.root / "optional").mkdir(exist_ok=True)
+		return load_external_source(str(self.root), installed_apps=("frappe",))
+
+	def test_descriptor_schema_matches_loader(self):
+		Draft202012Validator.check_schema(get_schema("source"))
+		validator = Draft202012Validator(get_schema("source"))
+		self.source()
+		validator.validate(self.descriptor)
+		for broken in (
+			{**self.descriptor, "name": "frappe"},
+			{**self.descriptor, "groups": []},
+			{**self.descriptor, "groups": [{"path": "shared", "when_missing": "skip"}]},
+			{**self.descriptor, "extra": 1},
+		):
+			with self.subTest(broken=broken):
+				self.assertTrue(list(validator.iter_errors(broken)))
+
+	def test_reports_and_listings_describe_sources(self):
+		source = self.source()
+		revisions = (
+			{"vcs": "git", "commit": "a" * 40, "tags": ["v1.0.0"], "dirty": False},
+			{"vcs": "git", "commit": None, "tags": [], "dirty": True},
+			{"vcs": None, "reason": "untrusted_repository"},
+		)
+		for revision in revisions:
+			with self.subTest(revision=revision):
+				plan = Plan([], sources=[source.describe(revision)])
+				report = json.loads(format_json_report(plan, operation="plan"))
+				self.validate("report", report)
+				listing = {
+					"format_version": 1,
+					"operation": "sources",
+					"status": "success",
+					"sources": [source.describe(revision, files=True)],
+					"error": None,
+					"problems": [],
+				}
+				Draft202012Validator(get_schema("sources")).validate(listing)
+		with self.assertRaises(ValidationError):
+			self.validate("report", {**report, "sources": [{"name": "Bad"}]})
+
+	def validate(self, kind, value):
+		Draft202012Validator(get_schema(kind)).validate(value)

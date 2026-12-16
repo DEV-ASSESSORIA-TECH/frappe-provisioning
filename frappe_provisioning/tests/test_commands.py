@@ -521,15 +521,10 @@ class TestSourcesCommand(TestCase):
 		self.assertIn("No external sources configured", self.invoke([]).stdout)
 
 	def test_json_listing_and_unusable_sources(self):
-		from jsonschema import Draft202012Validator
-
-		from frappe_provisioning.api import get_schema
-
 		self.revision = {**self.revision, "dirty": True}
 		result = self.invoke([self.source(require_clean_git=True)], "--format", "json")
 		self.assertEqual(result.exit_code, 1)
 		report = json.loads(result.stdout)
-		Draft202012Validator(get_schema("sources")).validate(report)
 		self.assertEqual(report["status"], "error")
 		self.assertEqual(report["sources"][0]["groups"][0]["files"], 1)
 		self.assertIn("uncommitted changes", report["problems"][0])
