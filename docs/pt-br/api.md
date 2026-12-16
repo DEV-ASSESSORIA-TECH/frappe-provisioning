@@ -146,3 +146,9 @@ with execution_lock(timeout=0):
 Entre antes das leituras, em uma transação apropriada do consumidor. O contexto não conecta, reinicia transações, altera isolamento, confirma nem desfaz dados. O nome deriva do banco conectado, compartilhado por consumidores e aliases do site. Commits do MariaDB, inclusive DDL, não liberam o lock. Contextos aninhados liberam apenas a própria aquisição; encerrar a conexão também libera locks nativos. Backend incompatível e falhas de aquisição/liberação geram erro explícito.
 
 O bloqueio é cooperativo: não impede outros escritores nem alterações após a verificação. Os limites do rollback após DDL continuam válidos. Consulte [MariaDB GET_LOCK](https://mariadb.com/docs/server/reference/sql-functions/secondary-functions/miscellaneous-functions/get_lock).
+
+## Contrato de armazenamento persistente
+
+`StateStore`, em `frappe_provisioning.state`, define leitura em lote, reservas atômicas e finalização limitada à execução. O backend é compartilhado por todos os consumidores do site e controla transações independentes de estado. Ele rejeita proprietários conflitantes atomicamente e nunca confirma nem desfaz a conexão do provisionamento. Chaves são hashes opacos; valores das declarações não são armazenados.
+
+O app opcional fornece `FrappeStateStore` e o DocType restrito `Provisioning Ownership`. Instalação/migração normal do app instala esse schema; provisionamento nunca o cria implicitamente. O backend inicializa contexto Frappe isolado com usuário e site originais, permissões nativas e conexão própria. O acesso é restrito a System Managers. Um backend externo implementa o mesmo contrato sem registrar o app.

@@ -146,3 +146,9 @@ with execution_lock(timeout=0):
 Enter before provisioning reads, in an appropriate consumer-owned transaction. The context does not connect, reset transactions, change isolation, commit or roll back. Its name derives from the connected database, shared across consumers and site aliases. MariaDB commits (including DDL) do not release it. Nested contexts release only their own acquisition; connection termination also releases native locks. Unsupported backends, acquisition and release failures fail explicitly.
 
 This is cooperative serialization, not protection against other writers or concurrent changes after verification. MariaDB DDL rollback limits still apply. See [MariaDB GET_LOCK](https://mariadb.com/docs/server/reference/sql-functions/secondary-functions/miscellaneous-functions/get_lock).
+
+## Persistent storage contract
+
+`StateStore` in `frappe_provisioning.state` defines bulk claim reads, atomic reservations and run-scoped settlement. A backend is shared by every consumer of the same site and owns independent state transactions. It must reject conflicting owners atomically and must never commit or roll back the provisioning connection. Claim keys are opaque digests; declaration values are not stored.
+
+The optional app ships `FrappeStateStore` and the restricted `Provisioning Ownership` DocType. Ordinary app installation/migration installs this schema; provisioning never creates it implicitly. The backend initializes an isolated Frappe context with the original user and site, using native permissions and its own connection. Access is restricted to System Managers. A custom library backend must implement the same contract without registering the app.
