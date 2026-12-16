@@ -182,7 +182,7 @@ Relatórios JSON trazem os mesmos dados em `sources`, e o histórico os guarda n
 
 Quando a revisão não pode ser lida, `revision` é `{"vcs": null, "reason": ...}` com um de `git_unavailable`, `not_a_repository`, `untrusted_repository` (o Git recusa um diretório de outro usuário) ou `git_failed`.
 
-Com `require_clean_git`, plan, apply e adoção falham quando a fonte não tem revisão legível, não tem commit ou tem alterações não commitadas. Ative em produção para que cada apply corresponda a um commit revisado.
+Com `require_clean_git`, plan, apply e adoção falham quando a fonte não tem revisão legível, não tem commit ou tem alterações não commitadas. O descritor, os manifests ativos e os destinos de seus links simbólicos precisam estar versionados no Git, inclusive arquivos cobertos por regras de exclusão. Arquivos ignorados fora da configuração consumida não bloqueiam a execução. Ative em produção para que cada apply corresponda a um commit revisado.
 
 ### Publique uma configuração
 

@@ -327,3 +327,59 @@ class TestGitProvenance(SourceTestCase):
 		other = Path(self.enterContext(TemporaryDirectory()))
 		with patch.dict(os.environ, {"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)}):
 			self.assertEqual(git_revision(self.root)["vcs"], "git")
+
+	def test_ignored_manifest_blocks_strict_plan_and_apply(self):
+		self.descriptor["require_clean_git"] = True
+		self.save()
+		self.write(".gitignore", "shared/local.json\n")
+		self.git("init")
+		self.git("add", ".")
+		self.git("commit", "-m", "configuration")
+		self.write("shared/local.json", manifest("local"))
+		provisioner = Provisioner(manifests=[], handlers={"memory": MemoryHandler()}, sources=[self.load()])
+		for operation in (provisioner.plan, provisioner.apply):
+			with self.subTest(operation=operation.__name__):
+				with self.assertRaisesRegex(ProvisioningError, "uncommitted changes"):
+					operation()
+		self.assertEqual(provisioner.handlers["memory"].store, {})
+
+	def test_ignored_descriptor_is_not_a_committed_source(self):
+		self.write(".gitignore", "provisioning.json\n")
+		self.git("init")
+		self.git("add", ".")
+		self.git("commit", "-m", "configuration")
+		source = self.load()
+		self.assertTrue(git_revision(source.root, files=source.revision_files())["dirty"])
+
+	def test_ignored_link_target_is_checked_even_when_the_link_is_tracked(self):
+		self.write(".gitignore", ".values/\n")
+		target = self.write(".values/role.json", manifest("linked"))
+		link = self.root / "shared" / "linked.json"
+		try:
+			link.symlink_to(os.path.relpath(target, link.parent))
+		except (OSError, NotImplementedError):
+			self.skipTest("symbolic links are not available")
+		self.git("init")
+		self.git("add", ".")
+		self.git("commit", "-m", "configuration")
+		source = self.load()
+		self.assertTrue(git_revision(source.root, files=source.revision_files())["dirty"])
+
+	def test_committed_source_allows_unrelated_ignored_files(self):
+		self.write(".gitignore", "cache/\n")
+		self.git("init")
+		self.git("add", ".")
+		self.git("commit", "-m", "configuration")
+		self.write("cache/unrelated.json", "not a manifest")
+		source = self.load()
+		self.assertFalse(git_revision(source.root, files=source.revision_files())["dirty"])
+
+	def test_tracking_uses_literal_paths(self):
+		self.write(".gitignore", "shared/[[]local].json\n")
+		self.write("shared/l.json", manifest("tracked"))
+		self.git("init")
+		self.git("add", ".")
+		self.git("commit", "-m", "configuration")
+		self.write("shared/[local].json", manifest("untracked"))
+		source = self.load()
+		self.assertTrue(git_revision(source.root, files=source.revision_files())["dirty"])

@@ -27,7 +27,7 @@ def unavailable(reason):
 	return {"vcs": None, "reason": reason}
 
 
-def git_revision(root) -> dict:
+def git_revision(root, *, files=()) -> dict:
 	"""Describe the checkout containing `root`: commit, tags at HEAD and uncommitted changes below it.
 
 	Returns `{"vcs": None, "reason": ...}` when the revision cannot be read; never raises for Git.
@@ -50,9 +50,15 @@ def git_revision(root) -> dict:
 		status = git(root, "status", "--porcelain", "--untracked-files=normal", "--", ".")
 		if status.returncode != 0:
 			return unavailable("git_failed")
+		dirty = bool(status.stdout.strip())
+		if files and not dirty:
+			tracked = git(root, "ls-files", "--error-unmatch", "--", *(f":(literal){file}" for file in files))
+			if tracked.returncode not in (0, 1):
+				return unavailable("git_failed")
+			dirty = tracked.returncode == 1
 	except (OSError, subprocess.SubprocessError):
 		return unavailable("git_failed")
-	return {"vcs": "git", "commit": commit, "tags": tags, "dirty": bool(status.stdout.strip())}
+	return {"vcs": "git", "commit": commit, "tags": tags, "dirty": dirty}
 
 
 def clean_revision_error(name, revision):

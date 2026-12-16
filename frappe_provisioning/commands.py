@@ -403,7 +403,7 @@ def sources(context, output_format):
 				frappe.init(get_site(context))
 				frappe.connect()
 				for source in configured_sources():
-					revision = git_revision(source.root)
+					revision = git_revision(source.root, files=source.revision_files())
 					described.append(source.describe(revision, files=True))
 					if source.require_clean_git and (problem := clean_revision_error(source.name, revision)):
 						problems.append(problem)

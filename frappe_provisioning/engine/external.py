@@ -58,6 +58,15 @@ class ExternalSource:
 			self.name, self.root, tuple(group.path for group in self.active_groups), recursive=True
 		)
 
+	def revision_files(self) -> tuple[str, ...]:
+		"""Include consumed paths and linked targets in the Git tracking check."""
+		files = [self.root / DESCRIPTOR, *source_files(self.manifest_source())]
+		return tuple(
+			dict.fromkeys(
+				path.relative_to(self.root).as_posix() for file in files for path in (file, file.resolve())
+			)
+		)
+
 	def describe(self, revision=None, *, files=False):
 		"""Return a value-free description: groups, skipped requirements and, if given, the revision."""
 		groups = []

@@ -182,7 +182,7 @@ JSON reports carry the same data in `sources`, and history keeps it in each appl
 
 When the revision cannot be read, `revision` is `{"vcs": null, "reason": ...}` with one of `git_unavailable`, `not_a_repository`, `untrusted_repository` (Git refuses a directory owned by another user) or `git_failed`.
 
-With `require_clean_git`, plan, apply and adoption fail when the source has no readable revision, no commit or uncommitted changes. Enable it in production so that every apply corresponds to a reviewed commit.
+With `require_clean_git`, plan, apply and adoption fail when the source has no readable revision, no commit or uncommitted changes. The descriptor, active manifests and their symbolic-link targets must be tracked by Git, including files covered by ignore rules. Ignored files outside the consumed configuration do not block execution. Enable it in production so that every apply corresponds to a reviewed commit.
 
 ### Release a configuration
 

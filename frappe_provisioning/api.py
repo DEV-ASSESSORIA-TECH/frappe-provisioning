@@ -132,7 +132,7 @@ class Provisioner:
 
 		described = []
 		for source in self.sources:
-			revision = git_revision(source.root)
+			revision = git_revision(source.root, files=source.revision_files())
 			if source.require_clean_git and (error := clean_revision_error(source.name, revision)):
 				raise ProvisioningError(error)
 			described.append(source.describe(revision))

@@ -486,7 +486,8 @@ class TestSourcesCommand(TestCase):
 		self.revision = {"vcs": "git", "commit": "a" * 40, "tags": ["v1.0.0"], "dirty": False}
 		self.enterContext(
 			patch(
-				"frappe_provisioning.engine.provenance.git_revision", side_effect=lambda root: self.revision
+				"frappe_provisioning.engine.provenance.git_revision",
+				side_effect=lambda root, **kwargs: self.revision,
 			)
 		)
 
