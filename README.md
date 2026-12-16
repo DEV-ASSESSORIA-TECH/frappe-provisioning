@@ -124,7 +124,7 @@ Fixtures remain useful for distributing records; patches remain useful for proce
 - Frappe **v15 and v16**, on the [verified baselines](https://dev-assessoria-tech.github.io/frappe-provisioning/compatibility/); Python 3.11 or newer, subject to each Frappe version's runtime requirements.
 - Pre-1.0: review release notes and pin a compatible version.
 - Native Frappe handlers require a connected Frappe environment. This is not a standalone database configuration tool.
-- `managed` can update a matching existing record; ownership tracking is not implemented.
+- Without a state store, `managed` updates matching records. [Opt-in ownership](https://dev-assessoria-tech.github.io/frappe-provisioning/api/#opt-in-ownership) identifies the responsible consumer and requires explicit adoption of existing managed records.
 - MariaDB DDL may commit metadata and preceding writes even when apply fails. Rollback covers only the open transaction; partial-execution diagnostics do not guarantee atomicity.
 - Installation and migration do not automatically apply manifests. Choose one coordinator for each resource set.
 
