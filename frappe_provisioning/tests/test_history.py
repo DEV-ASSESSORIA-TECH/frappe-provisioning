@@ -58,3 +58,13 @@ class TestNativeHistory(IntegrationTestCase):
 			if frappe.db.exists("ToDo", name):
 				frappe.delete_doc("ToDo", name)
 			frappe.db.commit()
+
+	def test_apply_failure_rollback_and_value_free_history(self):
+		from frappe_provisioning.tests.state_fixtures import check_history_flow
+
+		check_history_flow(FrappeStateStore())
+
+	def test_process_interruption_is_durable_and_recovery_is_explicit(self):
+		from frappe_provisioning.tests.state_fixtures import check_history_interruption
+
+		check_history_interruption(FrappeStateStore())

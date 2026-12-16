@@ -271,6 +271,15 @@ def check_state_failure(store):
 				or len(p.last_plan.applied) != 1
 			):
 				raise AssertionError("partial execution diagnostics were lost")
+			if p.history_enabled:
+				run = store.get_run(p.last_run_id)["run"]
+				if (
+					run["status"] != "failed"
+					or run["transaction_outcome"] != "rolled_back_open_transaction"
+					or not run["schema_attempted"]
+					or run["result"]["summary"]["applied"] != 1
+				):
+					raise AssertionError("partial DDL history was not retained truthfully")
 			seed_identity = handlers["document"].ownership_identity(seed)
 			field_identity = handlers["custom_field"].ownership_identity({**cf, "fieldtype": "Int"})
 			keys = [*seed_identity.keys, *field_identity.keys]
@@ -291,3 +300,328 @@ def check_state_failure(store):
 			frappe.db.delete(parent)
 			frappe.db.delete(child)
 			delete_schema(parent, child)
+
+
+from frappe_provisioning.state.history import (
+	HistoryStore,
+	check_event,
+	check_page,
+	check_run_id,
+	check_start,
+	summary,
+	utc_now,
+)
+
+
+class SQLiteHistoryStore(SQLiteStateStore, HistoryStore):
+	"""Ownership-only fixture remains supported; this subclass adds the optional history contract."""
+
+	def __init__(self, path):
+		super().__init__(path)
+		with sqlite3.connect(self.path) as db:
+			db.execute("CREATE TABLE IF NOT EXISTS runs (run_id TEXT PRIMARY KEY, record TEXT)")
+			db.execute(
+				"CREATE TABLE IF NOT EXISTS events (run_id TEXT, sequence INTEGER, record TEXT, PRIMARY KEY(run_id,sequence))"
+			)
+
+	def start_run(self, record):
+		frappe.only_for("System Manager")
+		record = check_start(record)
+		event = {"sequence": 1, "kind": "started", "recorded_at": record["started_at"], "data": {}}
+		with sqlite3.connect(self.path) as db:
+			db.execute("INSERT INTO runs VALUES (?,?)", (record["run_id"], dumps(record)))
+			db.execute("INSERT INTO events VALUES (?,?,?)", (record["run_id"], 1, dumps(event)))
+
+	def append_event(self, run_id, kind, data, *, updates=None):
+		frappe.only_for("System Manager")
+		check_run_id(run_id)
+		data, updates = check_event(kind, data, updates or {})
+		with sqlite3.connect(self.path) as db:
+			db.execute("BEGIN IMMEDIATE")
+			row = db.execute("SELECT record FROM runs WHERE run_id=?", (run_id,)).fetchone()
+			if row is None:
+				raise ProvisioningError("history run does not exist")
+			from frappe_provisioning.engine.json_values import loads
+
+			record = loads(row[0])
+			record.update(updates)
+			record["last_sequence"] += 1
+			event = {
+				"sequence": record["last_sequence"],
+				"kind": kind,
+				"recorded_at": utc_now(),
+				"data": data,
+			}
+			db.execute("INSERT INTO events VALUES (?,?,?)", (run_id, event["sequence"], dumps(event)))
+			db.execute("UPDATE runs SET record=? WHERE run_id=?", (dumps(record), run_id))
+
+	def _records(self):
+		frappe.only_for("System Manager")
+		from frappe_provisioning.engine.json_values import loads
+
+		with sqlite3.connect(self.path) as db:
+			records = [loads(row[0]) for row in db.execute("SELECT record FROM runs")]
+		return sorted(records, key=lambda record: (record["started_at"], record["run_id"]), reverse=True)
+
+	def pending_runs(self, *, limit=200):
+		check_page(limit)
+		return [summary(record) for record in self._records() if record["transaction_outcome"] == "pending"][
+			:limit
+		]
+
+	def list_runs(self, *, consumer=None, limit=50, before=None):
+		check_page(limit)
+		records = self._records()
+		if before is not None:
+			check_run_id(before)
+			cursor = next(record for record in records if record["run_id"] == before)
+			records = [
+				record
+				for record in records
+				if (record["started_at"], record["run_id"]) < (cursor["started_at"], cursor["run_id"])
+			]
+		if consumer is not None:
+			records = [record for record in records if consumer in record["consumers"]]
+		return {
+			"format_version": 1,
+			"operation": "history_list",
+			"runs": [summary(record) for record in records[:limit]],
+			"next_cursor": records[limit - 1]["run_id"] if len(records) > limit else None,
+		}
+
+	def get_run(self, run_id, *, limit=100, after=0):
+		check_run_id(run_id)
+		check_page(limit, after)
+		record = next(record for record in self._records() if record["run_id"] == run_id)
+		from frappe_provisioning.engine.json_values import loads
+
+		with sqlite3.connect(self.path) as db:
+			events = [
+				loads(row[0])
+				for row in db.execute(
+					"SELECT record FROM events WHERE run_id=? AND sequence>? ORDER BY sequence LIMIT ?",
+					(run_id, after, limit + 1),
+				)
+			]
+		return {
+			"format_version": 1,
+			"operation": "history_show",
+			"run": record,
+			"events": events[:limit],
+			"next_event_cursor": events[limit - 1]["sequence"] if len(events) > limit else None,
+		}
+
+
+def check_history_flow(store):
+	from uuid import uuid4
+
+	from frappe_provisioning.engine.json_values import loads
+
+	consumer = "history_flow_" + uuid4().hex
+	name = "history-private-" + uuid4().hex
+	private_value = "sensitive-history-value-" + uuid4().hex
+	with TemporaryDirectory() as directory:
+		root = Path(directory)
+		manifest = {
+			"policy": "managed",
+			"resources": [
+				{
+					"id": "setting",
+					"type": "document",
+					"spec": {
+						"doctype": "ToDo",
+						"identity": {"name": name},
+						"fields": {"description": private_value},
+					},
+				}
+			],
+		}
+		file = root / "manifest.json"
+		file.write_text(dumps(manifest))
+		handlers = default_handlers(admitted_doctypes=["ToDo"])
+
+		def instance():
+			return Provisioner(
+				manifests=[ManifestSource(consumer, root, ("manifest.json",))], handlers=handlers, store=store
+			)
+
+		p = instance()
+		try:
+			if not p.history_enabled:
+				raise AssertionError("history capability is not visible")
+			p.plan()
+			p.recover(consumer + ":setting")
+			if store.list_runs(consumer=consumer)["runs"]:
+				raise AssertionError("a read-only preview created history")
+			with execution_lock():
+				p.apply()
+				first = p.last_run_id
+				detail = store.get_run(first)
+				if detail["run"]["transaction_outcome"] != "pending":
+					raise AssertionError("apply claimed a resource commit")
+				try:
+					instance().apply()
+				except ProvisioningError:
+					pass
+				else:
+					raise AssertionError("nested tracked transaction was accepted")
+				frappe.db.rollback()
+			if store.get_run(first)["run"]["transaction_outcome"] != "rolled_back_open_transaction":
+				raise AssertionError("rollback history was lost")
+			with execution_lock():
+				p.apply()
+				second = p.last_run_id
+				frappe.db.commit()
+			detail = store.get_run(second)
+			if detail["run"]["transaction_outcome"] != "committed":
+				raise AssertionError("commit outcome was not observed")
+			for marker in (private_value, name):
+				if marker in dumps(detail):
+					raise AssertionError("history disclosed resource values or identities")
+			file.write_text("invalid json")
+			with execution_lock():
+				try:
+					p.apply()
+				except ProvisioningError:
+					frappe.db.rollback()
+				else:
+					raise AssertionError("invalid manifest succeeded")
+			detail = store.get_run(p.last_run_id)
+			if detail["run"]["status"] != "failed" or p.last_plan is not None:
+				raise AssertionError("pre-plan failure was not retained")
+			manifest["resources"][0]["spec"]["fields"]["status"] = "invalid-native-status"
+			file.write_text(dumps(manifest))
+			with execution_lock():
+				try:
+					p.apply()
+				except frappe.ValidationError as error:
+					native_type = type(error).__name__
+					frappe.db.rollback()
+				else:
+					raise AssertionError("native validation unexpectedly succeeded")
+			detail = store.get_run(p.last_run_id)
+			if detail["run"]["result"]["error"] != {"type": native_type}:
+				raise AssertionError("native exception type was not preserved")
+			if "invalid-native-status" in dumps(detail):
+				raise AssertionError("history stored native diagnostics or field values")
+			if len(store.list_runs(consumer=consumer)["runs"]) != 4:
+				raise AssertionError("read-only or refused nested operations were recorded")
+		finally:
+			frappe.db.rollback()
+			spec = manifest["resources"][0]["spec"]
+			item = handlers["document"].ownership_identity(spec)
+			clear_fixture_claims(store, item.keys, consumer)
+			if frappe.db.exists("ToDo", name):
+				frappe.delete_doc("ToDo", name)
+			frappe.db.commit()
+
+
+def check_history_interruption(store):
+	import json
+	import subprocess
+	import sys
+	from tempfile import TemporaryDirectory
+	from uuid import uuid4
+
+	import frappe
+
+	from frappe_provisioning.api import ManifestSource, Provisioner, default_handlers, execution_lock
+	from frappe_provisioning.state.frappe_store import FrappeStateStore
+
+	consumer = "interruption_" + uuid4().hex
+	name = "history-interruption-" + uuid4().hex
+	process = None
+	with TemporaryDirectory() as directory:
+		root = Path(directory)
+		(root / "resource.json").write_text(
+			json.dumps(
+				{
+					"policy": "managed",
+					"resources": [
+						{
+							"id": "setting",
+							"type": "document",
+							"spec": {
+								"doctype": "ToDo",
+								"identity": {"name": name},
+								"fields": {"description": "interruption fixture"},
+							},
+						}
+					],
+				}
+			)
+		)
+		p = Provisioner(
+			manifests=[ManifestSource(consumer, root, ("resource.json",))],
+			handlers=default_handlers(admitted_doctypes=["ToDo"]),
+			store=store,
+		)
+		backend = (
+			"FrappeStateStore()"
+			if isinstance(store, FrappeStateStore)
+			else f"SQLiteHistoryStore({str(store.path)!r})"
+		)
+		code = f"""
+import json, os, sys
+from pathlib import Path
+import frappe
+from frappe_provisioning.api import *
+from frappe_provisioning.handlers.document import DocumentHandler
+from frappe_provisioning.tests.state_fixtures import SQLiteHistoryStore
+frappe.init({frappe.local.site!r}, sites_path={str(Path(frappe.get_site_path()).resolve().parent)!r})
+frappe.connect()
+class Paused(DocumentHandler):
+    def create(self, spec):
+        print(json.dumps({{'paused': provisioner.last_run_id}}), flush=True)
+        sys.stdin.readline()
+        os._exit(77)
+handlers = default_handlers(admitted_doctypes=['ToDo'])
+handlers['document'] = Paused()
+handlers['document'].set_admitted_doctypes(['ToDo'])
+provisioner = Provisioner(manifests=[ManifestSource({consumer!r}, Path({str(root)!r}), ('resource.json',))], handlers=handlers, store={backend})
+with execution_lock():
+    provisioner.apply()
+"""
+		try:
+			process = subprocess.Popen(
+				[sys.executable, "-c", code],
+				stdin=subprocess.PIPE,
+				stdout=subprocess.PIPE,
+				stderr=subprocess.PIPE,
+				text=True,
+			)
+			import selectors
+
+			with selectors.DefaultSelector() as ready:
+				ready.register(process.stdout, selectors.EVENT_READ)
+				if not ready.select(30):
+					raise AssertionError("child did not reach the reserved write boundary")
+				line = process.stdout.readline()
+			if not line:
+				raise AssertionError("child exited before pausing: " + process.stderr.read())
+			run_id = json.loads(line)["paused"]
+			before = store.get_run(run_id)["run"]
+			assert before["status"] == "running" and before["transaction_outcome"] == "pending"
+			assert store.get_run(run_id)["run"] == before, "history reads must not recover a run"
+			process.kill()
+			process.communicate(timeout=15)
+			with execution_lock(timeout=5):
+				p.recover(consumer + ":setting", dry_run=False)
+				recovered = store.get_run(run_id)["run"]
+				assert recovered["status"] == "interrupted"
+				assert recovered["transaction_outcome"] == "unknown"
+				result = p.apply()
+				assert not result.unstable
+				frappe.db.commit()
+			assert not p.plan().writes
+		finally:
+			if process is not None and process.poll() is None:
+				process.kill()
+				process.communicate(timeout=15)
+			frappe.db.rollback()
+			resource = p.plan().changes[0].resource
+			item = p.handlers["document"].ownership_identity(resource.spec)
+			clear_fixture_claims(store, item.keys, consumer)
+			if frappe.db.exists("ToDo", name):
+				frappe.delete_doc("ToDo", name)
+			frappe.db.commit()
