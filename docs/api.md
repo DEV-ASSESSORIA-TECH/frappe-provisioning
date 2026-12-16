@@ -12,7 +12,7 @@ plan = provisioner.plan()
 result = provisioner.apply()
 ```
 
-Selection reads only the selected installed apps, in installation order. No arguments selects all installed apps. Native handlers are always available, even when the Provisioning app is not installed. Identical handler paths consolidate; conflicting implementations fail. Missing dependencies outside the selection fail before handler reads.
+Selection reads only the selected installed apps, in installation order, then the selected [external sources](external-sources.md) of the site's `provisioning_sources`, in their listed order. Names may be apps or source names; no arguments selects all installed apps and all configured sources. Native handlers are always available, even when the Provisioning app is not installed. Identical handler paths consolidate; conflicting implementations fail. Missing dependencies outside the selection fail before handler reads.
 
 `plan()` writes nothing. `apply()` reloads manifests and builds a fresh plan; it does not manage the consumer connection or call commit/rollback on it. An enabled state backend manages only its separate connection and state transactions. The return type is `Plan`, including violations and unstable resources. Violations block apply. MariaDB schema changes retain native implicit-commit limits.
 
@@ -28,11 +28,33 @@ provisioner = Provisioner(
 )
 ```
 
-`ManifestSource(app, root, paths)` identifies a consumer namespace, a permitted root and relative JSON files or directories. Directory JSON files load in name order. Paths and symlinks cannot escape the root; reads recheck this boundary. Explicit configuration does not discover hooks.
+`ManifestSource(app, root, paths, recursive=False)` identifies a consumer namespace, a permitted root and relative JSON files or directories. Directory JSON files load in name order; with `recursive=True`, visible subdirectories load too, ordered by relative path. Paths and symlinks cannot escape the root; reads recheck this boundary. Explicit configuration does not discover hooks.
 
 `default_handlers()` returns fresh custom-field, property-setter, document and singleton handlers. Explicit DocType admission defaults to empty and grants no native permissions. Custom handlers can be supplied as instances keyed by resource type.
 
 Document handlers accept `admitted_doctypes=` and expose `set_admitted_doctypes()` for factory configuration. A legacy no-argument constructor retains hook-based admission. Factories configure fresh instances, including subclasses with no-argument constructors.
+
+## External sources
+
+```python title="consumer_app/provisioning.py"
+import frappe
+from frappe_provisioning.api import Provisioner, default_handlers, load_external_source
+
+source = load_external_source(
+    "/srv/provisioning/production",
+    installed_apps=frappe.get_installed_apps(),
+    reserved_names=frappe.get_all_apps(with_internal_apps=True),
+)
+provisioner = Provisioner(
+    manifests=[],
+    handlers=default_handlers(admitted_doctypes=source.document_doctypes),
+    sources=[source],
+)
+```
+
+`load_external_source(path, installed_apps=..., reserved_names=())` reads and validates the `provisioning.json` descriptor of an absolute directory and returns an `ExternalSource`. Every descriptor error is reported at once. `installed_apps` decides which groups are active; installed apps, `reserved_names`, `frappe` and `frappe_provisioning` cannot be the source name.
+
+`Provisioner(..., sources=[...])` reads each source after the explicit `manifests`, under the source name. Admission stays explicit. Each `plan()` reads the Git revision of every source and enforces `require_clean_git`; `describe_sources()` returns the same descriptions. See [external sources](external-sources.md) for the descriptor and conventions.
 
 ## Explicit export
 
@@ -114,13 +136,13 @@ See [CI/CD Integration](ci-cd-integration.md#embedded-only-consumers) for a wrap
 
 Values and physical record identities are omitted by default. `--include-values` (or `include_values=True`) includes authorized comparison values, with known credential names redacted recursively. Missing values use `{"present": false}`; JSON null uses `{"present": true, "value": null}`. Decimals retain their precision. Review arbitrary text and code before sharing reports.
 
-Reports include declaration locations, initial/final violations, instability, completed batches and partial execution state. Completed writes do not establish committed transactions; DDL may already have committed preceding writes. Native exception messages, SQL and tracebacks are excluded. On failure, the CLI also writes the Provisioning error message to stderr; for other exceptions it writes only the exception type. Python operations still raise their original exceptions; use `provisioner.last_plan` to report a failed apply.
+Reports include declaration locations, initial/final violations, instability, completed batches and partial execution state. `sources` describes the external sources read, with their groups and [Git revisions](external-sources.md#git-revisions); it is empty without external sources. Completed writes do not establish committed transactions; DDL may already have committed preceding writes. Native exception messages, SQL and tracebacks are excluded. On failure, the CLI also writes the Provisioning error message to stderr; for other exceptions it writes only the exception type. Python operations still raise their original exceptions; use `provisioner.last_plan` to report a failed apply.
 
 Schema defaults are filtered conservatively: Custom Field defaults without an explicit field type and Property Setters for `default` remain redacted even with values enabled. This avoids exposing Password defaults when the report no longer has a live metadata context.
 
 ## Offline JSON schemas
 
-`get_schema("manifest")`, `get_schema("selection")` and `get_schema("report")` return independent Draft 2020-12 dictionaries (`version=1`). The canonical JSON files ship in wheel/sdist under `frappe_provisioning/schemas/` and are available from the [raw repository](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/manifest-v1.schema.json). Replace `manifest` with `selection` or `report` for the other schemas; pin a reviewed Git ref when needed.
+`get_schema("manifest")`, `get_schema("selection")`, `get_schema("report")`, `get_schema("source")` (external source descriptor) and `get_schema("sources")` (`bench provisioning sources --format json`) return independent Draft 2020-12 dictionaries (`version=1`). The canonical JSON files ship in wheel/sdist under `frappe_provisioning/schemas/` and are available from the [raw repository](https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/manifest-v1.schema.json). Replace `manifest` with `selection`, `report`, `source` or `sources` for the other schemas; pin a reviewed Git ref when needed.
 
 Schemas check native resource structure and preserve a generic envelope for external handlers. DocType existence, permissions, dependency resolution, table key relationships and handler rules remain runtime checks. A validator is optional tooling, not a runtime dependency.
 

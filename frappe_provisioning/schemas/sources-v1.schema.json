@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/DEV-ASSESSORIA-TECH/frappe-provisioning/main/frappe_provisioning/schemas/sources-v1.schema.json",
+  "title": "Frappe Provisioning external source listing v1",
+  "type": "object",
+  "properties": {
+    "format_version": {
+      "const": 1
+    },
+    "operation": {
+      "const": "sources"
+    },
+    "status": {
+      "enum": [
+        "success",
+        "error"
+      ]
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "operation",
+    "status",
+    "sources",
+    "error",
+    "problems"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "source": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "kind": {
+          "const": "path"
+        },
+        "root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "require_clean_git": {
+          "type": "boolean"
+        },
+        "groups": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "skipped"
+                ]
+              },
+              "requires_apps": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "missing_apps": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "files": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "path",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "revision": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "vcs": {
+                  "const": "git"
+                },
+                "commit": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+                    }
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "dirty": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "vcs",
+                "commit",
+                "tags",
+                "dirty"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "vcs": {
+                  "type": "null"
+                },
+                "reason": {
+                  "enum": [
+                    "git_unavailable",
+                    "not_a_repository",
+                    "untrusted_repository",
+                    "git_failed"
+                  ]
+                }
+              },
+              "required": [
+                "vcs",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "root",
+        "require_clean_git",
+        "groups"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

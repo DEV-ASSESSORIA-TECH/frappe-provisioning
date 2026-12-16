@@ -40,6 +40,8 @@ class Plan:
 	applied: list[Change] | None = None
 	final_violations: list[Change] = field(default_factory=list)
 	execution: ExecutionState | None = None
+	# Value-free descriptions of the external sources read, with their revisions.
+	sources: list[dict] = field(default_factory=list)
 
 	def by_action(self, action: str) -> list[Change]:
 		return [change for change in self.changes if change.action == action]

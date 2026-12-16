@@ -57,11 +57,11 @@ Need a complete example? The [Quick Start](quick-start.md) walks through a manif
 ### Coordinating app
 
 ```bash
-bench get-app --branch v0.3.0 https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
+bench get-app --branch v0.6.0 https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning
 bench --site <site> install-app frappe_provisioning
 ```
 
-Consumers only declare hooks. The app's commands collect declarations from all installed consumers.
+Consumers only declare hooks. The app's commands collect declarations from all installed consumers and from the [external sources](external-sources.md) listed in the site configuration.
 
 ### Embedded library
 
@@ -70,7 +70,7 @@ Declare the package in the consumer's Python dependencies; Bench installs it in 
 ```toml
 [project]
 dependencies = [
-    "frappe_provisioning @ git+https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning.git@v0.3.0",
+    "frappe_provisioning @ git+https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning.git@v0.6.0",
 ]
 ```
 
@@ -155,6 +155,16 @@ Automate plan and apply in your consumer app's pipeline.
 Consumer selection, explicit sources and execution control.
 
 [Read the API reference](api.md)
+
+</div>
+
+<div class="card" markdown>
+
+**External sources**
+
+Manifests from a configuration repository, organized by environment and app.
+
+[Organize a configuration repository](external-sources.md)
 
 </div>
 

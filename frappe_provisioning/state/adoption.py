@@ -54,6 +54,8 @@ def check_request(provisioner, references, *, dry_run=True):
 
 
 def selection_operation(provisioner, references, *, dry_run, recovery, run_id=None):
+	# Enforces require_clean_git: adoption records ownership of what the source declares.
+	provisioner.describe_sources()
 	resources = load_manifest_sources(provisioner.manifests, provisioner.handlers)
 	by_id = {
 		f"{resource.source.app}:{resource.id}": resource for resource in resources if resource.id is not None

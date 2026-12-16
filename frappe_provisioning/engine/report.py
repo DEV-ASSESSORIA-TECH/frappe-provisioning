@@ -6,7 +6,7 @@ SYMBOLS = {policies.CREATE: "+", policies.UPDATE: "~", policies.VIOLATION: "!"}
 
 def format_plan(plan: Plan) -> str:
 	"""Text report of a plan: one block per create, update or violation, then a summary line."""
-	lines = []
+	lines = [line for source in plan.sources for line in format_source(source)]
 	for change in plan.changes:
 		if change.action != policies.UNCHANGED:
 			lines.extend(format_change(change))
@@ -23,6 +23,39 @@ def format_plan(plan: Plan) -> str:
 	if plan.execution and plan.execution.status == "failed":
 		lines.append(format_execution(plan))
 	lines.append(summary(plan))
+	return "\n".join(lines)
+
+
+def format_source(source: dict) -> list[str]:
+	"""One line per external source with its revision, then one line per skipped group."""
+	revision = source.get("revision") or {}
+	if revision.get("vcs") == "git":
+		state = f"at {revision['commit'][:12]}" if revision["commit"] else "without commits"
+		if revision["tags"]:
+			state += f" ({', '.join(revision['tags'])})"
+		if revision["dirty"]:
+			state += " with uncommitted changes"
+	elif revision:
+		state = f"without Git revision ({revision['reason']})"
+	else:
+		state = "without Git revision"
+	lines = [f"Source {source['name']}: {source['root']} {state}"]
+	for group in source["groups"]:
+		if group["status"] == "skipped":
+			lines.append(f"    skipped {group['path']}: missing {', '.join(group['missing_apps'])}")
+	return lines
+
+
+def format_sources(sources: list[dict]) -> str:
+	"""Text listing of described sources, with manifest counts of active groups when present."""
+	lines = []
+	for source in sources:
+		lines.extend(format_source(source)[:1])
+		for group in source["groups"]:
+			if group["status"] == "skipped":
+				lines.append(f"    {group['path']}: skipped, missing {', '.join(group['missing_apps'])}")
+			else:
+				lines.append(f"    {group['path']}: {group.get('files', 0)} manifest(s)")
 	return "\n".join(lines)
 
 

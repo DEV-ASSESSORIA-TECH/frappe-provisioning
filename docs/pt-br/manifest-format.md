@@ -26,6 +26,8 @@ Os caminhos devem ser textos e permanecer dentro do pacote da aplicação. Cada 
 
 As aplicações são lidas na ordem de instalação.
 
+Manifests também podem ficar fora de qualquer app, num diretório listado na configuração do site. Veja [fontes externas](external-sources.md) para o descritor, os grupos recursivos e as convenções de repositório.
+
 ## Estrutura
 
 ```json title="manifests/example.json"
@@ -78,7 +80,7 @@ Todos os manifests são validados antes do planejamento. Os erros são apresenta
 O `id` opcional identifica uma declaração dentro da aplicação consumidora, entre manifests e tipos de recurso. Não substitui a chave do handler nem o nome do documento.
 
 - IDs começam com uma letra ASCII ou número. Os demais caracteres podem ser letras ASCII, números, `_`, `-` ou `.`.
-- `depends_on` é uma lista opcional de IDs. Um ID sem prefixo pertence à aplicação declarante; `app:id` aponta para outra aplicação.
+- `depends_on` é uma lista opcional de IDs. Um ID sem prefixo pertence à aplicação declarante; `app:id` aponta para outra aplicação ou [fonte externa](external-sources.md#nome).
 - O alvo deve declarar um ID explícito. IDs são únicos por aplicação.
 - Alvos repetidos, inclusive equivalências com e sem prefixo, alvos inexistentes, autorreferências e ciclos causam erro.
 - Todos os recursos carregados participam, inclusive os inalterados e os de validação. Uma violação bloqueia toda a aplicação.

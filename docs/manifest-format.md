@@ -26,6 +26,8 @@ Paths must be strings and stay inside the app's package directory. Each discover
 
 Apps are read in installation order.
 
+Manifests can also live outside any app, in a directory listed by the site configuration. See [external sources](external-sources.md) for the descriptor, recursive groups and repository conventions.
+
 ## Structure
 
 ```json title="manifests/example.json"
@@ -78,7 +80,7 @@ All manifests are validated before anything is planned. Every error is reported 
 An optional `id` identifies a declaration within its consumer app, across manifests and resource types. It does not replace the handler key or the document name.
 
 - IDs start with an ASCII letter or number; remaining characters are ASCII letters, numbers, `_`, `-` or `.`.
-- `depends_on` is an optional list of IDs. An unqualified ID belongs to the declaring app; `app:id` targets another app.
+- `depends_on` is an optional list of IDs. An unqualified ID belongs to the declaring app; `app:id` targets another app or [external source](external-sources.md#name).
 - Targets must declare an explicit ID. IDs are unique per app.
 - Repeated targets (including qualified/unqualified aliases), missing targets, self-dependencies and cycles are errors.
 - Every loaded resource participates, including unchanged and validate-only resources. A violation blocks the complete apply.
