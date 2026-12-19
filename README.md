@@ -7,7 +7,7 @@
   <a href="https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/actions/workflows/ci.yml"><img src="https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://dev-assessoria-tech.github.io/frappe-provisioning/compatibility/"><img src="https://img.shields.io/badge/Frappe-v15%20%7C%20v16-3B82F6" alt="Frappe v15 and v16"></a>
   <a href="https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-10B981" alt="Apache 2.0 license"></a>
-  <a href="https://frappegems.com/gems/apps/DEV-ASSESSORIA-TECH/frappe-provisioning"><img src="https://img.shields.io/badge/Frappe%20Gems-listed-E11D48" alt="Listed on Frappe Gems"></a>
+  <a href="https://frappegems.com/gems/apps/DEV-ASSESSORIA-TECH/frappe-provisioning"><img src="https://frappegems.com/api/method/frappe_gems.seo.badge?app=DEV-ASSESSORIA-TECH%2Ffrappe-provisioning" alt="Listed on Frappe Gems"></a>
 </p>
 
 Declare your Frappe configuration in JSON. Preview changes, apply them through native Frappe APIs, and detect drift when the site changes.
