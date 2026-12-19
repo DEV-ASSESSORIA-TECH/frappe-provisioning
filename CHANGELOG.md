@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.1](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.6.0...v0.6.1) (2026-12-19)
+
+
+### Documentation
+
+* add Frappe Gems badge to README ([6c72de6](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/6c72de6931208f7feb256d4731e3aa219dd3d3e0))
+* **roadmap:** remove the priority column ([91584c6](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/91584c6ca66a879045669698ce89d6350b8af136))
+* use the official Frappe Gems badge ([9292429](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/commit/9292429ce2303685586c9811dff5ec8abb280ae4))
+
 ## [0.6.0](https://github.com/DEV-ASSESSORIA-TECH/frappe-provisioning/compare/v0.5.0...v0.6.0) (2026-12-16)
 
 
