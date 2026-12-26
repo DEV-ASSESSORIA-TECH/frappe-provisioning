@@ -207,7 +207,9 @@ def emit(plan):
 			for group, decision in plan["groups"].items():
 				stream.write(f"{group}={str(decision['run']).lower()}\n")
 			stream.write(f"docs_fingerprint={plan['fingerprints']['docs']}\n")
-			stream.write(f"server_run={plan['groups']['server'].get('origin', {}).get('run_id', '')}\n")
+			for group in ("server", "automation"):
+				origin = plan["groups"][group].get("origin", {})
+				stream.write(f"{group}_run={origin.get('run_id', '')}\n")
 	if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
 		with open(summary, "a") as stream:
 			stream.write(f"## Validation plan\n\nTree: `{plan['tree']}`\n\n")
