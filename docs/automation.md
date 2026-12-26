@@ -10,9 +10,15 @@ Only affected groups run. Equivalent content can reuse successful checks verifie
 
 CI also verifies the JUnit report: errors, failures, a missing report or no executed cases fail even when the native command returns exit code 0.
 
+### Test coverage
+
+The Frappe v15 and v16 jobs measure the coverage of the Python code, and the **Coverage** job reports it to [Codecov](https://codecov.io/gh/DEV-ASSESSORIA-TECH/frappe-provisioning), which shows it in a pull request comment. It is informative and never fails the CI. A main push that reuses the tests of a pull request reports the coverage of that run. Weekly runs do not report it.
+
+Uploads use no token: the repository is public and the organization does not require one. The settings are shared by the organization's repositories and live in Codecov (Settings → Global YAML), not in a `codecov.yml`.
+
 ## Releases and PyPI
 
-Conventional Commits feed an automated release PR with the version and changelog. Merging that PR triggers CI on the final main commit, followed by one release workflow: tag and GitHub Release creation, package build and verification, then PyPI publication. The release PR itself skips every validation group when it changes only the changelog, the release manifest version and the `__version__` assignment; any other change validates as usual. The final main commit always validates in full before Release can publish.
+Conventional Commits feed an automated release PR with the version and changelog. Merging that PR triggers CI on the final main commit, followed by one release workflow: tag and GitHub Release creation, package build and verification, then PyPI publication. The release PR itself skips every validation group when it changes only the changelog, the release manifest version and the `__version__` assignment; any other change validates as usual. The final main commit validates the package before Release can publish; unit and server tests run again only when no equivalent validation from the last seven days exists, since the version assignment does not affect them.
 
 GitHub and PyPI receive the same verified wheel and source distribution. PyPI uses Trusted Publishing, without a stored API token. An unsuccessful check blocks publication; existing tags are never moved. Manual dispatch supports recovery of an existing release.
 
