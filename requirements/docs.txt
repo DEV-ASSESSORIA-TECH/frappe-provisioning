@@ -1,5 +1,5 @@
 zensical==0.1.6
-mdformat==0.7.22
+mdformat==1.0.0
 mdformat-gfm==0.4.1
 Markdown==3.11.4
 PyYAML==6.0.4
