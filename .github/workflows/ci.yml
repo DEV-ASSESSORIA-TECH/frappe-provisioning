@@ -45,6 +45,7 @@ jobs:
       automation: ${{ steps.plan.outputs.automation }}
       docs: ${{ steps.plan.outputs.docs }}
       docs_fingerprint: ${{ steps.plan.outputs.docs_fingerprint }}
+      server_run: ${{ steps.plan.outputs.server_run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -189,10 +190,16 @@ jobs:
           bench --site test_site set-config allow_tests true
           test_options=()
           if [ "$FRAPPE_MAJOR" = "16" ]; then test_options+=(--test-category all); fi
-          bench --site test_site run-tests --app frappe_provisioning "${test_options[@]}" --junit-xml-output "$PWD/logs/provisioning-tests.xml"
+          bench --site test_site run-tests --app frappe_provisioning "${test_options[@]}" --coverage --junit-xml-output "$PWD/logs/provisioning-tests.xml"
           python "$GITHUB_WORKSPACE/scripts/check_test_results.py" "$PWD/logs/provisioning-tests.xml"
           bench --site test_site provisioning plan
           bench --site test_site provisioning apply
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-v${{ matrix.major }}
+          overwrite: true
+          path: /home/runner/frappe-bench/sites/coverage.xml
+          retention-days: 14
       - name: Preserve failure logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -204,6 +211,43 @@ jobs:
           path: |
             /home/runner/frappe-bench/logs/
             /home/runner/frappe-bench/sites/test_site/logs/
+
+  coverage:
+    name: Coverage
+    needs: [changes, server]
+    # Informative: not part of the required checks. A push to main that reuses the server tests of a pull request
+    # reports the coverage of that run, otherwise main would have none. The scheduled run tests other versions.
+    if: >-
+      !cancelled() && github.event_name != 'schedule' &&
+      (needs.server.result == 'success' || (github.ref == 'refs/heads/main' && needs.changes.outputs.server_run != ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: coverage-v*
+          path: coverage
+          run-id: ${{ needs.changes.outputs.server_run || github.run_id }}
+          github-token: ${{ github.token }}
+      # Tokenless: the organization accepts uploads of public repositories. Its settings are in Codecov.
+      - name: Upload coverage of Frappe 15
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          files: coverage/coverage-v15/coverage.xml
+          disable_search: true
+          flags: server
+          name: frappe-15
+      - name: Upload coverage of Frappe 16
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          files: coverage/coverage-v16/coverage.xml
+          disable_search: true
+          flags: server
+          name: frappe-16
 
   package:
     needs: changes

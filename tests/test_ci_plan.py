@@ -1,10 +1,21 @@
+import ast
 import os
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from scripts.ci_plan import GROUPS, RELEASE_BRANCH, changes, domains, identity, make_plan
+from scripts.ci_plan import GROUPS, RELEASE_BRANCH, VERSION_MODULE, changes, domains, identity, make_plan
+
+
+class TestVersionModule(TestCase):
+	def test_it_only_assigns_the_version(self):
+		"""Changes to this module do not run the unit and server tests, so it must not hold other code."""
+		module = ast.parse(Path(__file__).resolve().parents[1].joinpath(VERSION_MODULE).read_text())
+		[assignment] = module.body
+		self.assertIsInstance(assignment, ast.Assign)
+		self.assertEqual([target.id for target in assignment.targets], ["__version__"])
+		self.assertIsInstance(assignment.value, ast.Constant)
 
 
 class GitRepositoryTestCase(TestCase):
@@ -174,6 +185,18 @@ class TestReleasePullRequestPlan(GitRepositoryTestCase):
 				plan = self.plan(**options)
 				self.assertNotIn("release_only", plan)
 				self.assertTrue(any(group["run"] for group in plan["groups"].values()))
+
+	def test_merged_release_keeps_the_validation_of_unit_and_server_tests(self):
+		before = identity()["fingerprints"]
+		self.release()
+		self.commit()
+		after = identity()["fingerprints"]
+		self.assertEqual({group for group in GROUPS if before[group] == after[group]}, {"unit", "server"})
+		plan = self.plan(event="push")
+		self.assertEqual(
+			{group for group, decision in plan["groups"].items() if decision["run"]},
+			{"linters", "package", "automation", "docs"},
+		)
 
 	def test_release_branch_with_other_changes_runs_affected_groups(self):
 		for path, content in (

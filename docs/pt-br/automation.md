@@ -10,9 +10,15 @@ Somente os grupos afetados são executados. Conteúdo equivalente pode reaprovei
 
 A CI também verifica o relatório JUnit: erros, falhas, relatório ausente ou nenhuma execução não são aprovados mesmo quando o comando nativo retorna código 0.
 
+### Cobertura de testes
+
+Os jobs do Frappe v15 e v16 medem a cobertura do código Python, e o job **Coverage** a envia ao [Codecov](https://codecov.io/gh/DEV-ASSESSORIA-TECH/frappe-provisioning), que a mostra num comentário da PR. Ela é informativa e nunca reprova a CI. Um push na main que reaproveita os testes de uma PR envia a cobertura daquela execução. As execuções semanais não a enviam.
+
+O envio não usa token: o repositório é público e a organização o dispensa. A configuração é compartilhada pelos repositórios da organização e fica no Codecov (Settings → Global YAML), não num `codecov.yml`.
+
 ## Releases e PyPI
 
-Conventional Commits alimentam uma PR automática com a versão e o changelog. O merge dessa PR dispara a CI no commit final da main e, depois, um único workflow de release: criação da tag e GitHub Release, build e verificação dos pacotes e publicação no PyPI. A própria PR de release pula todos os grupos de validação quando altera apenas o changelog, a versão do manifest de release e a atribuição de `__version__`; qualquer outra alteração é validada normalmente. O commit final da main é sempre validado por completo antes de o Release publicar.
+Conventional Commits alimentam uma PR automática com a versão e o changelog. O merge dessa PR dispara a CI no commit final da main e, depois, um único workflow de release: criação da tag e GitHub Release, build e verificação dos pacotes e publicação no PyPI. A própria PR de release pula todos os grupos de validação quando altera apenas o changelog, a versão do manifest de release e a atribuição de `__version__`; qualquer outra alteração é validada normalmente. O commit final da main valida o pacote antes de o Release publicar; os testes unitários e de servidor só rodam de novo quando não há validação equivalente dos últimos sete dias, pois a atribuição da versão não os afeta.
 
 GitHub e PyPI recebem o mesmo wheel e pacote-fonte verificados. O PyPI utiliza Trusted Publishing, sem token de API armazenado. Uma verificação malsucedida bloqueia a publicação; tags existentes nunca são movidas. O disparo manual permite recuperar uma release existente.
 

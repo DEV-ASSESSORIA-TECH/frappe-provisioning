@@ -37,6 +37,9 @@ def domains(path):
 		return {"docs", "linters"} if path.endswith(".py") else {"docs"}
 	if "/" not in path and path.endswith(".md"):
 		return {"docs"}
+	if path == VERSION_MODULE:
+		# It only assigns the version, which tests/test_ci_plan.py checks: a release does not repeat other tests.
+		return {"linters", "package", "automation"}
 	if path.startswith("frappe_provisioning/"):
 		return {"linters", "unit", "server", "package", "automation"}
 	if path in {"zensical.toml", "zensical.pt-br.toml", "requirements/docs.txt"}:
@@ -204,6 +207,7 @@ def emit(plan):
 			for group, decision in plan["groups"].items():
 				stream.write(f"{group}={str(decision['run']).lower()}\n")
 			stream.write(f"docs_fingerprint={plan['fingerprints']['docs']}\n")
+			stream.write(f"server_run={plan['groups']['server'].get('origin', {}).get('run_id', '')}\n")
 	if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
 		with open(summary, "a") as stream:
 			stream.write(f"## Validation plan\n\nTree: `{plan['tree']}`\n\n")
