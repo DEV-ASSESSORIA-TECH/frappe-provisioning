@@ -1,4 +1,5 @@
 build==1.6.1
+coverage==7.18.0
 packaging==26.4
 pre-commit==4.7.0
 twine==7.0.0

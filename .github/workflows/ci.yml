@@ -46,6 +46,7 @@ jobs:
       docs: ${{ steps.plan.outputs.docs }}
       docs_fingerprint: ${{ steps.plan.outputs.docs_fingerprint }}
       server_run: ${{ steps.plan.outputs.server_run }}
+      automation_run: ${{ steps.plan.outputs.automation_run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -214,12 +215,15 @@ jobs:
 
   coverage:
     name: Coverage
-    needs: [changes, server]
-    # Informative: not part of the required checks. A push to main that reuses the server tests of a pull request
-    # reports the coverage of that run, otherwise main would have none. The scheduled run tests other versions.
+    needs: [changes, server, automation]
+    # Informative: not part of the required checks. Both groups of tests are reported together, and a reused group
+    # comes from the run that executed it. A pull request that reuses both reports nothing, while main always does,
+    # otherwise it would have no coverage. The scheduled run tests other versions.
     if: >-
       !cancelled() && github.event_name != 'schedule' &&
-      (needs.server.result == 'success' || (github.ref == 'refs/heads/main' && needs.changes.outputs.server_run != ''))
+      (needs.server.result == 'success' || needs.changes.outputs.server_run != '') &&
+      (needs.automation.result == 'success' || needs.changes.outputs.automation_run != '') &&
+      (github.ref == 'refs/heads/main' || needs.server.result == 'success' || needs.automation.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true
@@ -233,6 +237,12 @@ jobs:
           path: coverage
           run-id: ${{ needs.changes.outputs.server_run || github.run_id }}
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: coverage-automation
+          path: coverage/coverage-automation
+          run-id: ${{ needs.changes.outputs.automation_run || github.run_id }}
+          github-token: ${{ github.token }}
       # Tokenless: the organization accepts uploads of public repositories. Its settings are in Codecov.
       - name: Upload coverage of Frappe 15
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
@@ -241,10 +251,11 @@ jobs:
           disable_search: true
           flags: server
           name: frappe-15
-      - name: Upload coverage of Frappe 16
+      # In the same upload, because Codecov is set to wait for two.
+      - name: Upload coverage of Frappe 16 and of the tests without Frappe
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
-          files: coverage/coverage-v16/coverage.xml
+          files: coverage/coverage-v16/coverage.xml,coverage/coverage-automation/coverage.xml
           disable_search: true
           flags: server
           name: frappe-16
@@ -281,7 +292,15 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
-      - run: python -m unittest discover -s tests
+      - run: python -m pip install -r requirements/ci.txt
+      - run: python -m coverage run --source=. -m unittest discover -s tests
+      - run: python -m coverage xml --include='frappe_provisioning/*' --omit='*/tests/*'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-automation
+          overwrite: true
+          path: coverage.xml
+          retention-days: 14
 
   docs:
     needs: changes

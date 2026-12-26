@@ -12,7 +12,7 @@ CI also verifies the JUnit report: errors, failures, a missing report or no exec
 
 ### Test coverage
 
-The Frappe v15 and v16 jobs measure the coverage of the Python code, and the **Coverage** job reports it to [Codecov](https://codecov.io/gh/DEV-ASSESSORIA-TECH/frappe-provisioning), which shows it in a pull request comment. It is informative and never fails the CI. A main push that reuses the tests of a pull request reports the coverage of that run. Weekly runs do not report it.
+The Frappe v15 and v16 jobs and the tests that run without Frappe measure the coverage of the Python code, and the **Coverage** job reports it to [Codecov](https://codecov.io/gh/DEV-ASSESSORIA-TECH/frappe-provisioning), which shows it in a pull request comment. It is informative and never fails the CI. Reused tests contribute the coverage of the run that executed them, so a main push reports it even when no test runs again. Weekly runs do not report it.
 
 Uploads use no token: the repository is public and the organization does not require one. The settings are shared by the organization's repositories and live in Codecov (Settings → Global YAML), not in a `codecov.yml`.
 
