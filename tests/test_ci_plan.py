@@ -4,8 +4,18 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
-from scripts.ci_plan import GROUPS, RELEASE_BRANCH, VERSION_MODULE, changes, domains, identity, make_plan
+from scripts.ci_plan import (
+	GROUPS,
+	RELEASE_BRANCH,
+	VERSION_MODULE,
+	changes,
+	domains,
+	emit,
+	identity,
+	make_plan,
+)
 
 
 class TestVersionModule(TestCase):
@@ -65,6 +75,17 @@ class TestContentPlan(GitRepositoryTestCase):
 		self.assertEqual(before["tree"], after["tree"])
 		self.assertEqual(before["fingerprints"], after["fingerprints"])
 		self.assertTrue(all(d["run"] for d in make_plan(before["sha"], force=True)["groups"].values()))
+
+	def test_outputs_name_the_runs_of_reused_groups(self):
+		plan = make_plan(identity()["sha"])
+		plan["groups"]["server"]["origin"] = {"run_id": 42}
+		output = Path("output")
+		with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+			os.environ.pop("GITHUB_STEP_SUMMARY", None)
+			emit(plan)
+		lines = output.read_text().splitlines()
+		self.assertIn("server_run=42", lines)
+		self.assertIn("automation_run=", lines)
 
 	def test_unknown_workflow_and_policy_changes_affect_all(self):
 		for path in ("unknown", ".github/workflows/ci.yml", "scripts/ci_plan.py", "pyproject.toml"):

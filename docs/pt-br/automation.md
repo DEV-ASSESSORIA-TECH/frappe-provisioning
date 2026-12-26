@@ -12,7 +12,7 @@ A CI também verifica o relatório JUnit: erros, falhas, relatório ausente ou n
 
 ### Cobertura de testes
 
-Os jobs do Frappe v15 e v16 medem a cobertura do código Python, e o job **Coverage** a envia ao [Codecov](https://codecov.io/gh/DEV-ASSESSORIA-TECH/frappe-provisioning), que a mostra num comentário da PR. Ela é informativa e nunca reprova a CI. Um push na main que reaproveita os testes de uma PR envia a cobertura daquela execução. As execuções semanais não a enviam.
+Os jobs do Frappe v15 e v16 e os testes que rodam sem o Frappe medem a cobertura do código Python, e o job **Coverage** a envia ao [Codecov](https://codecov.io/gh/DEV-ASSESSORIA-TECH/frappe-provisioning), que a mostra num comentário da PR. Ela é informativa e nunca reprova a CI. Testes reaproveitados contribuem com a cobertura da execução que os rodou; assim, um push na main a envia mesmo quando nenhum teste roda de novo. As execuções semanais não a enviam.
 
 O envio não usa token: o repositório é público e a organização o dispensa. A configuração é compartilhada pelos repositórios da organização e fica no Codecov (Settings → Global YAML), não num `codecov.yml`.
 
