@@ -191,6 +191,7 @@ class TestReleasePullRequestPlan(GitRepositoryTestCase):
 		plan = self.plan()
 		self.assertTrue(plan["release_only"])
 		self.assertFalse(any(group["run"] for group in plan["groups"].values()))
+		self.assertTrue(plan["upgrade"])
 
 	def test_other_branches_forks_pushes_and_forced_runs_validate_release_content(self):
 		self.release()
@@ -206,6 +207,25 @@ class TestReleasePullRequestPlan(GitRepositoryTestCase):
 				plan = self.plan(**options)
 				self.assertNotIn("release_only", plan)
 				self.assertTrue(any(group["run"] for group in plan["groups"].values()))
+
+	def test_upgrade_runs_before_the_merge(self):
+		self.release()
+		self.commit()
+		for options, expected in (
+			({}, True),
+			({"force": True}, True),
+			({"head_ref": "feat/release"}, False),
+			({"head_repository": "fork/repo"}, False),
+			({"event": "push"}, False),
+			({"event": "push", "force": True}, False),
+			({"event": "workflow_dispatch"}, True),
+			({"event": "schedule"}, True),
+		):
+			with self.subTest(**options):
+				self.assertEqual(self.plan(**options)["upgrade"], expected)
+		self.write("scripts/check_upgrade.py", "changed = True\n")
+		self.commit()
+		self.assertTrue(self.plan(head_ref="feat/upgrade")["upgrade"])
 
 	def test_merged_release_keeps_the_validation_of_unit_and_server_tests(self):
 		before = identity()["fingerprints"]

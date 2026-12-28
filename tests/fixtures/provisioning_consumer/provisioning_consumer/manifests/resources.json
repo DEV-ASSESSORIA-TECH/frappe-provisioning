@@ -24,6 +24,7 @@
       }
     },
     {
+      "id": "document",
       "type": "document",
       "spec": {
         "doctype": "Provisioning Embedded Parent",
@@ -61,6 +62,7 @@
       ]
     },
     {
+      "id": "singleton",
       "type": "singleton",
       "spec": {
         "doctype": "Provisioning Embedded Single",

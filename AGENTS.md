@@ -32,7 +32,7 @@ Conventions are in [CONTRIBUTING.md](CONTRIBUTING.md). Terms are in [docs/concep
 
 - `docs/roadmap.md`: every feature and its status; the only place where unimplemented features appear. Never set a feature to Done: only the maintainer confirms it.
 
-- `.github/workflows/ci.yml`: linters, unit tests, Frappe v15/v16 integration, package and documentation checks.
+- `.github/workflows/ci.yml`: linters, unit tests, Frappe v15/v16 integration, upgrade from the last published version (`scripts/check_upgrade.py`), package and documentation checks.
 
 ## Rules
 

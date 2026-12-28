@@ -15,6 +15,8 @@ RELEASE_BRANCH = "release-please--branches--main"
 RELEASE_MANIFEST = ".release-please-manifest.json"
 VERSION_MODULE = "frappe_provisioning/__init__.py"
 RELEASE_FILES = frozenset({"CHANGELOG.md", RELEASE_MANIFEST, VERSION_MODULE})
+# Changes that run the upgrade in any pull request. The release one always does.
+UPGRADE_FILES = frozenset({".github/workflows/ci.yml", "scripts/check_upgrade.py", "scripts/ci_plan.py"})
 VERSION_LINE = re.compile(r'__version__ = "[^"\\]+"')
 JOBS = {
 	"linters": ["Linters"],
@@ -149,18 +151,25 @@ def release_metadata_only(base, changed, sha="HEAD"):
 	return RELEASE_MANIFEST not in changed or manifest_version_only(base, sha)
 
 
+def needs_upgrade(event, changed, *, release, force=False):
+	"""The upgrade from the last published version runs before a merge, so a push never repeats it."""
+	if event == "pull_request":
+		return release or force or not UPGRADE_FILES.isdisjoint(changed)
+	return event != "push"
+
+
 def make_plan(base=None, *, force=False, event="push", head_ref=None, head_repository=None, repository=None):
 	current = identity()
 	base_unavailable = False
 	pull_request = event == "pull_request"
+	release_branch = (
+		pull_request and head_ref == RELEASE_BRANCH and bool(repository) and head_repository == repository
+	)
 	try:
 		changed = changes(base, pull_request=pull_request)
 		release = (
-			pull_request
+			release_branch
 			and not force
-			and head_ref == RELEASE_BRANCH
-			and bool(repository)
-			and head_repository == repository
 			and release_metadata_only(comparison_base(base, pull_request=True), changed)
 		)
 	except subprocess.CalledProcessError:
@@ -169,6 +178,7 @@ def make_plan(base=None, *, force=False, event="push", head_ref=None, head_repos
 		release = False
 	force = force or base_unavailable
 	affected = set().union(*(domains(path) for path in changed)) if changed else set()
+	upgrade = needs_upgrade(event, changed, release=release_branch, force=force)
 	if release:
 		# Release PRs are validated again on the final main commit before Release can publish.
 		return {
@@ -177,6 +187,7 @@ def make_plan(base=None, *, force=False, event="push", head_ref=None, head_repos
 			"event": event,
 			"base_unavailable": False,
 			"release_only": True,
+			"upgrade": upgrade,
 			"changed": changed,
 			"groups": {
 				group: {"run": False, "reason": "release metadata; validated on main after merge"}
@@ -188,6 +199,7 @@ def make_plan(base=None, *, force=False, event="push", head_ref=None, head_repos
 		**current,
 		"event": event,
 		"base_unavailable": base_unavailable,
+		"upgrade": upgrade,
 		"changed": changed,
 		"groups": {
 			group: {
@@ -206,6 +218,7 @@ def emit(plan):
 		with open(output, "a") as stream:
 			for group, decision in plan["groups"].items():
 				stream.write(f"{group}={str(decision['run']).lower()}\n")
+			stream.write(f"upgrade={str(plan['upgrade']).lower()}\n")
 			stream.write(f"docs_fingerprint={plan['fingerprints']['docs']}\n")
 			for group in ("server", "automation"):
 				origin = plan["groups"][group].get("origin", {})
@@ -215,6 +228,7 @@ def emit(plan):
 			stream.write(f"## Validation plan\n\nTree: `{plan['tree']}`\n\n")
 			if lookup := plan.get("lookup"):
 				stream.write(f"Evidence lookup: {lookup}\n\n")
+			stream.write(f"- upgrade: {'runs' if plan['upgrade'] else 'not needed'}\n")
 			for group, decision in plan["groups"].items():
 				stream.write(f"- {group}: {decision['reason']} (`{plan['fingerprints'][group]}`)\n")
 				if origin := decision.get("origin"):

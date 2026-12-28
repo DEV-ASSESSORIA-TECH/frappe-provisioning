@@ -209,6 +209,27 @@ class TestVerifiedOrigins(TestCase):
 		self.assertFalse(failed)
 		self.assertEqual(record["origins"]["unit"]["run_id"], 43)
 
+	def test_aggregate_requires_the_planned_upgrade(self):
+		current = {"sha": "commit", "tree": "tree", "fingerprints": self.api.hashes}
+		for planned, result, expected in (
+			(True, "success", []),
+			(True, "failure", ["upgrade"]),
+			(True, "skipped", ["upgrade"]),
+			(False, "skipped", []),
+			(False, "success", ["upgrade"]),
+		):
+			with self.subTest(planned=planned, result=result):
+				plan = {
+					**current,
+					"event": "push",
+					"upgrade": planned,
+					"groups": {g: {"run": True} for g in GROUPS},
+				}
+				results = {g: {"result": "success"} for g in (*GROUPS, "changes")}
+				results["upgrade"] = {"result": result}
+				with patch("scripts.ci_evidence.identity", return_value=current):
+					self.assertEqual(collect(plan, results, self.api, 43, 1)[1], expected)
+
 	def test_successful_reuse_retains_origin_across_a_second_generation(self):
 		now = datetime.now(UTC) - timedelta(hours=1)
 		for job in self.api.jobs:
