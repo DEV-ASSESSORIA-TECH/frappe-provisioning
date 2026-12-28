@@ -21,13 +21,22 @@ IGNORED = {"modified", "modified_by"}
 
 def create():
 	"""Use the fixtures and the public API of the published version."""
-	from frappe_provisioning.api import Provisioner
+	from frappe.installer import update_site_config
+
+	from frappe_provisioning.api import Provisioner, execution_lock
 	from frappe_provisioning.tests.document_fixtures import create_schema
 
 	create_schema(PARENT, CHILD, module="Core")
 	create_schema(SINGLE, SINGLE_CHILD, single=True, module="Core")
 	plan = Provisioner.from_apps().apply()
 	frappe.db.commit()
+	# Ownership and history are off by default. A site that turns them on adopts what it already has.
+	update_site_config("provisioning_state_backend", "frappe")
+	with execution_lock():
+		provisioner = Provisioner.from_apps()
+		provisioner.adopt(*provisioner.adoption_candidates(), dry_run=False)
+		provisioner.apply()
+		frappe.db.commit()
 	return plan
 
 
