@@ -356,6 +356,8 @@ def collect(plan, results, api, run_id, attempt, *, groups=GROUPS):
 		failed.append("docs_approval")
 	if "proof" in results and results["proof"]["result"] != "success":
 		failed.append("proof")
+	if "upgrade" in results and results["upgrade"]["result"] != ("success" if plan["upgrade"] else "skipped"):
+		failed.append("upgrade")
 	if results["changes"]["result"] != "success":
 		failed.append("changes")
 	record = {

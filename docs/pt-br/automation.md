@@ -10,6 +10,10 @@ Somente os grupos afetados são executados. Conteúdo equivalente pode reaprovei
 
 A CI também verifica o relatório JUnit: erros, falhas, relatório ausente ou nenhuma execução não são aprovados mesmo quando o comando nativo retorna código 0.
 
+### Verificação de atualização
+
+O job **Upgrade** provisiona um site com a última versão publicada, migra para a nova e compara os documentos provisionados, os campos personalizados, o ownership e o histórico. A versão nova também não pode ter nada a gravar. Ele roda na PR de release, em PRs que alteram a própria verificação, semanalmente e em disparos manuais. Um push na main não o repete: espere a aprovação dele antes do merge de uma release.
+
 ### Cobertura de testes
 
 Os jobs do Frappe v15 e v16 e os testes que rodam sem o Frappe medem a cobertura do código Python, e o job **Coverage** a envia ao [Codecov](https://codecov.io/gh/DEV-ASSESSORIA-TECH/frappe-provisioning), que a mostra num comentário da PR. Ela é informativa e nunca reprova a CI. Testes reaproveitados contribuem com a cobertura da execução que os rodou; assim, um push na main a envia mesmo quando nenhum teste roda de novo. As execuções semanais não a enviam.
@@ -18,7 +22,7 @@ O envio não usa token: o repositório é público e a organização o dispensa.
 
 ## Releases e PyPI
 
-Conventional Commits alimentam uma PR automática com a versão e o changelog. O merge dessa PR dispara a CI no commit final da main e, depois, um único workflow de release: criação da tag e GitHub Release, build e verificação dos pacotes e publicação no PyPI. A própria PR de release pula todos os grupos de validação quando altera apenas o changelog, a versão do manifest de release e a atribuição de `__version__`; qualquer outra alteração é validada normalmente. O commit final da main valida o pacote antes de o Release publicar; os testes unitários e de servidor só rodam de novo quando não há validação equivalente dos últimos sete dias, pois a atribuição da versão não os afeta.
+Conventional Commits alimentam uma PR automática com a versão e o changelog. O merge dessa PR dispara a CI no commit final da main e, depois, um único workflow de release: criação da tag e GitHub Release, build e verificação dos pacotes e publicação no PyPI. Cada push na main atualiza a PR de release, para que a verificação de atualização cubra o código atual. Fora essa verificação, a PR de release pula todos os grupos de validação quando altera apenas o changelog, a versão do manifest de release e a atribuição de `__version__`; qualquer outra alteração é validada normalmente. O commit final da main valida o pacote antes de o Release publicar; os testes unitários e de servidor só rodam de novo quando não há validação equivalente dos últimos sete dias, pois a atribuição da versão não os afeta.
 
 GitHub e PyPI recebem o mesmo wheel e pacote-fonte verificados. O PyPI utiliza Trusted Publishing, sem token de API armazenado. Uma verificação malsucedida bloqueia a publicação; tags existentes nunca são movidas. O disparo manual permite recuperar uma release existente.
 
